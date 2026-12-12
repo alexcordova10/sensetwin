@@ -107,10 +107,26 @@ export function buildTwin(cv: CV, s: Spaces, labels: LabelMap, corr: Corrections
 }
 
 // Merge Claude's region labels (by id of the stage-1 segmentation) into a label map.
-export function mergeClaudeLabels(base: LabelMap, claude: { id: number; name: string; type: string; label_visible: boolean; confidence: number; merged: boolean }[]): LabelMap {
+// Sanity check by geometry (a lesson like the reference's corridor typing): a space typed as a normal room but far
+// bigger than a classroom can't be one (on TJ, the whole hallway system was read as "65, classroom" because the
+// printed 65 sat near its number). Then we keep the computer-vision type and flag it for the user to check.
+const ROOM_LIKE = new Set(["classroom", "lab", "office", "restroom", "storage", "stairs"]);
+export function mergeClaudeLabels(
+  base: LabelMap,
+  claude: { id: number; name: string; type: string; label_visible: boolean; confidence: number; merged: boolean }[],
+  regions?: Region[],
+  scale?: number,
+): LabelMap {
   const out = { ...base };
+  const area = new Map((regions ?? []).map((r) => [r.id, r.area_px]));
+  const classroomPx = scale ? 70 / scale : Infinity; // ~70 m2 classroom in pixels
   for (const r of claude) {
     const prev = out[String(r.id)];
+    const tooBig = ROOM_LIKE.has(r.type) && (area.get(r.id) ?? 0) > 4 * classroomPx;
+    if (tooBig) {
+      out[String(r.id)] = { ...prev, source: "claude+check", claude_said: `${r.name} (${r.type})`, flag: "Claude and size disagree: please check", confidence: 0.3 };
+      continue;
+    }
     out[String(r.id)] = {
       ...prev,
       name: r.name && r.label_visible ? r.name : `${r.type.charAt(0).toUpperCase()}${r.type.slice(1)} (#${r.id})`,

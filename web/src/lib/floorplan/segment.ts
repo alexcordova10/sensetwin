@@ -46,6 +46,46 @@ function rgbaMat(cv: CV, img: RGBA) {
   return m;
 }
 
+/*
+  Phone photos are often darker on one side (shadow). Divide out the paper's brightness so white is white everywhere,
+  otherwise a shadowed wing reads as solid wall (on TJ floor 1 the whole right wing vanished). Same as the Python
+  reference's flatten_lighting: background = max filter (rect k) + box blur (3k); only applied when the paper
+  brightness varies by more than 30 gray levels (p95 - p5), so clean scans are unchanged. Float32 arithmetic is
+  reproduced exactly (Math.fround) so results match the reference bit for bit.
+*/
+export function flattenLighting(cv: CV, img: RGBA, minSpread = 30): { img: RGBA; flattened: boolean } {
+  const W = img.width, H = img.height;
+  const k = Math.max(15, oddRound(W / 40));
+  const bg = withMats((t) => {
+    const rgba = t(rgbaMat(cv, img));
+    const bgr = t(new cv.Mat());
+    cv.cvtColor(rgba, bgr, cv.COLOR_RGBA2BGR);
+    const g = t(new cv.Mat());
+    cv.cvtColor(bgr, g, cv.COLOR_BGR2GRAY);
+    const d = t(new cv.Mat());
+    cv.dilate(g, d, t(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(k, k))));
+    const b = t(new cv.Mat());
+    cv.blur(d, b, new cv.Size(k * 3, k * 3));
+    return u8(b);
+  });
+  const sorted = Uint8Array.from(bg).sort();
+  const pct = (p: number) => {
+    const pos = ((sorted.length - 1) * p) / 100, lo = Math.floor(pos), hi = Math.ceil(pos);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+  };
+  if (pct(95) - pct(5) <= minSpread) return { img, flattened: false };
+  const out = new Uint8ClampedArray(img.data.length);
+  for (let i = 0; i < W * H; i++) {
+    const f = Math.fround(255 / Math.max(bg[i], 1));
+    for (let c = 0; c < 3; c++) {
+      const v = Math.fround(img.data[4 * i + c] * f);
+      out[4 * i + c] = v >= 255 ? 255 : Math.trunc(v);
+    }
+    out[4 * i + 3] = img.data[4 * i + 3];
+  }
+  return { img: { data: out, width: W, height: H }, flattened: true };
+}
+
 export type SegmentOptions = { wallThresh?: number; minArea?: number; kernel?: number; sealDiv?: number; sealThresh?: number };
 
 export function segment(cv: CV, gray: Uint8Array, colored: Uint8Array, W: number, H: number, o: SegmentOptions = {}): { lab: Labels; walls: Mask } {

@@ -21,6 +21,23 @@ def load(path, crop=None, target_width=None):
         img = cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
     return img
 
+def flatten_lighting(img, min_spread=30):
+    """Phone photos are often darker on one side (shadow). Divide out the paper's brightness so white is white
+    everywhere; otherwise a shadowed wing reads as solid wall (on TJ floor 1 the whole right wing vanished).
+    Background = max filter (removes dark lines/text) + box blur. Only applied when the paper brightness varies by
+    more than `min_spread` gray levels (p95 - p5), so clean scans and the synthetic test plan are unchanged.
+    Each color channel is scaled by the same factor, so colored stickers are still detected as colored."""
+    H, W = img.shape[:2]
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    k = max(15, int(round(W / 40)) | 1)
+    bg = cv2.blur(cv2.dilate(gray, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))), (k * 3, k * 3))
+    p5, p95 = np.percentile(bg, [5, 95])
+    if p95 - p5 <= min_spread:
+        return img, False
+    f = 255.0 / np.maximum(bg.astype(np.float32), 1.0)
+    out = np.clip(img.astype(np.float32) * f[..., None], 0, 255).astype(np.uint8)
+    return out, True
+
 def straighten(img, corners, out_w=2000):
     """Perspective-correct a photo. corners = 4 [x,y] points clicked by the user (TL, TR, BR, BL)."""
     src = np.float32(corners)

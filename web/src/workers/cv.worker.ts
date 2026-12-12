@@ -10,6 +10,7 @@
 import cvModule from "@techstark/opencv-js";
 import { waitForCV, withMats, type CV } from "../lib/floorplan/cvutil";
 import { buildTwin, findSpaces, provisionalLabels, type Spaces } from "../lib/floorplan/pipeline";
+import { flattenLighting } from "../lib/floorplan/segment";
 import type { Corrections } from "../lib/floorplan/corrections";
 import type { LabelMap, RGBA } from "../lib/floorplan/segment";
 
@@ -30,6 +31,10 @@ self.onmessage = async (e: MessageEvent) => {
       const t0 = performance.now();
       plan = prepare(cv, msg.image as ImageData, msg.corners, msg.maxWidth ?? 2000);
       timings["straighten + resize"] = Math.round(performance.now() - t0);
+      const t1 = performance.now();
+      const flat = flattenLighting(cv, plan);
+      plan = flat.img;
+      timings[flat.flattened ? "flatten uneven lighting" : "lighting check (even)"] = Math.round(performance.now() - t1);
       spaces = findSpaces(cv, plan, timings);
       const provisional = provisionalLabels(cv, spaces);
       const lab = spaces.lab.slice();

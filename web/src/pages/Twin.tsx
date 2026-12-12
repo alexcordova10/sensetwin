@@ -113,7 +113,9 @@ export default function Twin() {
     step("spaces", { status: "done", ms: Math.round(performance.now() - t0.current), note: `${seg.regions.length} spaces` });
     performance.mark("twin:spaces");
 
-    const labelsP: Promise<LabelOutcome> = aiOn ? readLabels(planImg, seg.lab, seg.regions) : Promise.resolve({ kind: "demo", reason: "feature_off" });
+    // ?tiles=1 or ?tiles=4 forces a labeling mode (used to measure tiled vs single-request accuracy)
+    const tilesParam = Number(new URLSearchParams(location.search).get("tiles")) as 1 | 4 | 0;
+    const labelsP: Promise<LabelOutcome> = aiOn ? readLabels(planImg, seg.lab, seg.regions, tilesParam ? { tiles: tilesParam } : {}) : Promise.resolve({ kind: "demo", reason: "feature_off" });
     step("labels", { status: "active" });
     step("doors", { status: "active" });
     const prov = await buildTwinInWorker(seg.provisional, {}, true);
@@ -126,7 +128,7 @@ export default function Twin() {
     setLabelInfo(out);
     if (out.kind === "ai") {
       step("labels", { status: "done", ms: Math.round(performance.now() - t0.current), note: `${out.regions.length} spaces labeled${out.cached ? " (saved answer)" : ""}` });
-      const merged = mergeClaudeLabels(seg.provisional, out.regions);
+      const merged = mergeClaudeLabels(seg.provisional, out.regions, seg.regions, seg.scale);
       setLabels(merged);
       setAiLabels(true);
       step("final", { status: "active" });
@@ -359,6 +361,7 @@ export default function Twin() {
                   {sel.source === "claude" ? <AiTag /> : <SourceTag kind="floorplan" />}
                   {typeof sel.confidence === "number" && sel.confidence < 0.5 && !sel.labeled && <span className="text-accent">low confidence: please check</span>}
                   {sel.merged ? <span className="text-accent">may combine two spaces: carve it</span> : null}
+                  {typeof sel.flag === "string" && <span className="text-accent">{sel.flag}{typeof sel.claude_said === "string" ? ` (Claude read "${sel.claude_said}")` : ""}</span>}
                   {net?.rooms.find((r) => r.id === selected)?.guessed_door && <SourceTag kind="guessed" />}
                 </div>
                 <label className="flex flex-col gap-1 mb-2 text-sm">Name<input defaultValue={sel.name} key={`n${selected}`} onBlur={(e) => e.target.value !== sel.name && setLabel("name", e.target.value)} className="min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>

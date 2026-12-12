@@ -11,10 +11,12 @@ ap.add_argument("--corrections"); ap.add_argument("--labels", help="labels.json 
 a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
 
 def save(name, arr):
-    with gzip.open(os.path.join(a.out, name + ".bin.gz"), "wb", compresslevel=9) as f: f.write(np.ascontiguousarray(arr).tobytes())
+    # mtime=0: deterministic files (no timestamp in the gzip header), so unchanged arrays give unchanged files
+    with open(os.path.join(a.out, name + ".bin.gz"), "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=9, mtime=0) as f:
+        f.write(np.ascontiguousarray(arr).tobytes())
 
 T = {}; t = time.time()
-img = segment.load(a.plan, a.crop); cv2.imwrite(os.path.join(a.out, "test_plan_used.png"), img)
+img = segment.load(a.plan, a.crop); img, flattened = segment.flatten_lighting(img); cv2.imwrite(os.path.join(a.out, "test_plan_used.png"), img)
 lab, walls = segment.segment(img); T["segment"] = time.time() - t; save("lab1_segment", lab.astype(np.int32))
 regs = segment.regions(lab); scale = L.estimate_scale(regs)
 labs = json.load(open(a.labels)) if a.labels else L.guess_by_size(regs, scale)
