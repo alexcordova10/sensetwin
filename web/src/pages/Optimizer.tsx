@@ -5,7 +5,7 @@ import { Button, EmptyState, Panel, SourceTag } from "../components/ui";
 import { listTwins, loadTwin, unpackNetwork } from "../lib/twinstore";
 import { call, initTwin } from "../lib/twin/client";
 import { BUILDING_FIX_IDS, FIXES, TWIN_FIX_IDS, costRange, fmtUSD, nationalParts, optimize, type Candidate } from "../lib/fixes";
-import { loadSchool, loadSearch, searchSchools, type SchoolDetail, type SearchRow } from "../lib/schools";
+import { loadSchool, loadSearch, searchSchools, STATE_NAMES, type SchoolDetail, type SearchRow } from "../lib/schools";
 import { personalScore } from "../lib/personal";
 import { useProfile } from "../store/profile";
 import type { TwinRoom } from "../lib/twin/model";
@@ -67,15 +67,21 @@ export default function Optimizer() {
 function SchoolPicker({ onPick }: { onPick: (id: string) => void }) {
   const [rows, setRows] = useState<SearchRow[]>([]);
   const [q, setQ] = useState("");
+  const [st, setSt] = useState("VA");
   useEffect(() => {
-    loadSearch("VA").then(setRows);
-  }, []);
+    loadSearch(st).then(setRows).catch(() => setRows([]));
+  }, [st]);
   const hits = useMemo(() => searchSchools(rows, q, 6), [rows, q]);
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <label className="flex flex-col">Or a Virginia school (building level)
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="School name or city" className="min-h-11 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" />
-      </label>
+      <div className="flex gap-2 items-end">
+        <label className="flex flex-col flex-1">Or a school (building level)
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="School name or city" className="min-h-11 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" />
+        </label>
+        <select value={st} onChange={(e) => setSt(e.target.value)} aria-label="State" className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">
+          {Object.keys(STATE_NAMES).map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
       {q && <ul className="border border-line rounded-[var(--radius-sm)] divide-y divide-line">{hits.map((r) => <li key={r.id}><button className="w-full text-left px-3 py-2 hover:bg-sunk" onClick={() => { onPick(r.id); setQ(""); }}>{r.name} <span className="text-muted">· {r.city}</span></button></li>)}</ul>}
     </div>
   );
@@ -157,7 +163,7 @@ function SchoolPlanner({ id, weights }: { id: string; weights: { noise: number; 
     loadSchool(id).then(setD);
   }, [id]);
   if (d === undefined) return <p className="text-muted">Loading…</p>;
-  if (!d) return <EmptyState title="This school's state isn't processed yet">Building-level fixes need the processed data (Virginia for now).</EmptyState>;
+  if (!d) return <EmptyState title="This school's state isn't processed yet">Building-level fixes need this school's processed data.</EmptyState>;
   const inp = { indoorDb: d.inputs.indoor_from_outside_db[1], m2PerStudent: d.inputs.m2_per_student[1], enrollment: d.enrollment, level: d.level };
   const scoreWith = (ids: string[]) => personalScore(nationalParts(inp, { stagger: ids.includes("staggered_passing"), glazingDb: ids.includes("facade_glazing") ? 7.5 : 0 }), weights);
   const base = scoreWith([]);

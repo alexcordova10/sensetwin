@@ -99,7 +99,8 @@ def noise_at(lon: float, lat: float, radius_m: float = 100.0) -> dict:
 
 # ---------------- B) buildings ----------------
 
-CELL_DEG = 0.1      # group schools into ~10 km cells; one small Overture query per cell
+CELL_DEG = 0.5      # group schools into ~50 km cells; one Overture query per cell that only keeps buildings near a school
+                    # (2-3x faster than 0.1-degree cells; checked identical on all 243 DC schools)
 SEARCH_M = 150.0
 
 
@@ -120,6 +121,10 @@ def buildings_for_cell(con, schools: list[dict]) -> dict[str, dict]:
     xmax = max(s["LONCOD"] for s in schools) + pad
     ymin = min(s["LATCOD"] for s in schools) - pad
     ymax = max(s["LATCOD"] for s in schools) + pad
+    # only buildings whose box touches the ~200 m box around some school (the cell's outer box lets DuckDB skip files)
+    near_any = " OR ".join(
+        f"(bbox.xmin < {s['LONCOD'] + pad} AND bbox.xmax > {s['LONCOD'] - pad} AND bbox.ymin < {s['LATCOD'] + pad} AND bbox.ymax > {s['LATCOD'] - pad})"
+        for s in schools)
     rows = con.execute(f"""
         SELECT id, height, num_floors, class,
                ST_Area_Spheroid(geometry) AS m2,
@@ -127,6 +132,7 @@ def buildings_for_cell(con, schools: list[dict]) -> dict[str, dict]:
                ST_AsGeoJSON(ST_SimplifyPreserveTopology(geometry, 0.00002)) AS geom
         FROM read_parquet('s3://overturemaps-us-west-2/release/{OVERTURE_RELEASE}/theme=buildings/type=building/*', hive_partitioning=1)
         WHERE bbox.xmin < {xmax} AND bbox.xmax > {xmin} AND bbox.ymin < {ymax} AND bbox.ymax > {ymin}
+          AND ({near_any})
           AND ST_Area_Spheroid(geometry) > 40
     """).fetchall()
     out = {}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import Page from "./Page";
 import { AiTag, Button, EmptyState, Estimate, Panel, SourceTag } from "../components/ui";
-import { LEVELS, loadSchool, loadSearch, stateOf, type SchoolDetail, type SearchRow } from "../lib/schools";
+import { LEVELS, loadSchool, loadSearch, stateOf, type SchoolDetail, type SearchRow, STATE_NAMES } from "../lib/schools";
 import { callClaude } from "../lib/api";
 import type { SourceKind } from "../lib/sources";
 import { isDefault, personalScore } from "../lib/personal";
@@ -71,7 +71,7 @@ export default function School() {
             </p>
             {d.fixes_help_most && (
               <p className="rounded-[var(--radius-sm)] bg-accent-soft text-accent px-3 py-2 text-sm">
-                In Virginia's top fifth in {Math.round(d.top_share * 100)}% of draws: one of the schools where fixes could help most.
+                In {STATE_NAMES[d.state] ?? d.state}'s top fifth in {Math.round(d.top_share * 100)}% of draws: one of the schools where fixes could help most.
               </p>
             )}
           </Panel>
