@@ -20,9 +20,10 @@ test("sound meter: live dBA, stop, save to a room", async ({ page }, info) => {
   await page.getByRole("button", { name: "Start the meter" }).click();
   const meter = page.getByTestId("meter");
   await expect(meter).toContainText(/Listening… [5-9] s/, { timeout: 15_000 });
-  const live = Number(await meter.locator(".text-6xl").textContent());
-  console.log("fake mic live reading (dBA, default offset):", live);
-  expect(live).toBeGreaterThan(30);
+  // Chrome's fake microphone beeps with silent gaps, so check the loudest moment so far, not "now"
+  const max = Number(await meter.locator("dt", { hasText: "Max" }).locator("xpath=following-sibling::dd").textContent());
+  console.log("fake mic max reading (dBA, default offset):", max);
+  expect(max).toBeGreaterThan(30);
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(meter).toContainText("average over the reading");
 

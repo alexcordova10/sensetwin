@@ -25,6 +25,8 @@ const COMPARE: { label: string; lvl: Lvl }[] = [
   { label: "Hallway at passing time", lvl: T.hallway.level_dba.passing },
 ];
 const SCALE_MIN = 30, SCALE_MAX = 100;
+// Below ~20 dBA a phone can't tell sound from its own electronic noise, so we don't print a number.
+const show = (v: number) => (v < 20 ? "< 20" : String(Math.round(v)));
 const pct = (v: number) => `${Math.max(0, Math.min(100, ((v - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100))}%`;
 
 export default function Meter() {
@@ -88,7 +90,7 @@ export default function Meter() {
           <Panel className="flex flex-col gap-3" data-testid="meter">
             <p className="text-sm text-muted">{step === "live" ? `Listening… ${Math.floor(stats?.seconds ?? 0)} s` : `Finished: ${Math.round(stats?.seconds ?? 0)} s measured`}</p>
             <p className="font-display leading-none" aria-live="polite">
-              <span className="text-6xl tabular-nums">{stats ? Math.round(step === "live" ? stats.now : stats.leq) : "–"}</span>
+              <span className="text-6xl tabular-nums">{stats ? show(step === "live" ? stats.now : stats.leq) : "–"}</span>
               <span className="text-2xl"> dBA</span>
               <span className="block text-sm font-sans text-muted mt-1">{step === "live" ? "right now (approximate)" : "average over the reading (Leq, approximate)"}</span>
             </p>
@@ -97,10 +99,10 @@ export default function Meter() {
             </div>
             {stats && (
               <dl className="grid grid-cols-4 gap-2 text-center text-sm">
-                <div><dt className="text-muted">Average</dt><dd className="tabular-nums font-semibold">{Math.round(stats.leq)}</dd></div>
-                <div><dt className="text-muted">Loud moments (L10)</dt><dd className="tabular-nums font-semibold">{Math.round(stats.l10)}</dd></div>
-                <div><dt className="text-muted">Max</dt><dd className="tabular-nums font-semibold">{Math.round(stats.max)}</dd></div>
-                <div><dt className="text-muted">Min</dt><dd className="tabular-nums font-semibold">{Math.round(stats.min)}</dd></div>
+                <div><dt className="text-muted">Average</dt><dd className="tabular-nums font-semibold">{show(stats.leq)}</dd></div>
+                <div><dt className="text-muted">Loud moments (L10)</dt><dd className="tabular-nums font-semibold">{show(stats.l10)}</dd></div>
+                <div><dt className="text-muted">Max</dt><dd className="tabular-nums font-semibold">{show(stats.max)}</dd></div>
+                <div><dt className="text-muted">Min</dt><dd className="tabular-nums font-semibold">{show(stats.min)}</dd></div>
               </dl>
             )}
             <p><SourceTag kind="reading" /> <span className="text-xs text-muted">Can be off by roughly 5–10 dB unless you calibrate (below).</span></p>

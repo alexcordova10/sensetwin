@@ -168,8 +168,11 @@ export function summarize(framePowers: number[], cal: number, seconds: number): 
   const lv = framePowers.map(db);
   const sorted = [...lv].sort((a, b) => a - b);
   const mean = framePowers.reduce((a, b) => a + b, 0) / Math.max(framePowers.length, 1);
+  // "now" = energy average of the last ~1 s (8 blocks), like the "slow" setting on a real sound level meter
+  const last = framePowers.slice(-8);
+  const recent = last.reduce((a, b) => a + b, 0) / Math.max(last.length, 1);
   return {
-    now: (lv.at(-1) ?? -120) + cal,
+    now: db(recent) + cal,
     leq: db(mean) + cal,
     l10: (sorted[Math.floor(sorted.length * 0.9)] ?? -120) + cal,
     max: (sorted.at(-1) ?? -120) + cal,
