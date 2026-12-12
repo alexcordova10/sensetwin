@@ -12,6 +12,7 @@ const PRIMARY = [
 const SECONDARY = [
   { to: "/assistant", label: "Planning assistant" },
   { to: "/optimizer", label: "Fix planner" },
+  { to: "/meter", label: "Sound meter" },
   { to: "/about", label: "How it works" },
   { to: "/privacy", label: "Privacy" },
 ];

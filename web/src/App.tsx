@@ -20,6 +20,7 @@ const router = createBrowserRouter([
       { path: "/optimizer", lazy: page(() => import("./pages/Optimizer")) },
       { path: "/about", lazy: page(() => import("./pages/About")) },
       { path: "/privacy", lazy: page(() => import("./pages/Privacy")) },
+      { path: "/meter", lazy: page(() => import("./pages/Meter")) },
       { path: "/admin", lazy: page(() => import("./pages/Admin")) },
       { path: "/more", lazy: stub("More") },
       { path: "/design", lazy: page(() => import("./pages/Design")) },

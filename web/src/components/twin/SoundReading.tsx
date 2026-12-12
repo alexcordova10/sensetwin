@@ -72,7 +72,7 @@ export default function SoundReading({ placeName, period, onSave, existing }: {
       <details className="text-sm">
         <summary className="cursor-pointer">Phone calibration offset</summary>
         <label className="flex items-center gap-2 mt-1">Offset (dB) <input type="number" value={cal} onChange={(e) => { const v = Number(e.target.value); setCal(v); saveCalibration(v); }} className="w-20 min-h-9 px-2 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
-        <span className="text-xs text-muted">Default 100 dB is a rough typical value: phones differ, so readings are labeled uncalibrated. If you can compare with a real sound meter, adjust it here.</span>
+        <span className="text-xs text-muted">Default 100 dB is a rough typical value: phones differ, so readings are labeled uncalibrated. If you can compare with a real sound meter, adjust it here, or use the step-by-step calibration on the <a href="/meter" className="text-accent underline">Sound meter</a> page.</span>
       </details>
     </div>
   );

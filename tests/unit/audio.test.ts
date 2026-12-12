@@ -57,3 +57,22 @@ describe("sound readings (analyzed on the device)", () => {
     expect(Math.abs(a.dbA - 77)).toBeLessThan(0.5); // + calibration offset 100
   });
 });
+
+describe("live meter math", () => {
+  it("a full-scale 1 kHz tone reads about -3 dBFS A-weighted (A-weighting is ~0 dB at 1 kHz)", async () => {
+    const { aWeightedFrames, summarize } = await import("../../web/src/lib/audio");
+    const sr = 48000, x = new Float32Array(4096);
+    for (let i = 0; i < x.length; i++) x[i] = Math.sin((2 * Math.PI * 1000 * i) / sr);
+    const s = summarize(aWeightedFrames(x, sr, 4096), 0, 0.1);
+    expect(s.leq).toBeGreaterThan(-3.5);
+    expect(s.leq).toBeLessThan(-2.5);
+  });
+  it("Leq is an energy average (loud moments count more than the plain average of dB values)", async () => {
+    const { summarize } = await import("../../web/src/lib/audio");
+    const s = summarize([1e-6, 1e-6, 1e-6, 1e-2], 100, 1); // three quiet frames (40 dBA) + one loud frame (80 dBA)
+    expect(s.leq).toBeCloseTo(100 + 10 * Math.log10((3e-6 + 1e-2) / 4), 5);
+    expect(s.leq).toBeGreaterThan(73);
+    expect(s.max).toBeCloseTo(80, 5);
+    expect(s.min).toBeCloseTo(40, 5);
+  });
+});

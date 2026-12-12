@@ -17,8 +17,8 @@ export function Button({
   return <button className={`${base} ${look} ${className}`} {...rest} />;
 }
 
-export function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`bg-surface border border-line rounded-[var(--radius)] p-5 ${className}`}>{children}</section>;
+export function Panel({ children, className = "", ...rest }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLElement>) {
+  return <section {...rest} className={`bg-surface border border-line rounded-[var(--radius)] p-5 ${className}`}>{children}</section>;
 }
 
 // A source tag: glyph + label in the mono face. Hover/focus explains what the source means.

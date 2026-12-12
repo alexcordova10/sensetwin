@@ -38,7 +38,7 @@ export function levelDbfs(x: Float32Array): number {
 }
 
 // A-weighted mean-square power per frame (FFT with a Hann window), in linear units.
-function aWeightedFrames(x: Float32Array, sr: number, frame = 4096): number[] {
+export function aWeightedFrames(x: Float32Array, sr: number, frame = 4096): number[] {
   const fft = new FFT(frame);
   const win = new Float32Array(frame);
   for (let i = 0; i < frame; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (frame - 1));
@@ -155,4 +155,54 @@ export async function record(seconds: number, onTick?: (s: number) => void): Pro
   rec.stop();
   stream.getTracks().forEach((t) => t.stop());
   return done;
+}
+
+/*
+  Live sound meter. Every ~1/8 s it takes the newest 4096 microphone samples and runs the SAME A-weighting as the
+  saved analysis above, so the live number and the saved reading match. Nothing is recorded or kept: each block of
+  samples is turned into one number and overwritten. Results: equivalent level (Leq: the energy average), L10, max, min.
+*/
+export type LiveStats = { now: number; leq: number; l10: number; max: number; min: number; seconds: number; frames: number };
+
+export function summarize(framePowers: number[], cal: number, seconds: number): LiveStats {
+  const lv = framePowers.map(db);
+  const sorted = [...lv].sort((a, b) => a - b);
+  const mean = framePowers.reduce((a, b) => a + b, 0) / Math.max(framePowers.length, 1);
+  return {
+    now: (lv.at(-1) ?? -120) + cal,
+    leq: db(mean) + cal,
+    l10: (sorted[Math.floor(sorted.length * 0.9)] ?? -120) + cal,
+    max: (sorted.at(-1) ?? -120) + cal,
+    min: (sorted[0] ?? -120) + cal,
+    seconds,
+    frames: framePowers.length,
+  };
+}
+
+export type LiveMeter = { stop: () => void };
+
+export async function startLiveMeter(cal: number, onUpdate: (s: LiveStats) => void): Promise<LiveMeter> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const ctx = new AudioContext();
+  await ctx.resume(); // iPhones start audio paused until a tap; this runs inside the tap on "Start"
+  const src = ctx.createMediaStreamSource(stream);
+  const an = ctx.createAnalyser();
+  an.fftSize = 4096;
+  an.smoothingTimeConstant = 0;
+  src.connect(an);
+  const buf = new Float32Array(an.fftSize);
+  const powers: number[] = [];
+  const t0 = performance.now();
+  const timer = setInterval(() => {
+    an.getFloatTimeDomainData(buf);
+    powers.push(aWeightedFrames(buf, ctx.sampleRate, 4096)[0]);
+    onUpdate(summarize(powers, cal, (performance.now() - t0) / 1000));
+  }, 125);
+  return {
+    stop: () => {
+      clearInterval(timer);
+      stream.getTracks().forEach((t) => t.stop());
+      ctx.close();
+    },
+  };
 }
