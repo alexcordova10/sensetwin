@@ -68,6 +68,11 @@ Build order and progress: see PLAN.md.
 - Hallway physics: door leak `L_room − 6 − 20·log10(1 + d/6 m)` (geodesic d); traffic sim (shortest paths,
   never through rooms, ~5 m blur); width effect RT × clamp((w/median)^0.9, 0.6, 2.4).
 
+- Port note: the reference calls cv2.connectedComponentsWithStats(free, 4) but the 4 lands in the `labels` slot,
+  so the reference really uses 8-connectivity. The TS port matches that (bit-identical on TJ floor 1 and synthetic).
+- Doorway paths may tie-break differently from skimage MCP (same length, ~1 m shift); parity = same spaces, doors
+  count, connected set; ts_golden.json then locks the TS output for speedups.
+
 ## Speed budget (10b) and the identical-output rule
 | Moment | Target |
 |---|---|

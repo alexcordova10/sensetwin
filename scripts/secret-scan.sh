@@ -16,7 +16,7 @@ while IFS= read -r f; do
   [[ -z "$f" || ! -f "$f" ]] && continue
   # 1) Forbidden file names: env files, private data, twin/corrections JSON, floor plan images.
   case "$f" in
-    .env|.env.*|*/.env|*/.env.*|data/raw/*|data/private/*|*.twin.json|*.corrections.json|*_overlay.png|*/floorplans/*)
+    .env|.env.*|*/.env|*/.env.*|data/raw/*|data/private/*|*.twin.json|*.sensetwin.json|*.corrections.json|*_overlay.png|*/floorplans/*)
       echo "BLOCKED file path: $f"; fail=1; continue ;;
   esac
   # Floor plan images are only allowed for the synthetic test plan.

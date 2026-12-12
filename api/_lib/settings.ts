@@ -60,7 +60,8 @@ export type Settings = z.infer<typeof SettingsSchema>;
 export const DEFAULT_SETTINGS: Settings = {
   features: { floorplan: true, profile: true, assistant: true, explain: true },
   models: { ...RECOMMENDED_MODELS },
-  dailyCaps: { floorplan: 3, assistant: 20, profile: 10, explain: 30 },
+  // floorplan counts tile requests: 12 = 3 plans read in 2x2 tiles (spec default: 3 floor-plan reads per day)
+  dailyCaps: { floorplan: 12, assistant: 20, profile: 10, explain: 30 },
   // floorplan is per tile (2–4 tiles per plan).
   maxTokens: { floorplan: 4000, assistant: 4000, profile: 600, explain: 700 },
   maxImageBytes: 1_200_000, // per image; Vercel caps a whole request at 4.5 MB

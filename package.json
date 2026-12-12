@@ -5,7 +5,8 @@
   "scripts": {
     "test": "vitest run",
     "setup:secrets": "node scripts/setup-secrets.mjs",
-    "admin:hash": "node scripts/admin-hash.mjs"
+    "admin:hash": "node scripts/admin-hash.mjs",
+    "audit:private": "vitest run --config vitest.private.config.ts --disableConsoleIntercept"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
@@ -16,6 +17,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
+    "pngjs": "^7.0.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

@@ -4,15 +4,6 @@ import { EmptyState } from "../components/ui";
 import { SECONDARY } from "../components/AppShell";
 
 // Pages whose features arrive in later build steps. Each says what it will do and what to do now.
-export function Twin() {
-  return (
-    <Page title="My building" lead="Turn a photo of your school's evacuation map into a private digital twin: room-by-room noise, echo and crowding, and calm routes between classes.">
-      <EmptyState title="No building yet">
-        Upload a photo of an evacuation map to start. It stays on this device. Only the room labels are read by AI, and only if you choose.
-      </EmptyState>
-    </Page>
-  );
-}
 export function MyDay() {
   return (
     <Page title="My day" lead="Your classes in order, with a calm route for every passing period and a quiet spot near each class.">

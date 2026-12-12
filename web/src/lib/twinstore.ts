@@ -1,0 +1,105 @@
+/*
+  Private storage for building twins: ONLY in this browser (IndexedDB) plus an optional JSON file the user
+  downloads. Never sent to our server, never shown to anyone else (a detailed school layout could help someone
+  plan harm, so it stays with the person who uploaded it).
+  Big arrays are gzip-compressed. The computed network (routing grid, doorways) is saved with the twin, so
+  re-opening it doesn't recompute anything (target: under 1 second).
+*/
+import { del, get, keys, set } from "idb-keyval";
+import { z } from "zod";
+import type { Corrections } from "./floorplan/corrections";
+import type { LabelMap, Region } from "./floorplan/segment";
+import type { Network } from "./floorplan/network";
+
+export type Georef = { pairs: { px: [number, number]; lnglat: [number, number] }[]; affine?: number[] } | null;
+
+export type SavedTwin = {
+  version: 1;
+  id: string;
+  name: string;
+  floor: string;
+  createdAt: string;
+  updatedAt: string;
+  W: number;
+  H: number;
+  planJpeg: string; // data URL (lossless PNG) of the straightened plan, so re-segmenting gives identical spaces
+  regions: Region[];
+  scale: number;
+  spacesLab: string; // gz+base64 Int32Array: stage-1 spaces (for the editor and rebuilds)
+  labels: LabelMap; // labels used for the current twin (Claude's or provisional, plus edits)
+  corrections: Corrections;
+  aiLabels: boolean;
+  twin: { lab: string; labels: LabelMap; network: Omit<Network, "grid" | "disp" | "width"> & { grid: string; disp: string; width: string }; provisional: boolean; repairs: { grown: number; slivers: number; splits: number } };
+  georef: Georef;
+  timings: Record<string, number>;
+};
+
+const SavedTwinSchema = z.object({ version: z.literal(1), id: z.string(), name: z.string(), W: z.number(), H: z.number(), planJpeg: z.string(), spacesLab: z.string(), twin: z.object({ lab: z.string() }).passthrough() }).passthrough();
+
+async function gz(bytes: Uint8Array): Promise<string> {
+  const cs = new Blob([bytes as BlobPart]).stream().pipeThrough(new CompressionStream("gzip"));
+  const buf = new Uint8Array(await new Response(cs).arrayBuffer());
+  let s = "";
+  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function gunz(b64: string): Promise<ArrayBuffer> {
+  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const ds = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(ds).arrayBuffer();
+}
+
+export const packI32 = (a: Int32Array) => gz(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+export const packU16 = (a: Uint16Array) => gz(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+export const packU8 = (a: Uint8Array) => gz(a);
+export const unpackI32 = async (s: string) => new Int32Array(await gunz(s));
+export const unpackU16 = async (s: string) => new Uint16Array(await gunz(s));
+export const unpackU8 = async (s: string) => new Uint8Array(await gunz(s));
+
+const KEY = (id: string) => `twin:${id}`;
+
+export async function saveTwin(t: SavedTwin) {
+  await set(KEY(t.id), { ...t, updatedAt: new Date().toISOString() });
+}
+
+export async function loadTwin(id: string): Promise<SavedTwin | null> {
+  return (await get<SavedTwin>(KEY(id))) ?? null;
+}
+
+export async function listTwins(): Promise<{ id: string; name: string; floor: string; updatedAt: string }[]> {
+  const out = [];
+  for (const k of await keys()) {
+    if (typeof k !== "string" || !k.startsWith("twin:")) continue;
+    const t = await get<SavedTwin>(k);
+    if (t) out.push({ id: t.id, name: t.name, floor: t.floor, updatedAt: t.updatedAt });
+  }
+  return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function deleteTwin(id: string) {
+  await del(KEY(id));
+}
+
+export function downloadJson(t: SavedTwin) {
+  const blob = new Blob([JSON.stringify(t)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${t.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${t.floor}.sensetwin.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export async function importJson(file: File): Promise<SavedTwin> {
+  const parsed = SavedTwinSchema.safeParse(JSON.parse(await file.text()));
+  if (!parsed.success) throw new Error("That file isn't a SenseTwin building file.");
+  const t = parsed.data as unknown as SavedTwin;
+  await saveTwin(t);
+  return t;
+}
+
+// Rebuild the in-memory network from a saved twin (typed arrays unpacked).
+export async function unpackNetwork(t: SavedTwin): Promise<Network & { lab: Int32Array }> {
+  const n = t.twin.network;
+  return { ...n, grid: await unpackU16(n.grid), disp: await unpackU16(n.disp), width: await unpackU8(n.width), lab: await unpackI32(t.twin.lab) } as Network & { lab: Int32Array };
+}

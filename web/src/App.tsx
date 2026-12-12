@@ -4,6 +4,7 @@ import Home from "./pages/Home";
 import Design from "./pages/Design";
 import Admin from "./pages/Admin";
 import School from "./pages/School";
+import Twin from "./pages/Twin";
 import * as P from "./pages/Stubs";
 
 const router = createBrowserRouter([
@@ -12,7 +13,7 @@ const router = createBrowserRouter([
     children: [
       { path: "/", element: <Home /> },
       { path: "/school/:id", element: <School /> },
-      { path: "/twin", element: <P.Twin /> },
+      { path: "/twin", element: <Twin /> },
       { path: "/my-day", element: <P.MyDay /> },
       { path: "/profile", element: <P.Profile /> },
       { path: "/assistant", element: <P.Assistant /> },
