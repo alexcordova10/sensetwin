@@ -62,13 +62,16 @@ const TYPICAL_M2: Record<string, [number, number]> = { Elementary: [11.3, 17.5],
 export function nationalParts(inp: { indoorDb: number; m2PerStudent: number; enrollment: number; level: string }, fx: { stagger?: boolean; glazingDb?: number } = {}) {
   const typ = TYPICAL_M2[inp.level] ?? TYPICAL_M2.Other;
   const typical = (typ[0] + typ[1]) / 2;
-  const enrol = inp.enrollment * (fx.stagger ? 0.6 : 1); // fewer students moving at once (assumption)
-  const m2 = inp.m2PerStudent / (fx.stagger ? 0.6 : 1);
   const noiseIn = inp.indoorDb - (fx.glazingDb ?? 0);
+  const crowd = (m2: number) => 1 - Math.exp(-typical / Math.max(m2, 0.5));
+  const size = (n: number) => 1 - Math.exp(-n / 1200);
+  // Staggered passing only changes the passing periods. Like the building twin, we average three times of day
+  // (class time, passing period, lunch) equally, so ~40% fewer students moving at once (assumption) counts in one of three.
+  const share = fx.stagger ? 1 / 3 : 0;
   return {
     outside_noise: 1 / (1 + Math.exp(-(noiseIn - 35) / 4)),
-    crowding: 1 - Math.exp(-typical / Math.max(m2, 0.5)),
-    school_size: 1 - Math.exp(-enrol / 1200),
+    crowding: (1 - share) * crowd(inp.m2PerStudent) + share * crowd(inp.m2PerStudent / 0.6),
+    school_size: (1 - share) * size(inp.enrollment) + share * size(inp.enrollment * 0.6),
   };
 }
 

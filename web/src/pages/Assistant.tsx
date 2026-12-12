@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import Page from "./Page";
 import { AiTag, Button, Panel } from "../components/ui";
 import SchoolMap from "../components/SchoolMap";
+import Markdownish from "../components/Markdownish";
 import { callClaude } from "../lib/api";
 import { MY_BUILDING, forgetTwin, runTool, type Visual } from "../lib/assistantTools";
 import { listTwins } from "../lib/twinstore";
@@ -121,7 +122,7 @@ export default function Assistant() {
               s.kind === "user" ? (
                 <li key={i} className="self-end max-w-[85%] rounded-[var(--radius)] bg-accent text-white px-3 py-2">{s.text}</li>
               ) : s.kind === "assistant" ? (
-                <li key={i} className="max-w-[95%] whitespace-pre-wrap">{s.text} <AiTag /></li>
+                <li key={i} className="max-w-[95%]"><Markdownish text={s.text} /><AiTag /></li>
               ) : s.kind === "tool" ? (
                 <li key={i} className="text-sm text-muted">⚙ {s.text}</li>
               ) : (

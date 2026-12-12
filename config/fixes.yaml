@@ -7,7 +7,7 @@ fixes:
     name: "Staggered passing periods"
     scope: [building, twin]
     cost_usd: { low: 0, high: 0, note: "free (schedule change; needs staff agreement)" }
-    effect: "About 40% fewer students in the halls at once (assumption): hallway crowding -40%, hallway noise -2 dB at passing time."
+    effect: "About 40% fewer students in the halls at once (assumption): hallway crowding -40%, hallway noise -2 dB, during passing periods only (one of the three times of day we average)."
     benefit_note: "Biggest help for crowding during class changes."
   split_lunch:
     name: "Split lunch into two shifts"
