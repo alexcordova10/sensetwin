@@ -102,7 +102,7 @@ export default function Profile() {
               <div className="flex justify-between text-xs text-muted"><span>doesn't bother me</span><span>very hard for me</span></div>
               <Slider.Root className="relative flex items-center h-8" min={0} max={1} step={0.05} value={[draft[k]]} onValueChange={([v]) => setDraft({ ...draft, [k]: v })} aria-label={`How much ${k} bothers you`}>
                 <Slider.Track className="relative h-2 flex-1 rounded-full bg-sunk"><Slider.Range className="absolute h-2 rounded-full bg-load-3" /></Slider.Track>
-                <Slider.Thumb className="block h-6 w-6 rounded-full bg-accent border-2 border-surface shadow" />
+                <Slider.Thumb aria-label={`How much ${k} bothers you`} className="block h-6 w-6 rounded-full bg-accent border-2 border-surface shadow" />
               </Slider.Root>
             </div>
           ))}

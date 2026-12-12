@@ -1,34 +1,29 @@
 import { createBrowserRouter, RouterProvider } from "react-router";
 import AppShell from "./components/AppShell";
 import Home from "./pages/Home";
-import Design from "./pages/Design";
-import Admin from "./pages/Admin";
-import School from "./pages/School";
-import Twin from "./pages/Twin";
-import MyDay from "./pages/MyDay";
-import Privacy from "./pages/Privacy";
-import Profile from "./pages/Profile";
-import Optimizer from "./pages/Optimizer";
-import Assistant from "./pages/Assistant";
-import * as P from "./pages/Stubs";
+
+// Only the map (home page) loads up front. Every other page is its own file, downloaded the first time you open it,
+// so the first visit is faster (especially on phones).
+const page = (load: () => Promise<{ default: React.ComponentType }>) => () => load().then((m) => ({ Component: m.default }));
+const stub = (name: "More" | "NotFound") => () => import("./pages/Stubs").then((m) => ({ Component: m[name] }));
 
 const router = createBrowserRouter([
   {
     element: <AppShell />,
     children: [
       { path: "/", element: <Home /> },
-      { path: "/school/:id", element: <School /> },
-      { path: "/twin", element: <Twin /> },
-      { path: "/my-day", element: <MyDay /> },
-      { path: "/profile", element: <Profile /> },
-      { path: "/assistant", element: <Assistant /> },
-      { path: "/optimizer", element: <Optimizer /> },
-      { path: "/about", element: <P.About /> },
-      { path: "/privacy", element: <Privacy /> },
-      { path: "/admin", element: <Admin /> },
-      { path: "/more", element: <P.More /> },
-      { path: "/design", element: <Design /> },
-      { path: "*", element: <P.NotFound /> },
+      { path: "/school/:id", lazy: page(() => import("./pages/School")) },
+      { path: "/twin", lazy: page(() => import("./pages/Twin")) },
+      { path: "/my-day", lazy: page(() => import("./pages/MyDay")) },
+      { path: "/profile", lazy: page(() => import("./pages/Profile")) },
+      { path: "/assistant", lazy: page(() => import("./pages/Assistant")) },
+      { path: "/optimizer", lazy: page(() => import("./pages/Optimizer")) },
+      { path: "/about", lazy: page(() => import("./pages/About")) },
+      { path: "/privacy", lazy: page(() => import("./pages/Privacy")) },
+      { path: "/admin", lazy: page(() => import("./pages/Admin")) },
+      { path: "/more", lazy: stub("More") },
+      { path: "/design", lazy: page(() => import("./pages/Design")) },
+      { path: "*", lazy: stub("NotFound") },
     ],
   },
 ]);

@@ -4,13 +4,6 @@ import { EmptyState } from "../components/ui";
 import { SECONDARY } from "../components/AppShell";
 
 // Pages whose features arrive in later build steps. Each says what it will do and what to do now.
-export function About() {
-  return (
-    <Page title="How it works" lead="What SenseTwin measures, what it estimates, and what it can't know.">
-      <EmptyState title="Method notes are being written">The evidence table, validation report and limitations will live here.</EmptyState>
-    </Page>
-  );
-}
 export function More() {
   return (
     <Page title="More">

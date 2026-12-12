@@ -70,6 +70,14 @@ export default function SchoolMap({
       fadeDuration: reduceMotion ? 0 : 300,
     });
     map.current = m;
+    // Phones: keep the map credits collapsed behind the (i) button so they don't cover the map.
+    if (matchMedia("(max-width: 767px)").matches) {
+      m.once("load", () => {
+        const a = el.current?.querySelector(".maplibregl-ctrl-attrib");
+        a?.classList.remove("maplibregl-compact-show");
+        a?.removeAttribute("open");
+      });
+    }
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     let triedFallback = false;
     m.on("error", (e: maplibregl.ErrorEvent) => {

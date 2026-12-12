@@ -105,3 +105,6 @@ body {
 .skip-link:focus {
   top: 0.5rem;
 }
+
+/* Map credits: links must be recognizable without color (accessibility). */
+.maplibregl-ctrl.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner a { text-decoration: underline; }

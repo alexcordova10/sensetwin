@@ -6,7 +6,7 @@ test("map loads, search finds TJHSST, profile shows score, range and sources", a
   await expect(page.locator(".maplibregl-canvas")).toBeVisible();
   // School dots must actually render (this caught a broken map worker once).
   await expect(page.locator('[data-schools-rendered="true"]')).toBeAttached({ timeout: 20_000 });
-  await page.getByRole("searchbox").fill("Thomas Jefferson Science");
+  await page.getByRole("combobox", { name: "Find a school" }).fill("Thomas Jefferson Science");
   await page.getByRole("option").filter({ hasText: "Thomas Jefferson High for Science and Technology" }).click();
   await expect(page.getByText("/100 Sensory Load")).toBeVisible();
   await page.getByRole("link", { name: "Open school profile" }).click();

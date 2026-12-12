@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import SchoolMap, { type MapSelection } from "../components/SchoolMap";
+import type { MapSelection } from "../components/SchoolMap";
+
+// The map library is big (~1 MB), so the search and text show first and the map loads right after.
+const SchoolMap = lazy(() => import("../components/SchoolMap"));
 import { LoadLegend, Panel, SourceTag } from "../components/ui";
 import { LEVELS, loadSearch, loadStates, searchSchools, STATE_NAMES, type SearchRow, type StatesSummary } from "../lib/schools";
 
@@ -31,11 +34,13 @@ export default function Home() {
   return (
     <div className="flex flex-col md:grid md:grid-cols-[24rem_1fr] md:h-[calc(100dvh-6.25rem)]">
       {/* On phones the map comes first; on desktop it fills the right side. */}
-      <SchoolMap
-        className="order-1 md:order-2 h-[55dvh] md:h-full w-full"
-        onSelect={(s) => setSelected({ ...s, row: rows.find((r) => r.id === s.id) })}
-        flyTo={flyTo}
-      />
+      <Suspense fallback={<div className="order-1 md:order-2 h-[55dvh] md:h-full w-full bg-sunk" aria-hidden="true" />}>
+        <SchoolMap
+          className="order-1 md:order-2 h-[55dvh] md:h-full w-full"
+          onSelect={(s) => setSelected({ ...s, row: rows.find((r) => r.id === s.id) })}
+          flyTo={flyTo}
+        />
+      </Suspense>
       <aside className="order-2 md:order-1 overflow-y-auto border-r border-line px-4 md:px-6 py-6 flex flex-col gap-6">
         <div>
           <h1 className="font-display text-[1.75rem] md:text-[2rem] leading-tight">How loud, echoey and crowded is a school?</h1>
@@ -55,8 +60,10 @@ export default function Home() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Name, city or district"
                 className="min-h-12 px-4 rounded-[var(--radius)] border border-line bg-surface placeholder:text-muted"
-                aria-controls="school-results"
+                aria-controls={query ? "school-results" : undefined}
+                aria-expanded={Boolean(query)}
                 aria-autocomplete="list"
+                role="combobox"
               />
             </label>
             <label className="flex flex-col gap-1.5">

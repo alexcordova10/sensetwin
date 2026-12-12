@@ -355,7 +355,7 @@ function RoutePanel(props: {
         <div className="flex justify-between text-sm mb-1"><span>Shortest</span><span>Calmest</span></div>
         <Slider.Root className="relative flex items-center h-8" min={0} max={24} step={1} value={[props.K]} onValueChange={([v]) => props.setK(v)} aria-label="Priority: shortest to calmest">
           <Slider.Track className="relative h-2 flex-1 rounded-full bg-sunk"><Slider.Range className="absolute h-2 rounded-full bg-load-3" /></Slider.Track>
-          <Slider.Thumb className="block h-6 w-6 rounded-full bg-accent border-2 border-surface shadow" />
+          <Slider.Thumb aria-label="Priority: shortest to calmest" className="block h-6 w-6 rounded-full bg-accent border-2 border-surface shadow" />
         </Slider.Root>
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Avoid going near">
