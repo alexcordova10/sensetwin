@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { handle, json, readJson, HttpError } from "./_lib/http";
-import { requireAdmin } from "./_lib/session";
+import { handle, json, readJson, HttpError } from "./_lib/http.js";
+import { requireAdmin } from "./_lib/session.js";
 import {
   apiKeyStatus, FEATURE_LABELS, getSettings, looksLikeApiKey, MODEL_CHOICES, RECOMMENDED_MODELS, removeApiKey,
   saveApiKey, saveSettings, SettingsSchema,
-} from "./_lib/settings";
-import { audit } from "./_lib/usage";
-import { hasPersistentStore, store } from "./_lib/store";
+} from "./_lib/settings.js";
+import { audit } from "./_lib/usage.js";
+import { hasPersistentStore, store } from "./_lib/store.js";
 
 /*
   GET  -> current settings + API key STATUS (set / last 4 / date). The key itself is never returned.

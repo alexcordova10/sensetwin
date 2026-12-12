@@ -1,9 +1,9 @@
 import { SignJWT, jwtVerify } from "jose";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { cookies, HttpError, clientIp } from "./http";
-import { store } from "./store";
-import { hashId } from "./crypto";
+import { cookies, HttpError, clientIp } from "./http.js";
+import { store } from "./store.js";
+import { hashId } from "./crypto.js";
 
 /*
   Admin sign-in.

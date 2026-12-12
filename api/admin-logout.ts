@@ -1,6 +1,6 @@
-import { handle, json } from "./_lib/http";
-import { clearedCookies, requireAdmin } from "./_lib/session";
-import { audit } from "./_lib/usage";
+import { handle, json } from "./_lib/http.js";
+import { clearedCookies, requireAdmin } from "./_lib/session.js";
+import { audit } from "./_lib/usage.js";
 
 export const POST = handle(async (req) => {
   await requireAdmin(req);

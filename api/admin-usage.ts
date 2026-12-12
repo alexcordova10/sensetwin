@@ -1,7 +1,7 @@
-import { handle, json } from "./_lib/http";
-import { requireAdmin } from "./_lib/session";
-import { getSettings } from "./_lib/settings";
-import { auditLog, monthSpend, usageLastDays } from "./_lib/usage";
+import { handle, json } from "./_lib/http.js";
+import { requireAdmin } from "./_lib/session.js";
+import { getSettings } from "./_lib/settings.js";
+import { auditLog, monthSpend, usageLastDays } from "./_lib/usage.js";
 
 // Usage & cost: calls, tokens, cache hits and estimated cost per day and feature, plus the audit log.
 export const GET = handle(async (req) => {

@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { handle, json } from "./_lib/http";
-import { requireAdmin } from "./_lib/session";
-import { getSettings, readApiKey } from "./_lib/settings";
-import { audit, recordUsage } from "./_lib/usage";
-import { thinkingFor } from "./_lib/features";
+import { handle, json } from "./_lib/http.js";
+import { requireAdmin } from "./_lib/session.js";
+import { getSettings, readApiKey } from "./_lib/settings.js";
+import { audit, recordUsage } from "./_lib/usage.js";
+import { thinkingFor } from "./_lib/features.js";
 
 // "Test connection": one tiny Haiku call. Reports OK or a plain error, never echoes the key.
 export const POST = handle(async (req) => {

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { handle, json, readJson, HttpError } from "./_lib/http";
-import { checkLockout, clearFailures, createSession, passwordMatches, recordFailure, sessionCookies } from "./_lib/session";
-import { audit } from "./_lib/usage";
+import { handle, json, readJson, HttpError } from "./_lib/http.js";
+import { checkLockout, clearFailures, createSession, passwordMatches, recordFailure, sessionCookies } from "./_lib/session.js";
+import { audit } from "./_lib/usage.js";
 
 const Body = z.object({ password: z.string().min(1).max(200) });
 

@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { HttpError } from "./http";
-import type { Feature, Settings } from "./settings";
+import { HttpError } from "./http.js";
+import type { Feature, Settings } from "./settings.js";
 
 /*
   The four AI features. For each one the SERVER decides the system prompt, the output schema and the

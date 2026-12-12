@@ -1,11 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { handle, json, readJson, HttpError } from "./_lib/http";
-import { FEATURES, getSettings, readApiKey, type Feature } from "./_lib/settings";
-import { buildRequest } from "./_lib/features";
-import { countVisitorUse, monthSpend, recordEvent, recordUsage, underDailyCap } from "./_lib/usage";
-import { store } from "./_lib/store";
-import { sha256 } from "./_lib/crypto";
+import { handle, json, readJson, HttpError } from "./_lib/http.js";
+import { FEATURES, getSettings, readApiKey, type Feature } from "./_lib/settings.js";
+import { buildRequest } from "./_lib/features.js";
+import { countVisitorUse, monthSpend, recordEvent, recordUsage, underDailyCap } from "./_lib/usage.js";
+import { store } from "./_lib/store.js";
+import { sha256 } from "./_lib/crypto.js";
 
 /*
   The Claude proxy: the ONLY place the API key is used.

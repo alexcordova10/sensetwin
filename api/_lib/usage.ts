@@ -1,7 +1,7 @@
-import { store } from "./store";
-import { hashId } from "./crypto";
-import { clientIp, today, thisMonth } from "./http";
-import type { Feature, Settings } from "./settings";
+import { store } from "./store.js";
+import { hashId } from "./crypto.js";
+import { clientIp, today, thisMonth } from "./http.js";
+import type { Feature, Settings } from "./settings.js";
 
 /*
   Usage accounting. We record COUNTS and TOKEN NUMBERS only, never what anyone typed or uploaded.

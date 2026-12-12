@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { store } from "./store";
-import { seal, unseal, type Sealed } from "./crypto";
+import { store } from "./store.js";
+import { seal, unseal, type Sealed } from "./crypto.js";
 
 /*
   Admin-controlled settings, stored in the key-value store.

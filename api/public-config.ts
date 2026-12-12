@@ -1,6 +1,6 @@
-import { handle, json } from "./_lib/http";
-import { FEATURES, getSettings, readApiKey } from "./_lib/settings";
-import { monthSpend } from "./_lib/usage";
+import { handle, json } from "./_lib/http.js";
+import { FEATURES, getSettings, readApiKey } from "./_lib/settings.js";
+import { monthSpend } from "./_lib/usage.js";
 
 // What the public site needs to know: which AI features are on and whether we're in demo mode.
 // No secrets, no key details.
