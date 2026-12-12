@@ -2,6 +2,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import AppShell from "./components/AppShell";
 import Home from "./pages/Home";
 import Design from "./pages/Design";
+import Admin from "./pages/Admin";
 import * as P from "./pages/Stubs";
 
 const router = createBrowserRouter([
@@ -17,7 +18,7 @@ const router = createBrowserRouter([
       { path: "/optimizer", element: <P.Optimizer /> },
       { path: "/about", element: <P.About /> },
       { path: "/privacy", element: <P.Privacy /> },
-      { path: "/admin", element: <P.Admin /> },
+      { path: "/admin", element: <Admin /> },
       { path: "/more", element: <P.More /> },
       { path: "/design", element: <Design /> },
       { path: "*", element: <P.NotFound /> },

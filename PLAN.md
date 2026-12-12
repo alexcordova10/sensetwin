@@ -5,8 +5,8 @@ Legend: ✅ done · 🔄 in progress · ⏸ blocked on team · ⬜ not started
 | # | Step | Acceptance | Status |
 |---|---|---|---|
 | 0 | Setup: git, .gitignore, GitHub repo, Vercel, secrets, CLAUDE.md, PLAN.md, CI skeleton | Live URL shows placeholder; CI green | ✅ live at https://sensetwin.vercel.app (auto-deploy from main) |
-| 1 | Design system (frontend-design): tokens, type, components, shell, nav | Shell screenshots desktop + phone | ⬜ |
-| 2 | Admin page + server settings + Claude proxy + demo mode | Login, save key, test, toggles; key never returned | ⬜ |
+| 1 | Design system (frontend-design): tokens, type, components, shell, nav | Shell screenshots desktop + phone | ✅ docs/screenshots |
+| 2 | Admin page + server settings + Claude proxy + demo mode | Login, save key, test, toggles; key never returned | 🔄 code + tests done; ⏸ team: Upstash + secrets + key |
 | 3 | National data for Virginia → PMTiles → map + school pages; national run in background | Any Virginia school opens with ranges + sources | ⬜ |
 | 4 | Evidence + physics + NSI + validation (+ pyroomacoustics) | reports/validation.md | ⬜ |
 | 5 | Floor plan import (OpenCV.js worker port, parallel labels, editor, repairs, doorways, georef) | Parity + golden tests; provisional ≤ 8 s | ⬜ (reference added) |
@@ -31,6 +31,12 @@ Never cut: honesty labels/ranges, privacy, hallway-only routing, admin key secur
 - Loud/quiet rooms are never hand-entered by us: estimates only, replaced locally by users' own audio readings.
 - Privacy page must say plainly: floor plan image (Floor Plan Reader) and profile text pass through our server to
   Claude once, nothing kept; both AI features are opt-in and the app works without them.
+
+- 0–100 Sensory Load everywhere (higher = more overwhelming, matches map colors), always with its range:
+  school (building-level, public data), room/hallway, and ROUTE (time-weighted average load along the walk,
+  plus % time in high load, distance, and the shortest route's score for comparison). Profile-dependent; say so.
+- National map covers every VA public school (NCES), then nationwide. Check VA/district capacity data
+  (e.g. FCPS CIP capacity vs enrollment) as a cited crowding input where it exists.
 
 ## Waiting on the team
 - TJHSST floor plan photos → data/private/ (never committed).

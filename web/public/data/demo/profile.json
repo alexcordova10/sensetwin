@@ -1,0 +1,8 @@
+{
+  "_note": "Demo-mode examples shown when AI is off. Not generated for the user's text.",
+  "examples": [
+    { "text": "Sudden loud sounds like bells and fire drills are the hardest for me. Crowds are okay if they're quiet.", "result": { "weights": { "noise": 0.9, "echo": 0.6, "crowding": 0.3 }, "flags": ["sudden_loud_sounds"], "confirm_sentence": "You said sudden loud sounds are the hardest for you, and quiet crowds are okay." } },
+    { "text": "Packed hallways between classes overwhelm me. Noise is fine with headphones.", "result": { "weights": { "noise": 0.3, "echo": 0.4, "crowding": 0.9 }, "flags": ["crowds", "close_contact"], "confirm_sentence": "You said packed hallways are overwhelming, and noise is manageable with headphones." } },
+    { "text": "Big echoey rooms like the gym and cafeteria make it hard to think. Bright lights bother me too.", "result": { "weights": { "noise": 0.6, "echo": 0.9, "crowding": 0.5 }, "flags": ["echo", "bright_or_flickering_light"], "confirm_sentence": "You said echoey rooms like the gym and cafeteria make it hard to think, and bright lights bother you." } }
+  ]
+}

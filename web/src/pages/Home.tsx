@@ -9,8 +9,9 @@ export default function Home() {
         <div>
           <h1 className="font-display text-[2rem] md:text-[2.5rem] leading-tight">How loud, echoey and crowded is a school?</h1>
           <p className="mt-3 text-muted text-lg">
-            Every U.S. public school gets a Sensory Index, built from public data, physics and published research,
-            with an honest range. Open a school to see what drives it and where fixes could help most.
+            Every U.S. public school gets a building-level Sensory Index, estimated from public records (enrollment,
+            building size, nearby traffic and aircraft noise) and published research, with an honest range.
+            For room-by-room detail and calm routes, upload your own school's floor plan. It stays on your device.
           </p>
         </div>
         <label className="flex flex-col gap-1.5">
@@ -30,9 +31,9 @@ export default function Home() {
         </Panel>
       </div>
       <div className="min-h-[28rem] md:min-h-[36rem] rounded-[var(--radius)] border border-line bg-sunk grid place-items-center px-6">
-        <EmptyState title="School data for Virginia is being prepared">
-          We're building the first state from federal school records and the national transportation noise map.
-          The rest of the country follows state by state.
+        <EmptyState title="The school map is coming soon">
+          Each school will get one overall estimate built from public data. No floor plans are needed for the map;
+          those are only for your own building, in My building.
         </EmptyState>
       </div>
     </div>

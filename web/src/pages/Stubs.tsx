@@ -68,13 +68,6 @@ export function School() {
     </Page>
   );
 }
-export function Admin() {
-  return (
-    <Page title="Admin">
-      <EmptyState title="Admin sign-in is being built">This page will be password-protected.</EmptyState>
-    </Page>
-  );
-}
 export function More() {
   return (
     <Page title="More">

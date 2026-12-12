@@ -1,5 +1,6 @@
 import { NavLink, Outlet, Link } from "react-router";
 import * as Tooltip from "@radix-ui/react-tooltip";
+import { useConfig } from "../store/config";
 
 // Main sections. "More" on phones holds the rest so the bottom bar stays thumb-sized.
 const PRIMARY = [
@@ -24,6 +25,7 @@ function Icon({ d }: { d: string }) {
 }
 
 export default function AppShell() {
+  const config = useConfig((c) => c.config);
   return (
     <Tooltip.Provider>
       <a href="#main" className="skip-link">Skip to content</a>
@@ -32,6 +34,7 @@ export default function AppShell() {
         <div className="bg-ink text-surface text-sm text-center px-4 py-1.5">
           <strong className="font-semibold">Estimates, not measurements.</strong>{" "}
           <span className="opacity-85 hidden sm:inline">Every number shows its source and a likely range.</span>
+          {config?.bannerText && <span className="block opacity-85">{config.bannerText}</span>}
         </div>
 
         <header className="border-b border-line bg-fog/95 backdrop-blur sticky top-0 z-30">
@@ -39,6 +42,11 @@ export default function AppShell() {
             <Link to="/" className="flex items-baseline gap-2 no-underline text-ink" aria-label="SenseTwin home">
               <Wordmark />
             </Link>
+            {config?.demo && (
+              <span className="font-mono text-[0.75rem] px-2 py-1 rounded-[var(--radius-sm)] bg-accent-soft text-accent" title="AI features show saved example answers right now.">
+                demo mode
+              </span>
+            )}
             <nav aria-label="Main" className="hidden md:flex items-center gap-1 ml-auto">
               {[...PRIMARY, ...SECONDARY.slice(0, 3)].map((n) => (
                 <NavLink
