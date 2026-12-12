@@ -34,7 +34,9 @@ describe.skipIf(!has)("TJHSST floor 1 (private)", () => {
   it("provisional twin (no AI) builds within budget", () => {
     const t: Record<string, number> = {};
     const t0 = performance.now();
-    const tw = buildTwin(cv, spaces, provisionalLabels(cv, spaces), {}, t, true);
+    const prof: Record<string, number> = {};
+    const tw = buildTwin(cv, spaces, provisionalLabels(cv, spaces), {}, t, true, prof);
+    console.log("network phases ms", JSON.stringify(prof));
     const ms = performance.now() - t0 + T["grayscale"] + T["find spaces"];
     console.log("provisional ms", Math.round(ms), t, JSON.stringify(tw.network.stats).slice(0, 300));
     expect(ms).toBeLessThan(8000);

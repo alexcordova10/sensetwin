@@ -90,7 +90,7 @@ export function neighbourCounts(lab: Labels, W: number, H: number, maxGap: numbe
 }
 
 // Stages 3-4: repairs + network, from given labels (Claude's, provisional, or user-edited) and corrections.
-export function buildTwin(cv: CV, s: Spaces, labels: LabelMap, corr: Corrections, timings: Timings, provisional = false): Twin {
+export function buildTwin(cv: CV, s: Spaces, labels: LabelMap, corr: Corrections, timings: Timings, provisional = false, prof?: Record<string, number>): Twin {
   const { W, H } = s;
   let { lab, labels: labs } = timed(timings, "apply edits", () => applyCorrections(s.lab, W, { ...labels }, corr));
   const corridorIds = timed(timings, "hallway shapes", () => corridorShapes(cv, lab, W, H, labs, s.scale));
@@ -102,7 +102,7 @@ export function buildTwin(cv: CV, s: Spaces, labels: LabelMap, corr: Corrections
   const slivers = timed(timings, "merge slivers", () => mergeSlivers(lab, W, H, labs, s.scale));
   const splits = timed(timings, "split faint walls", () => splitByFaintWalls(cv, s.gray, lab, W, H, labs, s.scale));
   labs = reapplyPointLabels(lab, W, labs, corr);
-  const network = timed(timings, "doorways + network", () => buildNetwork(cv, lab, W, H, labs, s.scale, { extraDoors: corr.doors_at }));
+  const network = timed(timings, "doorways + network", () => buildNetwork(cv, lab, W, H, labs, s.scale, { extraDoors: corr.doors_at, prof }));
   return { W, H, lab, labels: labs, network, scale: s.scale, provisional, corridorIds, repairs: { grown, slivers, splits } };
 }
 

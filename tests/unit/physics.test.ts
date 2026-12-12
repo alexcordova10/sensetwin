@@ -4,11 +4,12 @@ import path from "node:path";
 import * as P from "../../web/src/lib/physics";
 
 // The TypeScript physics must match the Python reference within 1% (fixture written by tests/python/test_physics.py).
-const cases = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../fixtures/physics_cases.json"), "utf8"));
+type Case = { floor: number; h: number; per: number | null; a: [number, number, number]; S: number; A: number; rt: number; sab: number; eyr: number; occ: number; leak: number };
+const cases: Case[] = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../fixtures/physics_cases.json"), "utf8"));
 const close = (a: number, b: number) => Math.abs(a - b) <= 0.01 * Math.abs(b);
 
 describe("physics: TypeScript = Python within 1%", () => {
-  it.each(cases.map((c: { floor: number }, i: number) => [i, c]))("case %i", (_i, c) => {
+  it.each(cases.map((c, i) => [i, c] as [number, Case]))("case %i", (_i, c) => {
     const s = P.shoeboxSurfaces(c.floor, c.h, c.per ?? undefined);
     const A = P.absorption(s, c.a[0], c.a[1], c.a[2], 25, 0.45);
     expect(close(P.totalArea(s), c.S)).toBe(true);

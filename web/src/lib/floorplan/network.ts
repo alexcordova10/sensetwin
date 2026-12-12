@@ -43,8 +43,14 @@ const round1 = (x: number) => {
   return (Math.abs(v % 1) === 0.5 && r % 2 !== 0 ? r - 1 : r) / 10;
 };
 
-export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: LabelMap, m2PerPx: number, opts: { gridFactor?: number; bridgePx?: number; extraDoors?: [[number, number], [number, number]][] } = {}): Network {
+export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: LabelMap, m2PerPx: number, opts: { gridFactor?: number; bridgePx?: number; extraDoors?: [[number, number], [number, number]][]; prof?: Record<string, number> } = {}): Network {
   const f = opts.gridFactor ?? 2;
+  // optional profiling: time spent per phase (ms), for speed work
+  let tp = performance.now();
+  const lap = (k: string) => {
+    if (opts.prof) opts.prof[k] = (opts.prof[k] ?? 0) + Math.round(performance.now() - tp);
+    tp = performance.now();
+  };
   const objs = findObjects(lab, W, H);
   const rooms: Room[] = [];
   const idx = new Map<number, number>();
@@ -70,6 +76,7 @@ export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: 
     idx.set(rid, rooms.length + 1);
     rooms.push({ id: rid, i: rooms.length + 1, name: info.name, type: info.type, polygon: poly, labeled: Boolean(info.labeled), area_m2: round1(a * m2PerPx), perim_m: round1(perim * Math.sqrt(m2PerPx)), cx: sx / a, cy: sy / a });
   }
+  lap("rooms + outlines");
   const lut = new Uint16Array(Math.max(...ids, 0) + 1);
   for (const [rid, i] of idx) lut[rid] = i;
 
@@ -111,6 +118,8 @@ export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: 
     net[i] = hall0[i] | bridge;
   }
 
+  // pixels newly added to the network by the last successful link() (for incremental component updates)
+  let lastAdded: number[] = [];
   // --- link(): shortest door path from a set of pixels to a target, inside a window around the source ---
   const link = (from: PixelSet, target: (i: number) => boolean, limit: number, pass: 1 | 2 | 3 | 4 | 5, roomId: number): boolean => {
     const pad = Math.trunc(limit) + 2;
@@ -139,14 +148,15 @@ export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: 
     const path = geodesicPath(subFrom, subT, allowed, w, h);
     if (!path) return false;
     // draw the doorway (radius doorW) but only over allowed pixels; the source joins the network
-    for (const gi of from.list) net[gi] = 1;
+    lastAdded = [];
+    for (const gi of from.list) if (!net[gi]) (net[gi] = 1), lastAdded.push(gi);
     for (const li of path) {
       const px = b.x0 + (li % w), py = b.y0 + Math.floor(li / w);
       for (const [dx, dy] of foot) {
         const x = px + dx, y = py + dy;
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
         const gi = y * W + x;
-        if (!roomsPx[gi] || from.has(gi) || target(gi)) net[gi] = 1;
+        if ((!roomsPx[gi] || from.has(gi) || target(gi)) && !net[gi]) (net[gi] = 1), lastAdded.push(gi);
       }
     }
     const mid = path[Math.floor(path.length / 2)];
@@ -158,12 +168,14 @@ export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: 
   const isHallNet = (gi: number) => net[gi] === 1; // snapshot not needed: pass 1 targets the original hallway mask
   const hallMask = net.slice();
 
+  lap("setup + bridges");
   // Pass 1: each room -> nearest hallway piece.
   for (const rid of [...remaining].sort((a, b) => a - b)) link(roomSet(rid), (gi) => hallMask[gi] === 1, maxd * 2, 1, rid);
 
   // Manual doorways from the editor (point pairs): carve a straight walkable line.
   for (const [[ax, ay], [bx, by]] of opts.extraDoors ?? []) drawLine(net, W, H, ax, ay, bx, by, doorW);
 
+  lap("pass 1");
   // Pass 2: the hallway network (net minus rooms) must be one piece; join pieces hallway-to-hallway.
   for (let iter = 0; iter < 60; iter++) {
     const hn = new Uint8Array(W * H);
@@ -195,6 +207,7 @@ export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: 
     if (!linked) break;
   }
 
+  lap("pass 2");
   // Pass 3: rooms beside densely drawn hallways (lockers, stairs): search ~6x farther -> "doorway guessed".
   const longDoors: string[] = [];
   const guessed = new Set<number>();
@@ -204,24 +217,42 @@ export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: 
   };
   for (let rep = 0; rep < 4; rep++) {
     let added = false;
-    let { comps, main } = fullMain();
+    const { comps, main } = fullMain();
+    // SPEED (identical output): instead of relabeling the whole image after every new door, merge into the main
+    // component every component the new pixels touch (8-neighbours). That is exactly the component a full relabel
+    // would find, because the new pixels form one connected path from the room to the main network.
+    const mainIds = new Set([main]);
+    const isMain = (gi: number) => mainIds.has(comps[gi]);
+    const absorb = (pixels: number[]) => {
+      for (const gi of pixels) {
+        comps[gi] = main;
+        const x = gi % W, y = (gi - x) / W;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const j = ny * W + nx;
+          if (net[j] && comps[j]) mainIds.add(comps[j]);
+        }
+      }
+    };
     for (const rid of [...remaining].sort((a, b) => a - b)) {
       const room = roomSet(rid);
-      if (room.list.some((gi) => comps[gi] === main)) continue;
+      if (room.list.some((gi) => isMain(gi))) continue;
       // the room plus whatever small network piece it's already attached to (e.g. a vestibule)
       const attached = new Set<number>();
       for (const gi of room.list) if (net[gi] && comps[gi]) attached.add(comps[gi]);
       const piece = attached.size ? unionSet(room, comps, W, attached) : room;
-      if (link(piece, (gi) => comps[gi] === main && !roomsPx[gi], maxd * 6, 3, rid)) {
+      if (link(piece, (gi) => isMain(gi) && !roomsPx[gi], maxd * 6, 3, rid)) {
         longDoors.push(labels[String(rid)]?.name ?? String(rid));
         guessed.add(rid);
         added = true;
-        ({ comps, main } = fullMain());
+        absorb([...lastAdded, ...piece.list]);
       }
     }
     if (!added) break;
   }
 
+  lap("pass 3");
   // Pass 4: staff rooms reachable only through the library / a staff office (last resort, visible note).
   const viaIds = new Set(rooms.filter((r) => VIA_TYPES.has(r.type)).map((r) => r.id));
   const viaRooms: string[] = [];
@@ -231,6 +262,7 @@ export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: 
     if (link(room, (gi) => net[gi] === 1 && viaIds.has(lab[gi]), maxd * 6, 4, rid)) viaRooms.push(labels[String(rid)]?.name ?? String(rid));
   }
 
+  lap("pass 4");
   // Final walking network = the 4-connected piece containing the main hallway's first pixel.
   const { lab: ncomp } = label(net, W, H, 4);
   let seedComp = 0;
@@ -273,6 +305,7 @@ export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: 
     else reach.add(disp[i]);
   }
 
+  lap("grid");
   // ---- "reachable" follows the routing rule exactly: from the main hallway without cutting through rooms,
   //      except staff rooms that open only into the library / a staff office ----
   const hallOnly = new Uint8Array(W * H);
@@ -286,10 +319,20 @@ export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: 
   for (let i = 0; i < lab.length; i++) if (nearMain[i] && lab[i]) ok.add(lab[i]);
   for (const r of rooms) {
     if (!VIA_TYPES.has(r.type) || !ok.has(r.id)) continue;
-    const vm = new Uint8Array(W * H);
-    for (let i = 0; i < vm.length; i++) vm[i] = network[i] && lab[i] === r.id ? 1 : 0;
-    const ring = dilateCross(vm, W, H, 4);
-    for (let i = 0; i < ring.length; i++) if (ring[i] && network[i] && lab[i]) ok.add(lab[i]);
+    // SPEED: work in the room's bounding box + 4 px (the dilation radius), not the whole image
+    const sl = objs[r.id - 1]!;
+    const b = { x0: Math.max(0, sl.x0 - 4), y0: Math.max(0, sl.y0 - 4), x1: Math.min(W, sl.x1 + 4), y1: Math.min(H, sl.y1 + 4) };
+    const w = b.x1 - b.x0, h = b.y1 - b.y0;
+    const vm = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const gi = (b.y0 + y) * W + b.x0 + x;
+      vm[y * w + x] = network[gi] && lab[gi] === r.id ? 1 : 0;
+    }
+    const ring = dilateCross(vm, w, h, 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const gi = (b.y0 + y) * W + b.x0 + x;
+      if (ring[y * w + x] && network[gi] && lab[gi]) ok.add(lab[gi]);
+    }
   }
   for (const r of rooms) {
     r.reachable = reach.has(r.i) && !NONWALK.has(r.type) && ok.has(r.id);
@@ -302,6 +345,7 @@ export function buildNetwork(cv: CV, lab: Labels, W: number, H: number, labels: 
   const width = new Uint8Array(w2 * h2);
   for (let i = 0; i < width.length; i++) width[i] = Math.min(255, Math.max(0, Math.trunc(wdist[i])));
 
+  lap("reachability + width");
   const walkable = rooms.filter((r) => !NONWALK.has(r.type));
   return {
     rooms, doors, grid, disp, width, w: w2, h: h2, f, scale: m2PerPx,
