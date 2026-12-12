@@ -1,0 +1,107 @@
+@import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource/atkinson-hyperlegible-mono/400.css";
+@import "@fontsource/atkinson-hyperlegible-mono/700.css";
+@import "@fontsource/young-serif";
+
+/*
+  SenseTwin design tokens.
+  Every color and font in the app comes from these variables, so the whole look can be tuned in one place.
+  - Fog background + mulberry accent: calm, warm, not the usual cream/terracotta template.
+  - Load scale: light = calm, dark = overwhelming. Lightness changes steadily, so it still reads for
+    colorblind users and in grayscale (never red/green).
+*/
+:root {
+  --fog: #eef0ec;
+  --surface: #f8f9f6;
+  --surface-sunk: #e4e8e2;
+  --line: #d3d9d1;
+  --ink: #1c2327;
+  --ink-muted: #4f5a5f;
+  --accent: #6e2b57;
+  --accent-hover: #57204a;
+  --accent-soft: #f0e4ec;
+  --focus: #1f5fa8;
+
+  --load-0: #e6f4ea;
+  --load-1: #b8e1c8;
+  --load-2: #80c9b2;
+  --load-3: #4fa9a9;
+  --load-4: #3b87a1;
+  --load-5: #3d6597;
+  --load-6: #3e4683;
+  --load-7: #2c2350;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+
+@theme inline {
+  --color-fog: var(--fog);
+  --color-surface: var(--surface);
+  --color-sunk: var(--surface-sunk);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--ink-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-load-0: var(--load-0);
+  --color-load-1: var(--load-1);
+  --color-load-2: var(--load-2);
+  --color-load-3: var(--load-3);
+  --color-load-4: var(--load-4);
+  --color-load-5: var(--load-5);
+  --color-load-6: var(--load-6);
+  --color-load-7: var(--load-7);
+  --font-display: "Young Serif", Georgia, serif;
+  --font-sans: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  --radius-card: var(--radius);
+}
+
+html {
+  font-size: 100%; /* respects the user's browser font size; body text is 1rem = 16px+ */
+  background: var(--fog);
+  color: var(--ink);
+}
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Visible focus everywhere, for keyboard users. */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* No motion for people who ask the operating system for less of it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -3rem;
+  z-index: 100;
+  background: var(--ink);
+  color: var(--surface);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+}
+.skip-link:focus {
+  top: 0.5rem;
+}
