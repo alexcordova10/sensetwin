@@ -1,0 +1,55 @@
+# Bell schedule presets. Users enter or edit their own schedule in the app (stored only in their browser);
+# these are ready-made starting points. Times are 24-hour.
+# Passing periods are the gaps between consecutive blocks.
+
+tjhsst:
+  name: "Thomas Jefferson HS for Science and Technology (normal week)"
+  source: "TJHSST Ion schedule, week of Dec. 14, 2026 (provided by the team)"
+  week: { mon: anchor, tue: blue, wed: red, thu: blue, fri: red }
+  days:
+    anchor:
+      label: "Anchor Day"
+      blocks:
+        - { name: "Advisory", start: "08:40", end: "09:10" }
+        - { name: "Period 1", start: "09:20", end: "10:00" }
+        - { name: "Period 2", start: "10:10", end: "10:50" }
+        - { name: "Period 3", start: "11:00", end: "11:40" }
+        - { name: "Lunch/JLC", start: "11:45", end: "12:45", lunch: true }
+        - { name: "Period 4", start: "12:50", end: "13:30" }
+        - { name: "Period 5", start: "13:40", end: "14:20" }
+        - { name: "Period 6", start: "14:30", end: "15:10" }
+        - { name: "Period 7", start: "15:20", end: "16:00" }
+    blue:
+      label: "Blue Day"
+      blocks:
+        - { name: "Period 1", start: "08:40", end: "10:15" }
+        - { name: "Period 2", start: "10:25", end: "12:00" }
+        - { name: "Lunch", start: "12:05", end: "12:35", lunch: true }
+        - { name: "Period 3", start: "12:40", end: "14:15" }
+        - { name: "Period 4", start: "14:25", end: "16:00" }
+    red:
+      label: "Red Day"
+      blocks:
+        - { name: "Period 5", start: "08:40", end: "10:15" }
+        - { name: "Period 6", start: "10:25", end: "12:00" }
+        - { name: "Lunch", start: "12:05", end: "12:35", lunch: true }
+        - { name: "Period 7", start: "12:40", end: "14:15" }
+        - { name: "8A", start: "14:25", end: "15:05" }
+        - { name: "8B", start: "15:20", end: "16:00" }
+
+generic_high_school:
+  name: "Typical high school (assumption)"
+  source: "assumption: common 7-period day with 5-minute passing; edit to match your school"
+  week: { mon: regular, tue: regular, wed: regular, thu: regular, fri: regular }
+  days:
+    regular:
+      label: "Regular day"
+      blocks:
+        - { name: "Period 1", start: "07:30", end: "08:20" }
+        - { name: "Period 2", start: "08:25", end: "09:15" }
+        - { name: "Period 3", start: "09:20", end: "10:10" }
+        - { name: "Period 4", start: "10:15", end: "11:05" }
+        - { name: "Lunch", start: "11:05", end: "11:35", lunch: true }
+        - { name: "Period 5", start: "11:40", end: "12:30" }
+        - { name: "Period 6", start: "12:35", end: "13:25" }
+        - { name: "Period 7", start: "13:30", end: "14:20" }
