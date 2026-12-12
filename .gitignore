@@ -32,3 +32,5 @@ __pycache__/
 .vscode/
 *.tsbuildinfo
 lab.npy
+.vercel
+.env*

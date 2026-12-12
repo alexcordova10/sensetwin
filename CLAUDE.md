@@ -23,7 +23,7 @@ Build order and progress: see PLAN.md.
 - No accounts for visitors. No analytics that track individuals.
 
 ### Secrets
-- Claude API key lives only on the server: entered on /admin, AES-256-GCM encrypted in Netlify Blobs,
+- Claude API key lives only on the server: entered on /admin, AES-256-GCM encrypted in Vercel storage (Blob/KV via Marketplace),
   never returned to the browser (show last 4 only), never logged, never committed.
 - Never ask the team to paste passwords/keys into chat. They run commands themselves or use /admin.
 - Before every push run `scripts/secret-scan.sh` on staged files (key-like strings, .env*, floor plan
@@ -36,8 +36,11 @@ Build order and progress: see PLAN.md.
 - Calm routes add at most +35% (and at most +15 m) over the shortest route.
 
 ## How we work
+- Hosting: Vercel (team chose it over Netlify). Static site from web/dist, server code in /api (Vercel Functions).
+- floorplan_tool/ may be improved (team asked), but a change that alters CV/routing output is accepted only if the
+  routing audits score equal or better; pure speedups must give identical output.
 - Commit + push after every step (`git add -A && git commit -m "Step N: …" && git push`), confirm the
-  Netlify deploy, load the live URL, fix failures before moving on. Tag milestones `step-N`.
+  Vercel deploy, load the live URL, fix failures before moving on. Tag milestones `step-N`.
 - Never say a feature works until its test passes AND it was loaded in a browser (Playwright).
 - Plain-language comments on every non-obvious function (teens must explain it to judges).
 - If a URL / dataset field / library API / model name changed, find the official source, say what changed, continue.
