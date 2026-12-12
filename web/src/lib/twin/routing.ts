@@ -10,7 +10,7 @@
   Cost of stepping onto a cell = 1 + K·(routing score)² + penalties (loud spots, "avoid going near", blocked
   hallways = 400, so blocking applies to every route, including the shortest).
 */
-import { MinHeap } from "../heap";
+import { TypedMinHeap } from "../heap";
 import { DOOR, HALLWAY_TYPES, type Period, type Spot, type TwinModel, type TwinRoom } from "./model";
 
 export const NEVER_THROUGH = new Set(["classroom", "lab", "gym", "gym_small", "cafeteria", "auditorium", "restroom", "storage", "mechanical", "outdoor", "stairs", "unknown"]);
@@ -33,6 +33,7 @@ export class Router {
   private stamp: Uint32Array;
   private closedStamp: Uint32Array;
   private gen = 0;
+  private heap = new TypedMinHeap();
   private penCache: { key: string; pen: Float64Array } | null = null;
 
   // All spot / "avoid going near" penalties for one request, precomputed into one array (same values as before).
@@ -125,60 +126,59 @@ export class Router {
     const { grid, w, h } = this.tm.d;
     const N = this.tm.N, tm = this.tm;
     const walk = tm.walkCell, v2 = tm.cellV2, fi = from.i, ti = to.i;
-    const okCell = (k: number) => {
-      const g = grid[k];
-      if (!g) return false;
-      if (walk[k] || g === fi || g === ti) return true;
-      return mode === 1 && tm.byI[g] != null && LAST_RESORT_THROUGH.has(tm.byI[g].type);
-    };
+    const lastResort = mode === 1;
     const pen = this.penalties(opts), mark = opts.mark;
-    const costAt = (k: number) => {
-      const g = grid[k];
-      const through = walk[k] || g === fi || g === ti ? 0 : 30;
-      return 1 + through + K * v2[k] + (pen ? pen[k] : 0) + (mark && mark[k] ? 14 : 0);
-    };
     // A* heuristic: straight-line cells to the destination room's bounding box (every step costs >= 1 per cell).
     const startRc = this.roomCells.get(from.i), endRc = this.roomCells.get(to.i);
     if (!startRc || !endRc) return null;
     const { bx0, by0, bx1, by1 } = endRc;
-    const hfun = (k: number) => {
-      const x = k % w, y = (k / w) | 0;
-      const dx = x < bx0 ? bx0 - x : x > bx1 ? x - bx1 : 0, dy = y < by0 ? by0 - y : y > by1 ? y - by1 : 0;
-      return Math.hypot(dx, dy);
-    };
     // reusable buffers: a cell's dist/prev are valid only if its stamp equals this search's generation
     const g0 = ++this.gen;
     const dist = this.dist, prev = this.prev, stamp = this.stamp, closed = this.closedStamp;
-    const D = (k: number) => (stamp[k] === g0 ? dist[k] : Infinity);
-    const heap = new MinHeap();
+    const heap = this.heap;
+    heap.clear();
     for (const k of startRc.cells) {
       stamp[k] = g0;
       dist[k] = 0;
       prev[k] = -1;
-      heap.push(k, hfun(k));
+      const x = k % w, y = (k / w) | 0;
+      const dx = x < bx0 ? bx0 - x : x > bx1 ? x - bx1 : 0, dy = y < by0 ? by0 - y : y > by1 ? y - by1 : 0;
+      heap.push(k, Math.hypot(dx, dy));
     }
     let end = -1;
-    const nb: [number, number, number][] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
+    // neighbour offsets: 4 straight (cost x1) then 4 diagonal (cost x√2), same order as before
+    const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1], DS = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
+    const byI = tm.byI;
     while (heap.size) {
       const k = heap.pop();
       if (closed[k] === g0) continue;
       closed[k] = g0;
-      if (grid[k] === to.i) {
+      if (grid[k] === ti) {
         end = k;
         break;
       }
       const x = k % w, y = (k / w) | 0, d = dist[k];
-      for (const [dx, dy, s] of nb) {
-        const xx = x + dx, yy = y + dy;
+      for (let n = 0; n < 8; n++) {
+        const xx = x + DX[n], yy = y + DY[n];
         if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
         const kk = yy * w + xx;
-        if (closed[kk] === g0 || !okCell(kk)) continue;
-        const nd = d + s * costAt(kk);
-        if (nd < D(kk)) {
+        if (closed[kk] === g0) continue;
+        const g = grid[kk];
+        if (!g) continue;
+        let through = 0;
+        if (!(walk[kk] || g === fi || g === ti)) {
+          // only the last-resort mode may step onto other spaces, and only library / staff offices
+          if (!lastResort || byI[g] == null || !LAST_RESORT_THROUGH.has(byI[g].type)) continue;
+          through = 30;
+        }
+        const cost = 1 + through + K * v2[kk] + (pen ? pen[kk] : 0) + (mark && mark[kk] ? 14 : 0);
+        const nd = d + DS[n] * cost;
+        if (stamp[kk] !== g0 || nd < dist[kk]) {
           stamp[kk] = g0;
           dist[kk] = nd;
           prev[kk] = k;
-          heap.push(kk, nd + hfun(kk));
+          const hx = xx < bx0 ? bx0 - xx : xx > bx1 ? xx - bx1 : 0, hy = yy < by0 ? by0 - yy : yy > by1 ? yy - by1 : 0;
+          heap.push(kk, nd + Math.hypot(hx, hy));
         }
       }
     }

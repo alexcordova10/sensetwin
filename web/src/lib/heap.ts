@@ -66,3 +66,79 @@ export class MinHeap {
     }
   }
 }
+
+/*
+  Same behaviour as MinHeap (smallest key first, ties in insertion order) but stored in preallocated typed arrays
+  that grow by doubling: no per-push garbage, and swaps touch numbers in flat memory. Used by the router.
+*/
+export class TypedMinHeap {
+  private keys = new Float64Array(1024);
+  private vals = new Int32Array(1024);
+  private seqs = new Float64Array(1024);
+  private n = 0;
+  private counter = 0;
+
+  get size() {
+    return this.n;
+  }
+
+  clear() {
+    this.n = 0;
+    this.counter = 0;
+  }
+
+  private grow() {
+    const k = new Float64Array(this.keys.length * 2), v = new Int32Array(this.vals.length * 2), s = new Float64Array(this.seqs.length * 2);
+    k.set(this.keys);
+    v.set(this.vals);
+    s.set(this.seqs);
+    this.keys = k;
+    this.vals = v;
+    this.seqs = s;
+  }
+
+  push(val: number, key: number) {
+    if (this.n === this.keys.length) this.grow();
+    const K = this.keys, V = this.vals, S = this.seqs;
+    const seq = this.counter++;
+    let i = this.n++;
+    // sift up: move parents down until the slot fits
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (K[p] < key || (K[p] === key && S[p] < seq)) break;
+      K[i] = K[p];
+      V[i] = V[p];
+      S[i] = S[p];
+      i = p;
+    }
+    K[i] = key;
+    V[i] = val;
+    S[i] = seq;
+  }
+
+  pop(): number {
+    const K = this.keys, V = this.vals, S = this.seqs;
+    const top = V[0];
+    const n = --this.n;
+    if (n > 0) {
+      const key = K[n], val = V[n], seq = S[n];
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        if (l >= n) break;
+        const r = l + 1;
+        let m = l;
+        if (r < n && (K[r] < K[l] || (K[r] === K[l] && S[r] < S[l]))) m = r;
+        if (key < K[m] || (key === K[m] && seq < S[m])) break;
+        K[i] = K[m];
+        V[i] = V[m];
+        S[i] = S[m];
+        i = m;
+      }
+      K[i] = key;
+      V[i] = val;
+      S[i] = seq;
+    }
+    return top;
+  }
+}
