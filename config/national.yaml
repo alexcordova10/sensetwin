@@ -1,0 +1,64 @@
+# Inputs for the building-level (national map) Sensory Load estimate.
+# Every value has a range and a source kind. "assumption" = no verified citation yet: Step 4 replaces
+# these with rows from data/evidence/evidence.csv once a student checks the source.
+
+seed: 20261212
+draws: 500
+
+# Outside -> inside: how much a closed school facade reduces traffic/aircraft noise.
+facade_attenuation_db:
+  low: 20
+  high: 35
+  source: assumption
+  why: "Typical range for closed windows in masonry buildings; replace with a cited value in Step 4."
+
+# BTS shows nothing below 45 dB, so "below threshold" means somewhere in 35-45 dB (never zero).
+below_threshold_db:
+  low: 35
+  high: 45
+  source: public data
+  why: "BTS National Transportation Noise Map legend starts at 45 dB."
+
+# Indoor background noise target for classrooms. ANSI/ASA S12.60-2010 Part 1: 35 dBA (core learning spaces).
+indoor_noise_target_dba:
+  value: 35
+  source: literature
+  why: "ANSI/ASA S12.60-2010/Part 1 (verify in CITATIONS_TO_CHECK.md)."
+
+# Floors when Overture has no floor count or height (by school level).
+floors_if_unknown:
+  Elementary: [1, 2]
+  Middle: [1, 3]
+  High: [1, 3]
+  Prekindergarten: [1, 1]
+  Other: [1, 3]
+  source: assumption
+  why: "Most U.S. schools are 1-3 stories; the range widens the estimate when floors are unknown."
+
+# Meters of building height per floor, used when Overture gives height but not floors.
+floor_height_m: { low: 3.5, high: 4.5, source: assumption }
+
+# Building area per student considered "typical" (gross floor area).
+typical_m2_per_student:
+  low: 9
+  high: 16
+  source: assumption
+  why: "Roughly 100-170 sq ft per student; replace with a cited design guideline in Step 4."
+
+# When several buildings are within 150 m we don't know which belong to the school: the floor area is
+# drawn between the main building only and all buildings nearby.
+
+# How much each part counts for the default (everyone) profile. Users change these on the Profile page.
+weights:
+  outside_noise: 0.35
+  crowding: 0.45
+  school_size: 0.20
+
+# Smooth, uncapped curves (lesson: capped/flat curves make every place score the same).
+curves:
+  outside_noise: { center_db: 35, width_db: 4 }      # logistic around the indoor target
+  crowding: {}                                       # 1 - exp(-typical/actual area per student)
+  school_size: { scale_students: 1200 }              # 1 - exp(-enrollment/scale)
+
+# A school is marked "where fixes could help most" only if it is in its state's top 20% in >= 80% of draws.
+high_load: { top_fraction: 0.2, min_share_of_draws: 0.8 }

@@ -36,3 +36,4 @@ lab.npy
 .env*
 web/test-results/
 web/playwright-report/
+data/processed/

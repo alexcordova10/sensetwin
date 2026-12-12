@@ -1,0 +1,16 @@
+# Python: national data pipeline (pipeline/) and floor plan reference (floorplan_tool/)
+numpy
+scipy
+pandas
+pyyaml
+certifi
+requests
+opencv-python-headless
+scikit-image
+duckdb
+geopandas
+pyogrio
+shapely
+anthropic
+pyroomacoustics
+pytest

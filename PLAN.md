@@ -7,7 +7,7 @@ Legend: ✅ done · 🔄 in progress · ⏸ blocked on team · ⬜ not started
 | 0 | Setup: git, .gitignore, GitHub repo, Vercel, secrets, CLAUDE.md, PLAN.md, CI skeleton | Live URL shows placeholder; CI green | ✅ live at https://sensetwin.vercel.app (auto-deploy from main) |
 | 1 | Design system (frontend-design): tokens, type, components, shell, nav | Shell screenshots desktop + phone | ✅ docs/screenshots |
 | 2 | Admin page + server settings + Claude proxy + demo mode | Login, save key, test, toggles; key never returned | 🔄 code + tests done; ⏸ team: Upstash + secrets + key |
-| 3 | National data for Virginia → PMTiles → map + school pages; national run in background | Any Virginia school opens with ranges + sources | ⬜ |
+| 3 | National data for Virginia → PMTiles → map + school pages; national run in background | Any Virginia school opens with ranges + sources | ✅ VA processed (1,850); 94,594 schools on map, other states pending |
 | 4 | Evidence + physics + NSI + validation (+ pyroomacoustics) | reports/validation.md | ⬜ |
 | 5 | Floor plan import (OpenCV.js worker port, parallel labels, editor, repairs, doorways, georef) | Parity + golden tests; provisional ≤ 8 s | ⬜ (reference added) |
 | 6 | Twin features (2D/3D, periods, details, fixes, traffic, routing + controls) | Routing audits pass | ⬜ |
@@ -37,6 +37,13 @@ Never cut: honesty labels/ranges, privacy, hallway-only routing, admin key secur
   plus % time in high load, distance, and the shortest route's score for comparison). Profile-dependent; say so.
 - National map covers every VA public school (NCES), then nationwide. Check VA/district capacity data
   (e.g. FCPS CIP capacity vs enrollment) as a cited crowding input where it exists.
+
+## Data notes (Step 3)
+- NCES EDGE admin data 2024-25: 94,594 operating, enrolled, non-virtual schools (VA 1,850; 289 VA records dropped with reasons).
+- BTS noise 2022 read from official map tiles (z12 ≈ 30 m) using the legend colors of the DOT-hosted service.
+  BTS caveat: for trends, not site evaluation. Tile roads look narrow → VERIFY against the raw BTS GeoTIFF (team downloads).
+- Overture buildings 2026-11-18.0: 1,847/1,850 VA schools matched; floors known 181, height 1,588.
+- Facade attenuation and typical m²/student are ASSUMPTIONS until Step 4 evidence rows are verified.
 
 ## Waiting on the team
 - TJHSST floor plan photos → data/private/ (never committed).

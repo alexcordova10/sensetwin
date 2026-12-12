@@ -59,15 +59,6 @@ export function Privacy() {
     </Page>
   );
 }
-export function School() {
-  return (
-    <Page title="School">
-      <EmptyState title="School profiles arrive with the map" action={<Link to="/">Back to the map</Link>}>
-        Each school will show its Sensory Index, what drives it, and suggested fixes.
-      </EmptyState>
-    </Page>
-  );
-}
 export function More() {
   return (
     <Page title="More">

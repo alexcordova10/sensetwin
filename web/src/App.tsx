@@ -3,6 +3,7 @@ import AppShell from "./components/AppShell";
 import Home from "./pages/Home";
 import Design from "./pages/Design";
 import Admin from "./pages/Admin";
+import School from "./pages/School";
 import * as P from "./pages/Stubs";
 
 const router = createBrowserRouter([
@@ -10,7 +11,7 @@ const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { path: "/", element: <Home /> },
-      { path: "/school/:id", element: <P.School /> },
+      { path: "/school/:id", element: <School /> },
       { path: "/twin", element: <P.Twin /> },
       { path: "/my-day", element: <P.MyDay /> },
       { path: "/profile", element: <P.Profile /> },
