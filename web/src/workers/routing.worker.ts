@@ -27,6 +27,15 @@ self.onmessage = (e: MessageEvent) => {
       tm = new TwinModel(m.data as TwinData);
       router = new Router(tm);
       prev = null;
+      // Warm-up: run a couple of routes once so the browser compiles the hot search loop before the user clicks
+      // (the very first route in a fresh worker is otherwise several times slower).
+      tm.compute(1, DEFAULT_WEIGHTS);
+      const rs = tm.d.rooms.filter((r) => r.reachable && r.type !== "hallway" && r.type !== "lobby");
+      for (let i = 0; i + 1 < Math.min(rs.length, 6); i += 2) {
+        const o = { period: 1 as Period, spots: [] as Spot[], avoid: [] as AvoidGroup[] };
+        const c = router.calmRoute(rs[i], rs[rs.length - 1 - i], 12, o);
+        if (c) router.alternatives(rs[i], rs[rs.length - 1 - i], c, 12, o);
+      }
       post({ id: m.id, type: "ready", ms: Math.round(performance.now() - t0), cellM: tm.cellM });
     } else if (!tm || !router) {
       throw new Error("Twin not loaded");
