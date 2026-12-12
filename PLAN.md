@@ -24,6 +24,14 @@ Never cut: honesty labels/ranges, privacy, hallway-only routing, admin key secur
 - First state: Virginia. Demo school: Thomas Jefferson High School for Science and Technology (TJHSST), Fairfax County.
 - Hosting: Vercel (auto-deploys from GitHub main).
 
+## Added by the team (2026-12-12)
+- Bell schedule editor: users enter/edit their own schedule (periods, passing, lunches, day variants); browser-only.
+  Ship a TJHSST "normal week" preset (public info). Drives "what period is it" + My day.
+- Profile: Claude-suggested weights (with confirm sentence) AND manual sliders; manual works with AI off.
+- Loud/quiet rooms are never hand-entered by us: estimates only, replaced locally by users' own audio readings.
+- Privacy page must say plainly: floor plan image (Floor Plan Reader) and profile text pass through our server to
+  Claude once, nothing kept; both AI features are opt-in and the app works without them.
+
 ## Waiting on the team
 - TJHSST floor plan photos → data/private/ (never committed).
 - TJHSST bell schedule (passing periods, lunches).
