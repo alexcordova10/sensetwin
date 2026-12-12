@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Runs the secret & privacy scan on staged files before every commit.
+exec bash scripts/secret-scan.sh

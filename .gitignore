@@ -1,0 +1,32 @@
+# Secrets: never commit
+.env
+.env.*
+*.pem
+*.key
+
+# Raw downloads and private school data: never commit
+data/raw/
+data/private/
+**/floorplans/**
+*.twin.json
+*.corrections.json
+*_overlay.png
+
+# Build output and dependencies
+node_modules/
+dist/
+web/dist/
+.netlify/
+.vite/
+coverage/
+playwright-report/
+test-results/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
