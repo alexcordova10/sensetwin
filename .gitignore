@@ -31,3 +31,4 @@ __pycache__/
 .idea/
 .vscode/
 *.tsbuildinfo
+lab.npy

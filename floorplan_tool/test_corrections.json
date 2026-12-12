@@ -1,0 +1,34 @@
+{
+ "labels_at": [
+  {
+   "x": 600,
+   "y": 360,
+   "name": "Main hallway",
+   "type": "hallway"
+  },
+  {
+   "x": 1135,
+   "y": 800,
+   "name": "Main hallway (east)",
+   "type": "hallway"
+  },
+  {
+   "x": 1200,
+   "y": 450,
+   "name": "Gym",
+   "type": "gym"
+  },
+  {
+   "x": 1400,
+   "y": 900,
+   "name": "Cafeteria",
+   "type": "cafeteria"
+  },
+  {
+   "x": 450,
+   "y": 820,
+   "name": "Library",
+   "type": "library"
+  }
+ ]
+}

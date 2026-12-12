@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SenseTwin twin viewer (private)</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<style>
+  :root { --bg:#f6f5f2; --ink:#1f2328; --muted:#5f6670; --line:#d9d6cf; --accent:#2f4b7c; --card:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); background:#fff; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:baseline; }
+  header h1 { font-size:17px; margin:0; }
+  .banner { font-size:12.5px; color:#7a4b00; background:#fff4dc; border:1px solid #f0d9a8; padding:4px 8px; border-radius:6px; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 340px; gap:12px; padding:12px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .mapwrap { background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px; position:relative; }
+  canvas { width:100%; height:auto; display:block; cursor:crosshair; border-radius:6px; }
+  .legend { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); margin-top:6px; flex-wrap:wrap; }
+  .ramp { width:180px; height:10px; border-radius:5px; background:linear-gradient(90deg,#ffffcc,#fed976,#fd8d3c,#e31a1c,#800026); }
+  aside { display:flex; flex-direction:column; gap:10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 8px; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { flex:1; border:0; background:#fff; padding:7px 4px; font:inherit; cursor:pointer; }
+  .seg button + button { border-left:1px solid var(--line); }
+  .seg button.on { background:var(--accent); color:#fff; }
+  .row { display:flex; align-items:center; gap:8px; margin:5px 0; }
+  .row label { width:78px; color:var(--muted); }
+  .row input[type=range] { flex:1; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:3px 10px; font:inherit; font-size:12.5px; cursor:pointer; }
+  .chip.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .muted { color:var(--muted); font-size:12.5px; }
+  .kv { display:grid; grid-template-columns: 1fr auto; gap:2px 10px; margin:6px 0; }
+  .kv div:nth-child(odd) { color:var(--muted); }
+  .big { font-size:22px; font-weight:700; }
+  .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px; background:#eef1f6; color:#3b4a63; margin-left:4px; }
+  .warn { background:#fff4dc; color:#7a4b00; }
+  button.action { width:100%; border:1px solid var(--accent); color:var(--accent); background:#fff; border-radius:8px; padding:7px; font:inherit; cursor:pointer; margin-top:6px; }
+  button.action.on { background:var(--accent); color:#fff; }
+  ul { margin:4px 0 0 18px; padding:0; }
+  li { margin:2px 0; }
+  .routekey { display:flex; gap:12px; font-size:12.5px; margin:4px 0; }
+  .sw { display:inline-block; width:22px; height:4px; vertical-align:middle; margin-right:4px; border-radius:2px; }
+  details summary { cursor:pointer; color:var(--muted); }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>SenseTwin · digital twin</h1>
+  <span class="banner">Private test. Every value is an estimate from room type and size, not a measurement. Don't publish this file (school security).</span>
+</header>
+<main>
+  <section class="mapwrap">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:6px"><div class="seg" id="viewSeg" style="width:180px"><button data-v="2d" class="on">2D map</button><button data-v="3d">3D view</button></div></div>
+    <canvas id="cv"></canvas>
+    <div id="v3d" style="display:none;width:100%;aspect-ratio:1560/1125;border-radius:6px;overflow:hidden;background:#eef0f3;position:relative">
+      <div class="muted" style="position:absolute;left:8px;top:6px;z-index:2;background:#fffc;padding:2px 6px;border-radius:4px">Drag to rotate · scroll to zoom · switch to 2D to click rooms</div></div>
+    <div class="legend">
+      <span>Sensory load</span><span>calmer</span><div class="ramp"></div><span>more overwhelming</span>
+      <span style="margin-left:12px"><span class="sw" style="background:#1d4e89;height:5px"></span>calm route</span>
+      <span><span class="sw" style="background:#555;height:3px"></span>shortest route</span>
+      <span><span class="sw" style="background:#b07ad6;height:3px"></span>previous route</span>
+      <span><span class="sw" style="background:#1a9e77;height:3px"></span><span class="sw" style="background:#d95f02;height:3px"></span>other ways</span>
+      <span>★ quiet spots</span>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>Time of day</h2>
+      <div class="seg" id="period">
+        <button data-p="0">Class time</button><button data-p="1" class="on">Passing period</button><button data-p="2">Lunch</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Your sensory profile</h2>
+      <div class="chips" id="presets">
+        <button class="chip on" data-w="1,1,1">Balanced</button>
+        <button class="chip" data-w="0.8,1,0.3">Echo + loud noise hardest</button>
+        <button class="chip" data-w="0.4,0.3,1">Crowds hardest</button>
+      </div>
+      <div class="row"><label>Noise</label><input type="range" id="wn" min="0" max="1" step="0.05" value="1"></div>
+      <div class="row"><label>Echo</label><input type="range" id="we" min="0" max="1" step="0.05" value="1"></div>
+      <div class="row"><label>Crowding</label><input type="range" id="wc" min="0" max="1" step="0.05" value="1"></div>
+      <div class="muted">In the full app, Claude turns a plain-language description into these weights.</div>
+    </div>
+    <div class="card">
+      <h2>Mode</h2>
+      <div class="seg" id="mode"><button data-m="inspect" class="on">Inspect</button><button data-m="route">Calm route</button><button data-m="spots">Add spots</button></div>
+      <div id="routeHelp" class="muted" style="margin-top:6px">Click any room to see its estimates.</div>
+      <div id="routeCtl" style="display:none;margin-top:8px">
+        <div class="row"><label>From</label><input list="roomList" id="rFrom" placeholder="Type or click a room" style="flex:1;padding:5px;border:1px solid var(--line);border-radius:6px;font:inherit"></div>
+        <div class="row"><label>Stop at</label><input list="roomList" id="rVia" placeholder="(optional)" style="flex:1;padding:5px;border:1px solid var(--line);border-radius:6px;font:inherit"></div>
+        <div class="row"><label>To</label><input list="roomList" id="rTo" placeholder="Type or click a room" style="flex:1;padding:5px;border:1px solid var(--line);border-radius:6px;font:inherit"></div>
+        <datalist id="roomList"></datalist>
+        <div style="display:flex;gap:6px"><button class="chip" id="rSwap">⇅ Swap</button><button class="chip" id="rClear">Clear</button></div>
+        <div class="row" style="margin-top:8px"><label>Priority</label><span class="muted">shortest</span><input type="range" id="rK" min="0" max="30" step="1" value="12"><span class="muted">calmest</span></div>
+        <div class="muted" style="margin:4px 0 2px">Avoid going near:</div>
+        <div class="chips" id="rAvoid">
+          <button class="chip" data-a="cafeteria">Cafeteria</button>
+          <button class="chip" data-a="gym">Gyms</button>
+          <button class="chip" data-a="mechanical">Boiler/mechanical</button>
+          <button class="chip" data-a="lobby">Lobbies</button>
+        </div>
+      </div>
+      <div id="routeOut"></div>
+    </div>
+    <div class="card">
+      <h2>My day</h2>
+      <div class="muted" style="margin-bottom:4px">Enter your classes in order. Get a calm route for every passing period.</div>
+      <div id="dayRows"></div>
+      <div style="display:flex;gap:6px;margin-top:4px"><button class="chip" id="dayAdd">+ Add class</button><button class="chip on" id="dayPlan">Plan my day</button></div>
+      <div id="dayOut" style="margin-top:6px;font-size:13px"></div>
+    </div>
+    <div class="card">
+      <h2>My spots &amp; sound readings</h2>
+      <div id="mine" style="font-size:13px"></div>
+      <div class="muted" style="margin-top:4px">Saved only in this browser. Never uploaded or shared.</div>
+    </div>
+    <div class="card" id="info"><h2>Room details</h2><div class="muted">Click a room or hallway on the map.</div></div>
+    <div class="card">
+      <h2>School-wide fixes</h2>
+      <button class="action" id="fxStagger">Stagger passing periods (simulate)</button>
+      <button class="action" id="fxLunch">Split lunch into 2 shifts (simulate)</button>
+      <div class="muted" style="margin-top:6px">Per-room fixes (acoustic panels) are in Room details.</div>
+    </div>
+    <div class="card">
+      <h2>Quiet spots now</h2>
+      <ol id="quiet" style="margin:0 0 0 18px;padding:0"></ol>
+      <div class="muted">Lowest estimated load among reachable rooms. Doesn't know which rooms are in use.</div>
+    </div>
+    <div class="card">
+      <h2>How this twin was built</h2>
+      <div class="kv">
+        <div>Spaces found by computer vision</div><div id="sFound"></div>
+        <div>Labels read from the map</div><div id="sNamed"></div>
+        <div>Doorways inferred</div><div id="sDoors"></div>
+        <div>Spaces connected for routing</div><div id="sReach"></div>
+      </div>
+      <details><summary>Limitations (honest list)</summary>
+        <ul id="limits">
+          <li>Doorways are inferred from where rooms touch hallways (maps usually draw door swings, not gaps).</li>
+          <li>Room size uses an assumed scale (a typical classroom ≈ 70 m²) unless the plan is georeferenced to the real footprint.</li>
+          <li>Ceiling heights, materials and occupancy are typical values by room type, not this building's.</li>
+        </ul>
+      </details>
+    </div>
+  </aside>
+</main>
+<script>
+const D = __DATA__;
+const PLAN = "data:image/jpeg;base64,__IMG__";
+const PERIODS = ["Class time","Passing period","Lunch"];
+// Typical values by room type. ALL ARE ASSUMPTIONS for this prototype (verify against cited sources in the full app).
+// h = ceiling height (m); ceil/floor/wall = absorption coefficients (~500-1000 Hz); occ = people per period
+// (abs = absolute count, else people per m²); L = typical occupied noise level dBA per period; rtRef = typical RT60 for the type.
+const TYPES = {
+  classroom:{h:3.0, ceil:.70, floor:.03, wall:.07, abs:true,  occ:[26,2,4],        L:[62,48,50], rtRef:.6},
+  lab:      {h:3.2, ceil:.60, floor:.03, wall:.07, abs:true,  occ:[24,2,3],        L:[64,48,50], rtRef:.6},
+  office:   {h:2.7, ceil:.70, floor:.30, wall:.07, abs:true,  occ:[2,2,2],         L:[50,48,48], rtRef:.5},
+  hallway:  {h:3.0, ceil:.55, floor:.02, wall:.06, abs:false, occ:[.03,.35,.10],   L:[50,68,60], rtRef:1.0},
+  lobby:    {h:4.5, ceil:.30, floor:.02, wall:.06, abs:false, occ:[.02,.40,.15],   L:[50,70,62], rtRef:1.4},
+  cafeteria:{h:4.5, ceil:.45, floor:.03, wall:.07, abs:false, occ:[.02,.05,.85],   L:[50,55,76], rtRef:1.2},
+  gym:      {h:7.5, ceil:.15, floor:.07, wall:.07, abs:true,  occ:[50,4,8],        L:[76,56,58], rtRef:2.0},
+  gym_small:{h:3.6, ceil:.30, floor:.10, wall:.07, abs:true,  occ:[20,2,2],        L:[72,54,54], rtRef:1.0},
+  library:  {h:3.5, ceil:.70, floor:.30, wall:.10, abs:false, occ:[.05,.03,.05],   L:[45,45,45], rtRef:.6},
+  restroom: {h:2.7, ceil:.30, floor:.02, wall:.03, abs:true,  occ:[2,4,4],         L:[55,58,58], rtRef:.8},
+  other:    {h:4.0, ceil:.50, floor:.20, wall:.10, abs:true,  occ:[15,2,2],        L:[55,48,48], rtRef:.8},
+  auditorium:{h:4.0,ceil:.50, floor:.20, wall:.10, abs:true,  occ:[15,2,2],        L:[55,48,48], rtRef:.8},
+};
+const CELL_M = D.f * Math.sqrt(D.scale);      // meters per grid cell
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const log10=Math.log10;
+const state = { spots:[], meas:{}, cellMeas:[], schedule:[], cal:100, prevPath:null, period:1, w:{n:1,e:1,c:1}, panels:new Set(), stagger:false, lunch:false, mode:'inspect', from:null, to:null, sel:null, routes:null, via:null, K:12, avoid:new Set() };
+
+async function inflate(b64){
+  const bin = Uint8Array.from(atob(b64), c=>c.charCodeAt(0));
+  const ds = new DecompressionStream('deflate');
+  return await new Response(new Blob([bin]).stream().pipeThrough(ds)).arrayBuffer();
+}
+
+let grid, disp, width, W, H, N, byI = [], hallI = new Set(), cellSLI, cellL, cellDen, roomVals = [];
+const DOOR = 65535;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const img = new Image();
+const off = document.createElement('canvas');
+
+function sli(L, RT, den){
+  const w = state.w, s = w.n+w.e+w.c || 1;
+  // smooth curves (no hard caps) so busy and quiet spots stay distinguishable
+  const n = 1/(1+Math.exp(-(L-62)/6)), e = 1/(1+Math.exp(-(RT-1.0)/0.4)), c = 1-Math.exp(-den/0.5);
+  return 100*(w.n*n + w.e*e + w.c*c)/s;
+}
+function roomCalc(r, p, v={absMul:1,dL:0,occMul:1}){
+  if (r.type==='mechanical') return {L:75, RT:null, den:0, occ:0, SLI:null};
+  const T = TYPES[r.type]; if(!T) return null;
+  const A=r.area_m2, V=A*T.h, wallA=r.perim_m*T.h;
+  let occ = (T.abs ? T.occ[p] : T.occ[p]*A) * v.occMul;
+  let dL = v.dL;
+  if (state.lunch && r.type==='cafeteria' && p===2){ occ*=0.5; dL-=3; }
+  if (state.stagger && (r.type==='hallway'||r.type==='lobby') && p===1){ occ*=0.6; dL-=2; }
+  let sab = (A*T.ceil + A*T.floor + wallA*T.wall + occ*0.45) * v.absMul;
+  if (state.panels.has(r.i)) sab += 0.25*A*0.85;     // wall panels ≈ 25% of floor area, NRC 0.85
+  let RT = 0.161*V/Math.max(sab,1);                  // Sabine
+  let L = T.L[p] + clamp(10*log10(RT/T.rtRef), -6, 6) + dL;
+  const den = occ/A;
+  const m = state.meas[r.i+'_'+p];                    // user's own sound reading replaces the estimate
+  if (m){ if (m.L!=null) L = m.L + v.dL*0.66; if (m.RT!=null) RT = m.RT * (v.absMul>1?0.9:v.absMul<1?1.1:1); }
+  return {L, RT, den, occ, SLI:sli(L,RT,den), measured:!!m};
+}
+function calcAll(){
+  const p = state.period;
+  for (const r of D.rooms){
+    const mid = roomCalc(r,p), lo = roomCalc(r,p,{absMul:1.3,dL:-3,occMul:.8}), hi = roomCalc(r,p,{absMul:.75,dL:3,occMul:1.2});
+    roomVals[r.i] = mid ? {...mid, lo:lo&&lo.SLI, hi:hi&&hi.SLI} : null;
+  }
+  // hallway cells: base hallway level + sound leaking from loud rooms + crowding from hallway width
+  const src = [];
+  for (const s of SOURCES){ const v = roomVals[s.i]; if (v && v.L>=60) src.push({d:s.dist, L:v.L, crowd:(s.group==='cafeteria'&&p===2)||(s.group==='gym'&&p===1)}); }
+  for (let k=0;k<N;k++){
+    const g = grid[k];
+    if (!(g===DOOR || hallI.has(g))) { cellSLI[k]=-1; continue; }
+    const hr = g===DOOR ? HALL_MAIN : byI[g];
+    const hv = roomVals[hr.i];
+    let e = Math.pow(10, hv.L/10);
+    let crowdAdd = 0;
+    for (const s of src){ const d=s.d[k]; if (d<65535){ const dm=d*CELL_M;
+      e += Math.pow(10, (s.L - 6 - 20*log10(1 + dm/6))/10);            // sound leaking out of open doors
+      if (s.crowd) crowdAdd += 0.7*Math.exp(-dm/12); } }                 // lines/crowds outside cafeteria at lunch, gyms at passing
+    const L = applyCellMeas(k, 10*log10(e), p);
+    const wcell = Math.max(width[k],1);
+    const tr = p===2 ? TRAFFIC.lunch : TRAFFIC.passing;              // simulated foot traffic through this spot
+    const tf = Math.pow(clamp(tr[k]/(p===2?TRAFFIC.medL:TRAFFIC.medP), 0.15, 5), 0.85);
+    const den = hv.den * tf * clamp(MEDW/wcell, 0.7, 1.8) + crowdAdd*0.5;
+    // wide halls, commons and atria hold more air per absorbing surface -> longer echo; narrow halls are less echoey
+    const RTc = hv.RT * clamp(Math.pow(wcell/MEDW, 0.9), 0.6, 2.4);
+    cellL[k]=L; cellDen[k]=den; cellRT[k]=RTc; cellSLI[k]=sli(L, RTc, den);
+  }
+  // Routing score per hallway spot: each factor (noise, echo, crowding) is rescaled to 0–1 against the rest
+  // of the building right now (5th–95th percentile), then mixed with the user's profile weights.
+  // So "calm" means "calmer than the other hallways for what bothers YOU", and routes respond to the
+  // profile and time of day even when absolute scores are close.
+  const idx=[]; for(let k=0;k<N;k++) if(cellSLI[k]>=0) idx.push(k);
+  if(!cellRank || cellRank.length!==N) cellRank=new Float32Array(N);
+  const scale = arr => { const v=idx.map(k=>arr[k]).sort((a,b)=>a-b); const lo=v[Math.floor(v.length*0.05)], hi=v[Math.floor(v.length*0.95)];
+    const span=Math.max(hi-lo,1e-6); return k=>clamp((arr[k]-lo)/span); };
+  const sN=scale(cellL), sE=scale(cellRT), sC=scale(cellDen), w=state.w, ws=(w.n+w.e+w.c)||1;
+  for(const k of idx) cellRank[k] = (w.n*sN(k) + w.e*sE(k) + w.c*sC(k))/ws;
+}
+let cellRank=null, cellRT=null; const ALT_COLORS=['#1a9e77','#d95f02'];
+let SOURCES=[], HALL_MAIN, MEDW=3, TRAFFIC=null;
+// Foot-traffic simulation: students walk the shortest way between rooms (passing period) or
+// from classrooms to the cafeteria (lunch). Spots many paths share get crowded.
+function bfsTree(seed){
+  // students walk through hallways/doorways only; they can enter a room but not walk out the other side
+  const origin=grid[seed]; const open=g=>g===DOOR||hallI.has(g);
+  const par=new Int32Array(N).fill(-2), q=new Int32Array(N); let h=0,t=0; par[seed]=-1; q[t++]=seed;
+  while(h<t){ const k=q[h++], x=k%W, y=(k/W)|0, gk=grid[k];
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=W||yy>=H) continue;
+      const kk=yy*W+xx, g=grid[kk]; if(par[kk]!==-2 || g===0) continue;
+      if(!open(gk) && gk!==origin && g!==gk) continue;          // inside someone else's room: can't exit except back
+      par[kk]=k; q[t++]=kk; } }
+  return par;
+}
+function simulateTraffic(){
+  const rep={}; const best={};
+  for(let k=0;k<N;k++){ const g=grid[k]; if(!g||g===DOOR) continue; const r=byI[g]; if(!r) continue;
+    const d=((k%W+.5)*D.f-r.cx)**2+((((k/W)|0)+.5)*D.f-r.cy)**2; if(best[g]===undefined||d<best[g]){ best[g]=d; rep[g]=k; } }
+  const rooms=D.rooms.filter(r=>r.reachable && rep[r.i]!==undefined && ['classroom','lab','library','office'].includes(r.type) && r.area_m2>40);
+  const passing=new Float32Array(N), lunch=new Float32Array(N);
+  rooms.forEach((o,idx)=>{ if(idx%2) return; const par=bfsTree(rep[o.i]);
+    for(const d of rooms){ if(d===o) continue; for(let k=rep[d.i]; k>=0; k=par[k]) passing[k]+=1; } });
+  const caf=D.rooms.find(r=>r.type==='cafeteria' && rep[r.i]!==undefined);
+  if(caf){ const par=bfsTree(rep[caf.i]); for(const o of rooms){ for(let k=rep[o.i]; k>=0; k=par[k]) lunch[k]+=1; } }
+  // spread each path's crowd across the corridor width (paths are 1 cell wide; people aren't)
+  const mask=new Float32Array(N); for(let k=0;k<N;k++){ const g=grid[k]; mask[k]=(g===DOOR||hallI.has(g))?1:0; }
+  const blur=(a,r)=>{ const tmp=new Float32Array(N), out=new Float32Array(N);
+    for(let y=0;y<H;y++){ let acc=0; const o=y*W; for(let x=-r;x<W;x++){ if(x+r<W) acc+=a[o+x+r]; if(x-r-1>=0) acc-=a[o+x-r-1]; if(x>=0) tmp[o+x]=acc; } }
+    for(let x=0;x<W;x++){ let acc=0; for(let y=-r;y<H;y++){ if(y+r<H) acc+=tmp[(y+r)*W+x]; if(y-r-1>=0) acc-=tmp[(y-r-1)*W+x]; if(y>=0) out[y*W+x]=acc; } }
+    return out; };
+  const R=Math.max(4, Math.round(5/CELL_M));                          // ~5 m
+  const mb=blur(mask,R);
+  for (const a of [passing,lunch]){ const m=new Float32Array(N); for(let k=0;k<N;k++) m[k]=a[k]*mask[k];
+    const bb=blur(m,R); for(let k=0;k<N;k++) a[k]= mask[k] ? (bb[k]/Math.max(mb[k],1))*R : a[k]; }
+  const med=a=>{ const v=[]; for(let k=0;k<N;k++){ const g=grid[k]; if((g===DOOR||hallI.has(g)) && a[k]>0) v.push(a[k]); } v.sort((x,y)=>x-y); return v[v.length>>1]||1; };
+  return {passing, lunch, medP:med(passing), medL:med(lunch)};
+}
+function bfsFrom(ri){
+  const dist = new Uint16Array(N).fill(65535), q = new Int32Array(N); let h=0,t=0;
+  for (let k=0;k<N;k++) if (disp[k]===ri){ // seed: hallway cells touching the room
+    const x=k%W, y=(k/W)|0;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=W||yy>=H) continue;
+      const kk=yy*W+xx, g=grid[kk];
+      if ((g===DOOR||hallI.has(g)) && dist[kk]===65535){ dist[kk]=0; q[t++]=kk; }
+    }
+  }
+  while(h<t){ const k=q[h++], x=k%W, y=(k/W)|0;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=W||yy>=H) continue;
+      const kk=yy*W+xx, g=grid[kk];
+      if ((g===DOOR||hallI.has(g)) && dist[kk]===65535){ dist[kk]=dist[k]+1; q[t++]=kk; }
+    }
+  }
+  return dist;
+}
+const STOPS=[[0,[255,255,204]],[25,[254,217,118]],[50,[253,141,60]],[75,[227,26,28]],[100,[128,0,38]]];
+function color(v){ for(let i=1;i<STOPS.length;i++){ if(v<=STOPS[i][0]){ const [a,ca]=STOPS[i-1],[b,cb]=STOPS[i], t=(v-a)/(b-a); return ca.map((c,j)=>Math.round(c+(cb[j]-c)*t)); } } return STOPS[4][1]; }
+const COLORED = new Set(['classroom','lab','office','hallway','lobby','cafeteria','gym','gym_small','other','auditorium','library','restroom']);
+function render(){
+  const id = new ImageData(W,H), px=id.data;
+  for (let k=0;k<N;k++){
+    let v=-1;
+    if (cellSLI[k]>=0) v=cellSLI[k];
+    else { const ri=disp[k]; if (ri){ const r=byI[ri]; if (r && COLORED.has(r.type) && roomVals[ri] && roomVals[ri].SLI!=null) v=roomVals[ri].SLI; else if (r && r.type==='mechanical'){ px[k*4]=150;px[k*4+1]=150;px[k*4+2]=160;px[k*4+3]=150; continue; } } }
+    if (v<0) continue;
+    const c=color(v); px[k*4]=c[0];px[k*4+1]=c[1];px[k*4+2]=c[2];px[k*4+3]=150;
+  }
+  off.getContext('2d').putImageData(id,0,0);
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.drawImage(img,0,0);
+  ctx.imageSmoothingEnabled=true; ctx.drawImage(off,0,0,W*D.f,H*D.f);
+  // selection outline
+  if (state.sel){ const r=state.sel; ctx.strokeStyle='#1d4e89'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(r.cx,r.cy,14,0,7); ctx.stroke(); }
+  // quiet spots
+  quiet().forEach((r,i)=>{ star(r.cx, r.cy-2, 11, '#1d4e89'); ctx.fillStyle='#fff'; ctx.font='bold 11px system-ui'; ctx.fillText(i+1, r.cx-3, r.cy+2); });
+  // routes
+  if (state.ghost) drawPath(state.ghost, 'rgba(155,89,182,0.75)', 7, [3,7]);
+  if (state.routes){ (state.routes.alts||[]).forEach((a,i)=>drawPath(a.path, ALT_COLORS[i], 4, [10,5])); drawPath(state.routes.short, '#555', 3, [8,6]); drawPath(state.routes.calm, '#1d4e89', 5, []); }
+  for (const r of [state.from,state.to]) if (r){ ctx.fillStyle='#1d4e89'; ctx.beginPath(); ctx.arc(r.cx,r.cy,8,0,7); ctx.fill(); }
+  if (state.via){ ctx.fillStyle='#fff'; ctx.strokeStyle='#1d4e89'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(state.via.cx,state.via.cy,7,0,7); ctx.fill(); ctx.stroke(); }
+  drawSpots();
+  if (window.__recolor3d) window.__recolor3d();
+  syncRouteInputs();
+  updateQuietList(); updateInfo();
+}
+function star(x,y,R,c){ ctx.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, rr=i%2?R*0.45:R; ctx.lineTo(x+rr*Math.cos(a), y+rr*Math.sin(a)); } ctx.closePath(); ctx.fillStyle=c; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke(); }
+function drawPath(path,c,lw,dash){ if(!path) return; ctx.save(); ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.setLineDash(dash); ctx.lineJoin='round'; ctx.beginPath();
+  path.forEach((k,j)=>{ const x=(k%W+.5)*D.f, y=(((k/W)|0)+.5)*D.f; j?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke(); ctx.restore(); }
+
+function quiet(){
+  return D.rooms.filter(r=>r.reachable && ['classroom','lab','office','other','library'].includes(r.type) && roomVals[r.i] && roomVals[r.i].SLI!=null)
+    .sort((a,b)=>roomVals[a.i].SLI-roomVals[b.i].SLI).slice(0,3);
+}
+function updateQuietList(){
+  document.getElementById('quiet').innerHTML = state.spots.filter(s=>s.kind==='quiet').map(s=>`<li>${s.label} <span class="muted">(your spot)</span></li>`).join('') + quiet().map(r=>`<li>${r.name} <span class="muted">(${roomVals[r.i].SLI.toFixed(0)})</span></li>`).join('');
+}
+// ---- routing (Dijkstra on the grid) ----
+function avoidPenalty(k){
+  let p=spotPenalty(k); for(const s of SOURCES){ if(!state.avoid.has(s.group)) continue; const d=s.dist[k]; if(d<65535 && d*CELL_M<20) p+= 40*(1-d*CELL_M/20); }
+  for(const t of state.avoid) if(t==='lobby'){ const g=grid[k]; if(g!==DOOR && byI[g] && byI[g].type==='lobby') p+=30; }
+  return p;
+}
+// Routes never cut through classrooms, labs, gyms, the library, the cafeteria or the auditorium.
+// Only hallways, lobbies and doorways are walkable (plus the start and end rooms). If a room can only be
+// reached through another space (an inner office in a suite), a small office/entry space may be used as a
+// last resort, and the route says so.
+const NEVER_THROUGH = new Set(['classroom','lab','gym','gym_small','cafeteria','auditorium','restroom','storage','mechanical','outdoor']);   // library + staff offices: last resort only (staff rooms inside the library)
+function route(from,to,K,useAvoid=true,mark=null){
+  for (const mode of [0,1]){ const r=routeMode(from,to,K,useAvoid,mark,mode); if(r){ r.mode=mode; return r; } }
+  return null;
+}
+function routeMode(from,to,K,useAvoid,mark,mode){
+  const okCell = k => { const g=grid[k]; if(!g) return false;
+    if (g===DOOR || hallI.has(g) || g===from.i || g===to.i) return true;
+    return mode===1 && byI[g] && !NEVER_THROUGH.has(byI[g].type); };
+  const through = k => { const g=grid[k]; return (g===DOOR || hallI.has(g) || g===from.i || g===to.i) ? 0 : 30; };
+  const dist=new Float64Array(N).fill(Infinity), prev=new Int32Array(N).fill(-1);
+  const heap=[]; const push=(d,k)=>{heap.push([d,k]);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}};
+  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return top;};
+  const costAt = k => { const v = cellSLI[k]>=0 ? cellRank[k] : (roomVals[grid[k]]?.SLI ?? 30)/100; return 1 + through(k) + K*Math.pow(v,2) + (useAvoid?avoidPenalty(k):0) + (mark&&mark[k]?14:0) + blockPenalty(k); };
+  for (let k=0;k<N;k++) if (grid[k]===from.i){ dist[k]=0; push(0,k); }
+  let end=-1;
+  const nb=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
+  while(heap.length){ const [d,k]=pop(); if(d>dist[k]) continue; if(grid[k]===to.i){ end=k; break; }
+    const x=k%W,y=(k/W)|0;
+    for(const [dx,dy,s] of nb){ const xx=x+dx,yy=y+dy; if(xx<0||yy<0||xx>=W||yy>=H) continue; const kk=yy*W+xx; if(!okCell(kk)) continue;
+      const nd=d+s*costAt(kk); if(nd<dist[kk]){ dist[kk]=nd; prev[kk]=k; push(nd,kk); } } }
+  if(end<0) return null;
+  const path=[]; for(let k=end;k!==-1;k=prev[k]) path.push(k); path.reverse();
+  let len=0, sum=0, n=0, peak=0, high=0;
+  for(let j=0;j<path.length;j++){ const k=path[j]; if(j){ const a=path[j-1]; len += (Math.abs(a%W-k%W)+Math.abs(((a/W)|0)-((k/W)|0)))>1?1.414:1; }
+    const v = cellSLI[k]>=0?cellSLI[k]:null; if(v!=null){ sum+=v;n++; peak=Math.max(peak,v); if(v>=60) high++; } }
+  const passed=[...new Set(path.map(k=>grid[k]).filter(g=>g!==DOOR && !hallI.has(g) && g!==from.i && g!==to.i))].map(g=>byI[g]?.name).filter(Boolean);
+  return {path, m: len*CELL_M, avg: n?sum/n:0, peak, highPct: n?100*high/n:0, passed};
+}
+function joinLegs(a,b){ if(!a||!b) return null; const n=a.path.length+b.path.length;
+  return {passed:[...(a.passed||[]),...(b.passed||[])], path:a.path.concat(b.path), m:a.m+b.m, avg:(a.avg*a.path.length+b.avg*b.path.length)/n, peak:Math.max(a.peak,b.peak), highPct:(a.highPct*a.path.length+b.highPct*b.path.length)/n}; }
+// Calm routes may only add a limited amount of walking: at most +35% (+15 m) over the shortest route.
+// If the preferred calm route is longer than that, relax the calm priority until it fits.
+const MAX_EXTRA = 0.35;
+function calmRoute(a,b,K,useAvoid=true){
+  if(K<=0) return route(a,b,0,useAvoid);
+  const s=route(a,b,0,false); let k=K, r=null;
+  for(let i=0;i<6;i++){ r=route(a,b,k,useAvoid); if(!r||!s||r.m <= s.m*(1+MAX_EXTRA)+15) return r; k/=2; }
+  return route(a,b,0,useAvoid);
+}
+function routeVia(K,useAvoid){ const v=state.via;
+  if(v && v!==state.from && v!==state.to) return joinLegs(calmRoute(state.from,v,K,useAvoid), calmRoute(v,state.to,K,useAvoid));
+  return calmRoute(state.from,state.to,K,useAvoid); }
+function minDistTo(path, s){ let m=65535; for(const k of path){ const d=s.dist[k]; if(d<m) m=d; } return m*CELL_M; }
+function explainChange(calm){
+  const prev = state.prevPath, key = (state.from&&state.from.i)+'-'+(state.via&&state.via.i)+'-'+(state.to&&state.to.i);
+  const now = calm.path; let msg=''; state.ghost=null;
+  if (prev && prev.key===key){
+    const a=new Set(prev.path), b=new Set(now); let shared=0; for(const k of b) if(a.has(k)) shared++;
+    const diff = 1 - shared/Math.max(a.size,b.size);
+    state.ghost = diff>0.3 ? prev.path : null;
+    if (diff>0.3){
+      const reasons=[];
+      for (const s of SOURCES){ const r=byI[s.i], v=roomVals[s.i]; if(!v || v.L<65) continue;   // only rooms that are loud right now
+        const d0=minDistTo(prev.path,s), d1=minDistTo(now,s);
+        if (d1>d0+8 && d0<25) reasons.push(`keeps farther from ${r.name}, which is loud right now (${Math.round(d0)} m → ${Math.round(d1)} m)`); }
+      const wChanged = prev.w && (prev.w.n!==state.w.n || prev.w.e!==state.w.e || prev.w.c!==state.w.c);
+      if (!reasons.length && prev.period!==state.period) reasons.push(`uses hallways that are calmer at ${PERIODS[state.period].toLowerCase()} (conditions shift with the time of day)`);
+      if (!reasons.length && wChanged) reasons.push(`follows your new profile: ${state.w.e>=state.w.c?'narrower, less echoey halls':'quieter, less crowded halls'}`);
+      const dm = Math.round(calm.m - prev.m);
+      msg = `<div style="margin-top:8px;padding:8px;border-radius:8px;background:#eaf1fb;color:#1d3f6e;font-size:12.5px"><b>Route changed</b> (${Math.round(diff*100)}% different, ${dm>=0?'+':''}${dm} m). `+
+            (reasons.length? 'It '+reasons.slice(0,2).join('; ')+'.' :
+              (state.spots.some(sp=>sp.kind==='avoid' && prev.path.some(k=>{ const [x,y]=kXY(k); return pxToM(Math.hypot(x-sp.x,y-sp.y))<(sp.r||7); })) ? 'It goes around the hallway you blocked (✕).' :
+               state.K===0 ? 'With the slider on “shortest”, it takes the quickest way and ignores sensory load.' :
+               dm < -5 ? `For these settings the direct way is calm enough, so it takes the shorter path (${-dm} m shorter).` :
+               dm > 5 && prev.highPct-calm.highPct>=3 ? `It now detours around the busiest hallway (+${dm} m; time in high-load zones ${Math.round(prev.highPct)}% → ${Math.round(calm.highPct)}%).` :
+               dm > 5 ? `It now uses a different hallway (+${dm} m) that scores calmer for these settings.` :
+               'It found calmer hallways for the current settings.'))+`</div>`;
+    } else msg = `<div class="muted" style="margin-top:6px">Same route as before (or only a small shift): it's still the best option for these settings.</div>`;
+  }
+  state.prevPath = {key, path: now, m: calm.m, highPct: calm.highPct, period: state.period, w:{...state.w}};
+  return msg;
+}
+// "Other ways to go": re-route while discouraging the cells near routes already found.
+function altRoutes(main){
+  const alts=[]; if(state.via) return alts;
+  const mark=new Uint8Array(N); const paint=p=>{ const R=5; for(const k of p){ const x=k%W,y=(k/W)|0;
+    for(let dy=-R;dy<=R;dy++) for(let dx=-R;dx<=R;dx++){ const xx=x+dx,yy=y+dy; if(xx>=0&&yy>=0&&xx<W&&yy<H&&dx*dx+dy*dy<=R*R) mark[yy*W+xx]=1; } } };
+  paint(main.path);
+  for(let i=0;i<2;i++){
+    const r=route(state.from,state.to,state.K,true,mark); if(!r) break;
+    let shared=0; for(const k of r.path) if(mark[k]) shared++;
+    if(shared/r.path.length>0.65 || r.m > main.m*1.5+20) break;  // not really different, or a silly detour
+    alts.push(r); paint(r.path);
+  }
+  return alts;
+}
+function doRoute(){
+  if(!(state.from&&state.to)){ state.routes=null; document.getElementById('routeOut').innerHTML=''; return; }
+  const calm=routeVia(state.K,true), short=routeVia(0,false);
+  state.routes = calm&&short ? {calm:calm.path, short:short.path, c:calm, s:short, alts: altRoutes(calm)} : null;
+  const out=document.getElementById('routeOut');
+  if(!state.routes){ out.innerHTML='<div class="muted">No route through hallways connects these rooms on this map. A doorway may be missing: fix it in the floor plan editor.</div>'; return; }
+  const row=(lab,r,sw)=>`<div class="kv"><div><span class="sw" style="${sw}"></span>${lab}</div><div></div><div>Length</div><div>${Math.round(r.m)} m</div><div>Avg. load on the way</div><div>${r.avg.toFixed(0)}</div><div>Peak load</div><div>${r.peak.toFixed(0)}</div><div>Time in high-load zones</div><div>${r.highPct.toFixed(0)}%</div></div>`;
+  const label = state.K===0 && !state.avoid.size ? 'Your route' : 'Calm route';
+  const change = explainChange(calm);
+  out.innerHTML = `<div style="margin-top:6px"><b>${state.from.name}</b> → ${state.via&&state.via!==state.from&&state.via!==state.to?`<b>${state.via.name}</b> → `:''}<b>${state.to.name}</b> · ${PERIODS[state.period]}</div>`+
+    row(label,calm,'background:#1d4e89;height:5px')+row('Shortest route',short,'background:#555;height:3px')+
+    (state.spots.some(sp=>sp.kind==='avoid' && calm.path.some(k=>{ const [x,y]=kXY(k); return pxToM(Math.hypot(x-sp.x,y-sp.y))<(sp.r||7); }))
+      ? `<div style="margin:6px 0;padding:6px 8px;border-radius:6px;background:#fff4dc;color:#7a4b00;font-size:12.5px">There's no way around a hallway you blocked (✕): it's the only hallway connecting these rooms, so the route still uses it.</div>` : '')+
+    (calm.passed&&calm.passed.length ? `<div style="margin:6px 0;padding:6px 8px;border-radius:6px;background:#fff4dc;color:#7a4b00;font-size:12.5px">This trip has to pass through ${calm.passed.join(', ')}: the map shows no hallway door for one of these rooms. If that's wrong, fix the doorway in the floor plan editor.</div>` : '')+
+    `<div class="muted">Calm route is ${Math.round(calm.m-short.m)} m longer and ${Math.max(0,short.avg-calm.avg).toFixed(0)} points calmer on average.</div>`+change+
+    (state.routes.alts.length ? `<div style="margin-top:8px"><b>Other ways to go</b>`+state.routes.alts.map((a,i)=>`<div class="kv" style="margin:3px 0"><div><span class="sw" style="background:${ALT_COLORS[i]};height:4px"></span>Option ${'AB'[i]}: ${Math.round(a.m)} m (${a.m>=calm.m?'+':''}${Math.round(a.m-calm.m)} m)</div><div>load ${a.avg.toFixed(0)} · high ${Math.round(a.highPct)}%</div></div>`).join('')+
+      `<div class="muted">Pick whichever feels best. Click a hallway on the map to block it and get a new route.</div></div>`
+     : `<div class="muted" style="margin-top:6px">No other reasonable way for this trip (the building only connects these rooms one sensible way). Click a hallway to block it if you want to see a detour.</div>`);
+}
+// ---- UI ----
+function fmt(x,d=0){ return x==null?'–':x.toFixed(d); }
+function updateInfo(){
+  const el=document.getElementById('info'), s=state.sel;
+  if(!s){ return; }
+  if(s.cell!=null){ const k=s.cell;
+    el.innerHTML=`<h2>Hallway spot</h2><div class="big">${fmt(cellSLI[k])}<span class="muted" style="font-size:13px"> / 100 sensory load</span></div>
+    <div class="kv"><div>Estimated noise</div><div>${fmt(cellL[k])} dBA</div><div>Estimated crowding</div><div>${fmt(cellDen[k],2)} people/m²</div><div>Estimated echo</div><div>${fmt(cellRT[k],2)} s</div><div>Period</div><div>${PERIODS[state.period]}</div></div>
+    <div class="muted">Noise includes sound leaking from loud rooms nearby; crowding comes from the foot-traffic simulation and hallway width. <span class="tag warn">estimate</span></div>`+soundSection();
+    wireSound({x:s.cx, y:s.cy}); return; }
+  const r=s, v=roomVals[r.i], T=TYPES[r.type];
+  if(!v || v.SLI==null){ el.innerHTML=`<h2>${r.name}</h2><div class="muted">${r.type==='mechanical'?'Mechanical room: treated as a constant noise source (~75 dBA, assumption) that leaks into nearby hallways.':'Not scored (outdoor, storage or unidentified space).'}</div>`; return; }
+  const target = (r.type==='classroom'||r.type==='lab') ? `<div>Classroom echo target</div><div>≤ 0.6 s (ANSI S12.60)</div>` : '';
+  el.innerHTML=`<h2>${r.name}</h2>
+   <div><span class="tag">${r.labeled?'label read from map':'unlabeled: type guessed from size'}</span><span class="tag">${r.type.replace('_',' ')}</span>${(D.stats&&D.stats.long_doors||[]).includes(r.name.replace(/ \(\d+\)$/,''))?'<span class="tag warn">doorway guessed</span>':''}</div>
+   ${(D.stats&&D.stats.long_doors||[]).includes(r.name.replace(/ \(\d+\)$/,''))?'<div class="muted" style="font-size:12px">The hallway beside this room is drawn densely on the map, so its doorway was guessed. If the route looks wrong, fix the door in the editor.</div>':''}
+   <div class="big" style="margin-top:6px">${fmt(v.SLI)}<span class="muted" style="font-size:13px"> / 100 sensory load (range ${fmt(v.lo)}–${fmt(v.hi)})</span></div>
+   <div class="kv">
+     <div>Echo time (RT60)${state.meas[r.i+'_'+state.period]?.RT!=null?' <span class="tag">measured</span>':''}</div><div>${fmt(v.RT,2)} s</div>${target}
+     <div>${state.meas[r.i+'_'+state.period]?.L!=null?'Noise <span class="tag">measured</span>':'Estimated noise'}</div><div>${fmt(v.L)} dB${state.meas[r.i+'_'+state.period]?.L!=null?'':'A'}</div>
+     <div>People (${PERIODS[state.period].toLowerCase()})</div><div>${fmt(v.occ)}</div>
+     <div>Floor area</div><div>~${fmt(r.area_m2)} m²</div>
+     <div>Ceiling height</div><div>${T.h} m (assumed)</div>
+   </div>
+   <div class="muted">${v.measured?'Includes <b>your sound reading</b> for this time (phone, uncalibrated). ':''}Echo uses the Sabine formula with typical materials for a ${r.type.replace('_',' ')}${state.meas[r.i+'_'+state.period]?.RT!=null?' unless you measured it':''}. Noise and occupancy are typical values for this room type. <span class="tag warn">${v.measured?'measured + simulated':'simulated / assumption'}</span></div>
+   <button class="action ${state.panels.has(r.i)?'on':''}" id="fxPanels">${state.panels.has(r.i)?'✓ Acoustic panels added (simulated)':'Add acoustic panels (simulate)'}</button>`+soundSection();
+  wireSound({room:r});
+  document.getElementById('fxPanels').onclick=()=>{ state.panels.has(r.i)?state.panels.delete(r.i):state.panels.add(r.i); refresh(); };
+}
+function refresh(){ calcAll(); doRoute(); render(); }
+function cellAt(ev){ const b=cv.getBoundingClientRect(); const x=(ev.clientX-b.left)*cv.width/b.width, y=(ev.clientY-b.top)*cv.height/b.height;
+  const gx=Math.floor(x/D.f), gy=Math.floor(y/D.f); if(gx<0||gy<0||gx>=W||gy>=H) return null; return gy*W+gx; }
+cv.addEventListener('click', ev=>{
+  let k=cellAt(ev); if(k==null) return;
+  if(!disp[k] && grid[k]===0){ // clicked on printed text/lines: use the nearest space
+    const x0=k%W, y0=(k/W)|0; let best=null, bd=1e9;
+    for(let dy=-8;dy<=8;dy++) for(let dx=-8;dx<=8;dx++){ const x=x0+dx,y=y0+dy; if(x<0||y<0||x>=W||y>=H) continue; const kk=y*W+x;
+      if((disp[kk]||grid[kk]) && dx*dx+dy*dy<bd){ bd=dx*dx+dy*dy; best=kk; } }
+    if(best==null) return; k=best; }
+  if(state.mode==='spots'){ const [x,y]=kXY(k); spotForm(x,y,k); return; }
+  const g=grid[k], ri = disp[k] || (g!==DOOR?g:0);
+  const isHall = g===DOOR || hallI.has(g);
+  let room = ri ? byI[ri] : null;
+  if(state.mode==='route'){
+    if(isHall && state.from && state.to){ const [x,y]=kXY(k);   // click a hallway = avoid it
+      // block the whole width of the hallway at this point, not just a dot (wide halls would let routes squeeze past)
+      state.spots.push({id:Date.now(), x, y, r: blockRadius(k), kind:'avoid', label:'Avoid here', period:-1, time:'', near:'hallway'}); saveUser(); updateMine();
+      document.getElementById('routeHelp').textContent='Blocked that spot (✕). Click ✕ in “My spots” to remove it.'; refresh(); return; }
+    if(!room || isHall || !room.reachable){ document.getElementById('routeHelp').textContent='Pick a room (not a hallway) that is connected for routing.'; return; }
+    if(!state.from || state.to){ state.from=room; state.to=null; state.routes=null; document.getElementById('routeHelp').textContent=`From: ${room.name}. Now click the destination.`; document.getElementById('routeOut').innerHTML=''; }
+    else { state.to=room; document.getElementById('routeHelp').textContent='Click a new starting room to plan another route.'; }
+    refresh(); return;
+  }
+  state.sel = isHall ? {cell:k, cx:(k%W+.5)*D.f, cy:(((k/W)|0)+.5)*D.f} : room;
+  render();
+});
+document.querySelectorAll('#period button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('#period button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); state.period=+b.dataset.p; refresh(); });
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('#mode button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); state.mode=b.dataset.m;
+  document.getElementById('routeHelp').textContent = state.mode==='route' ? 'Pick rooms from the lists or click the map (first click = From, second = To). Then click any hallway to block it and watch the route go around.' : state.mode==='spots' ? 'Click the map where the spot is: a quiet corner, a loud spot, your locker…' : 'Click any room or hallway to see its estimates and add a sound reading.';
+  if(state.mode==='spots'){ state.sel=null; document.getElementById('info').innerHTML='<h2>Add a spot</h2><div class="muted">Click the map where the spot is.</div>'; }
+  document.getElementById('routeCtl').style.display = state.mode==='route' ? 'block' : 'none'; });
+const findRoom = name => D.rooms.find(r=>r.reachable && r.name===name);
+function syncRouteInputs(){ const f=document.getElementById('rFrom'), t=document.getElementById('rTo'), v=document.getElementById('rVia');
+  if(document.activeElement!==f) f.value=state.from?state.from.name:''; if(document.activeElement!==t) t.value=state.to?state.to.name:''; if(document.activeElement!==v) v.value=state.via?state.via.name:''; }
+for (const [id,key] of [['rFrom','from'],['rTo','to'],['rVia','via']]){
+  document.getElementById(id).addEventListener('change', e=>{ const r=findRoom(e.target.value.trim());
+    if(r || (key==='via' && !e.target.value.trim())){ state[key]=r||null; refresh(); } else { e.target.style.borderColor='#c0392b'; setTimeout(()=>e.target.style.borderColor='',1200); } }); }
+document.getElementById('rSwap').onclick=()=>{ [state.from,state.to]=[state.to,state.from]; refresh(); };
+document.getElementById('rClear').onclick=()=>{ state.from=state.to=state.via=null; state.routes=null; refresh(); };
+document.getElementById('rK').oninput=e=>{ state.K=+e.target.value; refresh(); };
+document.querySelectorAll('#rAvoid .chip').forEach(b=>b.onclick=()=>{ const a=b.dataset.a; state.avoid.has(a)?state.avoid.delete(a):state.avoid.add(a); b.classList.toggle('on',state.avoid.has(a)); refresh(); });
+const sl = {n:document.getElementById('wn'), e:document.getElementById('we'), c:document.getElementById('wc')};
+for (const [k,el] of Object.entries(sl)) el.oninput=()=>{ state.w[k]=+el.value; document.querySelectorAll('#presets .chip').forEach(x=>x.classList.remove('on')); refresh(); };
+document.querySelectorAll('#presets .chip').forEach(b=>b.onclick=()=>{ const [n,e,c]=b.dataset.w.split(',').map(Number); state.w={n,e,c}; sl.n.value=n; sl.e.value=e; sl.c.value=c;
+  document.querySelectorAll('#presets .chip').forEach(x=>x.classList.remove('on')); b.classList.add('on'); refresh(); });
+const tog=(id,key)=>{ const b=document.getElementById(id); b.onclick=()=>{ state[key]=!state[key]; b.classList.toggle('on',state[key]); b.textContent=(state[key]?'✓ ':'')+b.textContent.replace(/^✓ /,''); refresh(); }; };
+tog('fxStagger','stagger'); tog('fxLunch','lunch');
+
+// ===================== My spots, sound readings, My day =====================
+// Everything here stays in this browser (localStorage when available). Audio is analyzed on the device and
+// discarded; only the resulting numbers are kept.
+const SPOT_KINDS = {quiet:{c:'#1b7837',t:'Q',n:'Quiet spot'}, loud:{c:'#b2182b',t:'L',n:'Loud spot'}, locker:{c:'#5e3c99',t:'K',n:'My locker'}, note:{c:'#555',t:'•',n:'Note'}, avoid:{c:'#222',t:'✕',n:'Avoid here'}};
+const PERIOD_OPTS = [[-1,'Any time'],[0,'Class time'],[1,'Passing period'],[2,'Lunch']];
+const USER_KEY = 'sensetwin_user_'+(D.planId||'demo');
+function saveUser(){ try{ localStorage.setItem(USER_KEY, JSON.stringify({spots:state.spots, meas:state.meas, cellMeas:state.cellMeas, schedule:state.schedule, cal:state.cal})); }catch(e){} }
+function loadUser(){ try{ const s=JSON.parse(localStorage.getItem(USER_KEY)||'null'); if(s){ Object.assign(state, {spots:s.spots||[], meas:s.meas||{}, cellMeas:s.cellMeas||[], schedule:s.schedule||state.schedule, cal:s.cal??state.cal}); } }catch(e){} }
+const kXY = k => [(k%W+.5)*D.f, (((k/W)|0)+.5)*D.f];
+// radius that covers the whole width of the hallway around a clicked point
+function blockRadius(k){ const x0=k%W, y0=(k/W)|0; let mw=1; const R=Math.round(6/CELL_M);
+  for(let dy=-R;dy<=R;dy++) for(let dx=-R;dx<=R;dx++){ const x=x0+dx,y=y0+dy; if(x<0||y<0||x>=W||y>=H) continue; const kk=y*W+x; const g=grid[kk]; if(g===DOOR||hallI.has(g)) mw=Math.max(mw,width[kk]); }
+  return Math.max(7, mw*CELL_M*2.2+2); }
+const pxToM = px => px*Math.sqrt(D.scale);
+function spotPenalty(k){
+  let p=0; const [x,y]=kXY(k);
+  for(const s of state.spots){ if(!(s.period===-1 || s.period===state.period)) continue;
+    const d=pxToM(Math.hypot(x-s.x,y-s.y));
+    if(s.kind==='loud' && d<12) p+=35*(1-d/12); }
+  return p;
+}
+function blockPenalty(k){   // hallways the user blocked apply to every route, including the shortest
+  if(!state.spots.length) return 0; const [x,y]=kXY(k); let p=0;
+  for(const s of state.spots){ if(s.kind==='avoid' && (s.period===-1||s.period===state.period) && pxToM(Math.hypot(x-s.x,y-s.y))<(s.r||7)) p+=400; }
+  return p;
+}
+function applyCellMeas(k, L, p){
+  if(!state.cellMeas.length) return L;
+  const [x,y]=kXY(k);
+  for(const m of state.cellMeas){ if(m.period!==p) continue; const d=pxToM(Math.hypot(x-m.x,y-m.y)); if(d<10){ const w=1-d/10; L = L*(1-w) + m.L*w; } }
+  return L;
+}
+function drawSpots(){
+  ctx.save(); ctx.font='bold 12px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const s of state.spots){ const K=SPOT_KINDS[s.kind]; ctx.fillStyle=K.c; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(s.x,s.y,10,0,7); ctx.fill(); ctx.stroke(); ctx.fillStyle='#fff'; ctx.fillText(K.t,s.x,s.y+0.5); }
+  for(const m of state.cellMeas){ ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(m.x,m.y,8,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText('♪',m.x,m.y+0.5); }
+  for(const key of Object.keys(state.meas)){ const [i]=key.split('_'); const r=byI[+i]; if(!r) continue; ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(r.cx+16,r.cy-10,8,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText('♪',r.cx+16,r.cy-9.5); }
+  ctx.restore();
+}
+function spotForm(x,y,k){
+  const el=document.getElementById('info'); const g=grid[k]||disp[k]; const r=byI[disp[k]||g];
+  el.innerHTML=`<h2>Add a spot</h2><div class="muted">Near: ${r?r.name:'hallway'}</div>
+   <div class="row"><label>Name</label><input id="spName" placeholder="e.g. Quiet bench, Bell speaker" style="flex:1;padding:5px;border:1px solid var(--line);border-radius:6px;font:inherit"></div>
+   <div class="row"><label>Type</label><select id="spKind" style="flex:1;padding:5px">${Object.entries(SPOT_KINDS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></div>
+   <div class="row"><label>When</label><select id="spPer" style="flex:1;padding:5px">${PERIOD_OPTS.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></div>
+   <div class="row"><label>Time</label><input id="spTime" placeholder="optional, e.g. 10:15" style="flex:1;padding:5px;border:1px solid var(--line);border-radius:6px;font:inherit"></div>
+   <div class="muted">Loud spots make calm routes steer around them at that time. Quiet spots show up in your quiet list and day plan.</div>
+   <button class="action on" id="spSave">Save spot</button><button class="action" id="spCancel">Cancel</button>`;
+  document.getElementById('spSave').onclick=()=>{ state.spots.push({id:Date.now(), x, y, kind:document.getElementById('spKind').value,
+      label:document.getElementById('spName').value.trim()||SPOT_KINDS[document.getElementById('spKind').value].n,
+      period:+document.getElementById('spPer').value, time:document.getElementById('spTime').value.trim(), near:r?r.name:'hallway'});
+    saveUser(); el.innerHTML='<h2>Spot saved</h2><div class="muted">Click the map to add another, or switch modes.</div>'; refresh(); updateMine(); };
+  document.getElementById('spCancel').onclick=()=>{ el.innerHTML='<h2>Add a spot</h2><div class="muted">Click the map where the spot is.</div>'; };
+}
+// ---- audio analysis (in the browser) ----
+async function analyzeAudio(blob, isClap){
+  const AC = window.AudioContext||window.webkitAudioContext; const ac=new AC();
+  const buf = await ac.decodeAudioData(await blob.arrayBuffer()); ac.close && ac.close();
+  const x = buf.getChannelData(0), sr = buf.sampleRate;
+  const hop = Math.max(1, Math.round(sr*0.125)), lv=[];
+  for(let i=0;i+hop<=x.length;i+=hop){ let s=0; for(let j=i;j<i+hop;j++) s+=x[j]*x[j]; lv.push(10*Math.log10(s/hop+1e-12)); }
+  if(!lv.length) throw new Error('Recording too short');
+  const leq = 10*Math.log10(lv.reduce((a,b)=>a+Math.pow(10,b/10),0)/lv.length);
+  const srt = lv.slice().sort((a,b)=>a-b), l10 = srt[Math.floor(srt.length*0.9)], peak = srt[srt.length-1];
+  let rt=null, rtNote='';
+  if(isClap){ // Schroeder backward integration from the loudest point
+    let pk=0; for(let i=1;i<x.length;i++) if(Math.abs(x[i])>Math.abs(x[pk])) pk=i;
+    const e=new Float64Array(x.length-pk); for(let i=pk;i<x.length;i++) e[i-pk]=x[i]*x[i];
+    for(let i=e.length-2;i>=0;i--) e[i]+=e[i+1];
+    const tot=e[0]||1e-12, db=i=>10*Math.log10(e[i]/tot+1e-15);
+    let i5=-1,i25=-1; for(let i=0;i<e.length;i++){ const d=db(i); if(i5<0 && d<=-5) i5=i; if(d<=-25){ i25=i; break; } }
+    if(i5>0 && i25>i5){ rt = 3*(i25-i5)/sr; if(rt<0.1||rt>6){ rtNote='Echo estimate out of range; try again in a quieter, empty room.'; rt=null; } }
+    else rtNote='The clap didn\'t decay clearly; record in an empty, quiet room with one sharp clap.';
+  }
+  return {leqFS:leq, l10FS:l10, peakFS:peak, rt, rtNote, seconds:x.length/sr};
+}
+async function recordAudio(seconds){
+  const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+  const rec = new MediaRecorder(stream), chunks=[];
+  rec.ondataavailable=e=>chunks.push(e.data);
+  const done = new Promise(r=>rec.onstop=r); rec.start(); await new Promise(r=>setTimeout(r, seconds*1000)); rec.stop(); await done;
+  stream.getTracks().forEach(t=>t.stop()); return new Blob(chunks, {type: rec.mimeType});
+}
+function soundSection(target){
+  return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">
+   <b>Add a sound reading</b> <span class="muted">(${PERIODS[state.period].toLowerCase()})</span>
+   <div class="muted" style="margin:3px 0">Upload or record 10–30 s of the space at this time. It's analyzed on this device and the audio is thrown away; only the numbers are kept. Don't record people's conversations, and follow your school's rules.</div>
+   <label class="muted"><input type="checkbox" id="auClap"> This is a clap test (one sharp clap in an empty room) → measures echo</label>
+   <div class="row"><input type="file" id="auFile" accept="audio/*" style="flex:1;font-size:12px"></div>
+   <div style="display:flex;gap:6px"><button class="chip" id="auRec">● Record 10 s</button>
+     <span class="muted" style="align-self:center">Mic calibration offset <input id="auCal" type="number" value="${state.cal}" style="width:56px"> dB</span></div>
+   <div id="auOut" class="muted" style="margin-top:4px"></div></div>`;
+}
+function wireSound(target){
+  const out=document.getElementById('auOut'); const cal=document.getElementById('auCal');
+  cal.onchange=()=>{ state.cal=+cal.value||100; saveUser(); };
+  const handle = async blob => {
+    out.textContent='Analyzing…';
+    try{
+      const isClap=document.getElementById('auClap').checked; const a=await analyzeAudio(blob, isClap);
+      const L = a.leqFS + state.cal, p=state.period;
+      if(target.room){ const key=target.room.i+'_'+p; const prev=state.meas[key]||{};
+        state.meas[key] = isClap ? {...prev, RT:a.rt, at:new Date().toLocaleString()} : {...prev, L, at:new Date().toLocaleString()}; }
+      else if(!isClap){ state.cellMeas.push({x:target.x, y:target.y, period:p, L, at:new Date().toLocaleString()}); }
+      saveUser(); refresh(); updateMine();
+      document.getElementById('auOut').innerHTML = isClap
+        ? (a.rt ? `Echo time measured: <b>${a.rt.toFixed(2)} s</b> (replaces the estimate).` : a.rtNote)
+        : `Measured level ≈ <b>${L.toFixed(0)} dB</b> (loudest moments ≈ ${(a.l10FS+state.cal).toFixed(0)} dB) over ${a.seconds.toFixed(0)} s. Replaces the estimate for ${PERIODS[p].toLowerCase()}. <span class="tag warn">phone, uncalibrated</span>`;
+    }catch(e){ document.getElementById('auOut').textContent='Could not analyze this audio: '+e.message; }
+  };
+  document.getElementById('auFile').onchange=e=>{ const f=e.target.files[0]; if(f) handle(f); };
+  document.getElementById('auRec').onclick=async()=>{ try{ out.textContent='Recording 10 s…'; handle(await recordAudio(10)); }
+    catch(e){ out.textContent='Microphone not available here ('+e.message+'). Upload a recording instead.'; } };
+}
+// ---- My spots & readings list ----
+function updateMine(){
+  const el=document.getElementById('mine'); if(!el) return;
+  const rows=[];
+  state.spots.forEach((s,i)=>rows.push(`<li><span style="color:${SPOT_KINDS[s.kind].c};font-weight:700">${SPOT_KINDS[s.kind].t}</span> ${s.label} <span class="muted">· ${PERIOD_OPTS.find(o=>o[0]===s.period)[1]}${s.time?' '+s.time:''}</span> <a href="#" data-del-spot="${i}">remove</a></li>`));
+  for(const [key,m] of Object.entries(state.meas)){ const [i,p]=key.split('_'); const r=byI[+i]; if(!r) continue;
+    rows.push(`<li>♪ ${r.name} · ${PERIODS[+p]}: ${m.L!=null?m.L.toFixed(0)+' dB':''}${m.L!=null&&m.RT!=null?', ':''}${m.RT!=null?'echo '+m.RT.toFixed(2)+' s':''} <a href="#" data-del-meas="${key}">remove</a></li>`); }
+  state.cellMeas.forEach((m,i)=>rows.push(`<li>♪ Hallway reading · ${PERIODS[m.period]}: ${m.L.toFixed(0)} dB <a href="#" data-del-cell="${i}">remove</a></li>`));
+  el.innerHTML = rows.length? `<ul style="margin-left:16px">${rows.join('')}</ul>` : '<div class="muted">Nothing yet. Use “Add spots” mode, or add a sound reading from Room details.</div>';
+  el.querySelectorAll('a').forEach(a=>a.onclick=ev=>{ ev.preventDefault();
+    if(a.dataset.delSpot!=null) state.spots.splice(+a.dataset.delSpot,1);
+    if(a.dataset.delMeas!=null) delete state.meas[a.dataset.delMeas];
+    if(a.dataset.delCell!=null) state.cellMeas.splice(+a.dataset.delCell,1);
+    saveUser(); refresh(); updateMine(); });
+}
+// ---- My day planner ----
+function routeAt(a,b,p){ const keep=state.period; state.period=p; calcAll(); const r=calmRoute(a,b,state.K,true); state.period=keep; calcAll(); return r; }
+function nearestQuiet(r){
+  const cands = state.spots.filter(s=>s.kind==='quiet').map(s=>({name:s.label, x:s.x, y:s.y, mine:true}))
+     .concat(quiet().map(q=>({name:q.name, x:q.cx, y:q.cy})));
+  cands.sort((a,b)=>Math.hypot(a.x-r.cx,a.y-r.cy)-Math.hypot(b.x-r.cx,b.y-r.cy)); return cands[0];
+}
+function renderDay(){
+  const el=document.getElementById('dayRows');
+  el.innerHTML = state.schedule.map((s,i)=>`<div class="row" style="gap:6px"><input value="${s.time||''}" data-i="${i}" data-f="time" placeholder="8:00" style="width:58px;padding:4px;border:1px solid var(--line);border-radius:6px;font:inherit">
+     <input list="roomList" value="${(s.room||'').replace(/"/g,'&quot;')}" data-i="${i}" data-f="room" placeholder="Room" style="flex:1;padding:4px;border:1px solid var(--line);border-radius:6px;font:inherit">
+     <a href="#" data-rm="${i}" title="remove">✕</a></div>`).join('');
+  el.querySelectorAll('input').forEach(inp=>inp.onchange=()=>{ state.schedule[+inp.dataset.i][inp.dataset.f]=inp.value.trim(); saveUser(); });
+  el.querySelectorAll('a').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); state.schedule.splice(+a.dataset.rm,1); saveUser(); renderDay(); });
+}
+function planDay(){
+  const out=document.getElementById('dayOut'); const legs=[];
+  for(let i=0;i+1<state.schedule.length;i++){
+    const a=findRoom(state.schedule[i].room), b=findRoom(state.schedule[i+1].room);
+    if(!a||!b){ legs.push(`<li>${state.schedule[i].room||'?'} → ${state.schedule[i+1].room||'?'}: <span class="muted">room not found on this map</span></li>`); continue; }
+    const p = b.type==='cafeteria' ? 2 : 1;
+    const r=routeAt(a,b,p), early=routeAt(a,b,0);
+    if(!r){ legs.push(`<li>${a.name} → ${b.name}: <span class="muted">no route</span></li>`); continue; }
+    const q=nearestQuiet(b);
+    const tip = r.highPct>15 && early ? `<div class="muted">Tip: leaving 2–3 min before the bell (empty halls) cuts high-load time ${Math.round(r.highPct)}% → ${Math.round(early.highPct)}%. Ask about this as an accommodation.</div>` : '';
+    legs.push(`<li style="margin-bottom:6px"><b>${state.schedule[i+1].time||''} ${a.name} → ${b.name}</b> <span class="muted">(${PERIODS[p].toLowerCase()})</span><br>
+      ${Math.round(r.m)} m · avg load ${r.avg.toFixed(0)} · high-load ${Math.round(r.highPct)}% <a href="#" data-leg="${i}">show on map</a>${tip}
+      ${q?`<div class="muted">Nearest quiet spot to ${b.name}: ${q.name}${q.mine?' (yours)':''}</div>`:''}</li>`);
+  }
+  out.innerHTML = legs.length? `<ol style="margin-left:16px;padding:0">${legs.join('')}</ol>` : '<div class="muted">Add at least two classes.</div>';
+  out.querySelectorAll('a[data-leg]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); const i=+a.dataset.leg;
+    const A=findRoom(state.schedule[i].room), B=findRoom(state.schedule[i+1].room);
+    const p = B.type==='cafeteria'?2:1; state.period=p; document.querySelectorAll('#period button').forEach(b=>b.classList.toggle('on', +b.dataset.p===p));
+    if(state.mode!=='route') document.querySelector('#mode button[data-m="route"]').click();
+    state.from=A; state.to=B; state.via=null; refresh(); document.getElementById('cv').scrollIntoView({behavior:'smooth',block:'start'}); });
+}
+
+(async function init(){
+  W=D.w; H=D.h; N=W*H;
+  grid = new Uint16Array(await inflate(D.grid));
+  disp = new Uint16Array(await inflate(D.disp));
+  width = new Uint8Array(await inflate(D.width));
+  cellSLI=new Float32Array(N); cellL=new Float32Array(N); cellDen=new Float32Array(N); cellRT=new Float32Array(N);
+  const seen={}; for (const r of D.rooms){ seen[r.name]=(seen[r.name]||0)+1; if(seen[r.name]>1) r.name+=` (${seen[r.name]})`; }
+  for (const r of D.rooms){ byI[r.i]=r; if(r.type==='hallway'||r.type==='lobby') hallI.add(r.i); }
+  HALL_MAIN = D.rooms.filter(r=>r.type==='hallway').sort((a,b)=>b.area_m2-a.area_m2)[0];
+  const ws=[]; for(let k=0;k<N;k++){ if(hallI.has(grid[k])) ws.push(width[k]); } ws.sort((a,b)=>a-b); MEDW = ws[ws.length>>1]||3;
+  TRAFFIC = simulateTraffic();
+  SOURCES = D.rooms.filter(r=>['cafeteria','gym','gym_small','mechanical'].includes(r.type)).map(r=>({i:r.i, group:r.type==='gym_small'?'gym':r.type, dist:bfsFrom(r.i)}));
+  document.getElementById('roomList').innerHTML = D.rooms.filter(r=>r.reachable && !['hallway','lobby'].includes(r.type)).map(r=>r.name)
+    .filter((n,i,a)=>a.indexOf(n)===i).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(n=>`<option value="${n.replace(/"/g,'&quot;')}">`).join('');
+  document.getElementById('sFound').textContent = D.rooms.length;
+  document.getElementById('sNamed').textContent = D.rooms.filter(r=>r.labeled).length;
+  document.getElementById('sDoors').textContent = D.doors.length;
+  const walkable = D.rooms.filter(r=>!['outdoor','mechanical','unknown','storage'].includes(r.type));
+  document.getElementById('sReach').textContent = `${walkable.filter(r=>r.reachable).length} of ${walkable.length}`;
+  img.onload=()=>{ cv.width=img.width; cv.height=img.height; off.width=W; off.height=H;
+    // optional demo route: set D.demoRoute = [nameA, nameB]
+    if (D.demoRoute){ const a=D.rooms.find(r=>r.name===D.demoRoute[0]), b=D.rooms.find(r=>r.name===D.demoRoute[1]);
+      if(a&&b&&a.reachable&&b.reachable){ state.from=a; state.to=b; document.querySelector('#mode button[data-m="route"]').click(); } }
+    if (D.stats && D.stats.unconnected && D.stats.unconnected.length){ const li=document.createElement('li');
+      li.textContent='Not connected for routing: '+D.stats.unconnected.join(', '); document.getElementById('limits').appendChild(li); }
+    loadUser();
+    if(!state.schedule.length) state.schedule = (D.demoSchedule||[]).map(x=>({...x}));
+    if(!state.schedule.length) state.schedule=[{time:'',room:''},{time:'',room:''}];
+    renderDay(); updateMine();
+    document.getElementById('dayAdd').onclick=()=>{ state.schedule.push({time:'',room:''}); saveUser(); renderDay(); };
+    document.getElementById('dayPlan').onclick=planDay;
+    refresh(); };
+  img.src = PLAN;
+})();
+</script>
+
+<script type="module">
+// Optional 3D view: rooms extruded by ceiling height and colored by sensory load; the 2D map
+// (heat map + routes + spots) is the floor texture. Needs internet once to load three.js.
+let THREE, OrbitControls, scene, camera, renderer, controls, floorTex, roomMeshes=[], built=false;
+async function build(){
+  THREE = await import('three');
+  ({OrbitControls} = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js'));
+  const box=document.getElementById('v3d'); const w=box.clientWidth, h=box.clientHeight;
+  const M=Math.sqrt(D.scale), Wm=cv.width*M, Hm=cv.height*M;
+  scene=new THREE.Scene(); scene.background=new THREE.Color(0xeef0f3);
+  camera=new THREE.PerspectiveCamera(45, w/h, 1, 5000); camera.position.set(Wm*0.5, Math.max(Wm,Hm)*0.72, Hm*1.2);
+  renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setSize(w,h); renderer.setPixelRatio(Math.min(2,devicePixelRatio)); box.appendChild(renderer.domElement);
+  controls=new OrbitControls(camera, renderer.domElement); controls.target.set(Wm/2,0,Hm/2); controls.maxPolarAngle=Math.PI*0.48; controls.update();
+  scene.add(new THREE.HemisphereLight(0xffffff,0x888888,1.1)); const dl=new THREE.DirectionalLight(0xffffff,0.8); dl.position.set(Wm,Wm,Hm*0.3); scene.add(dl);
+  floorTex=new THREE.CanvasTexture(cv); floorTex.colorSpace=THREE.SRGBColorSpace;
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(Wm,Hm), new THREE.MeshBasicMaterial({map:floorTex}));
+  floor.rotation.x=-Math.PI/2; floor.position.set(Wm/2,0,Hm/2); scene.add(floor);
+  for(const r of D.rooms){
+    if(!r.polygon || r.polygon.length<3 || ['hallway','lobby','outdoor','unknown'].includes(r.type)) continue;
+    const T=TYPES[r.type]||{h:3}; const shape=new THREE.Shape(r.polygon.map(([x,y])=>new THREE.Vector2(x*M, y*M)));
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:Math.min(T.h,8)*0.8, bevelEnabled:false}); geo.rotateX(Math.PI/2); geo.translate(0,Math.min(T.h,8)*0.8,0);
+    const mat=new THREE.MeshLambertMaterial({color:0xcccccc, transparent:true, opacity:0.78});
+    const mesh=new THREE.Mesh(geo,mat); mesh.userData.r=r; scene.add(mesh); roomMeshes.push(mesh);
+    const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color:0x666666, transparent:true, opacity:0.35})); scene.add(edges);
+  }
+  built=true; recolor();
+  (function loop(){ requestAnimationFrame(loop); if(document.getElementById('v3d').style.display!=='none'){ controls.update(); renderer.render(scene,camera); } })();
+}
+function recolor(){
+  if(!built) return; floorTex.needsUpdate=true;
+  for(const m of roomMeshes){ const v=roomVals[m.userData.r.i]; const c = v&&v.SLI!=null ? color(v.SLI) : [200,200,200];
+    m.material.color.setRGB(c[0]/255,c[1]/255,c[2]/255); m.material.emissive.setRGB(c[0]/255*0.55,c[1]/255*0.55,c[2]/255*0.55); m.material.opacity = (state.from&&state.from.i===m.userData.r.i)||(state.to&&state.to.i===m.userData.r.i) ? 0.35 : 0.78; }
+}
+window.__recolor3d = recolor;
+document.querySelectorAll('#viewSeg button').forEach(b=>b.onclick=async()=>{
+  document.querySelectorAll('#viewSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  const is3d=b.dataset.v==='3d'; document.getElementById('v3d').style.display=is3d?'block':'none'; cv.style.display=is3d?'none':'block';
+  if(is3d && !built){ try{ await build(); }catch(e){ document.getElementById('v3d').innerHTML='<div class="muted" style="padding:20px">3D view needs an internet connection the first time (to load three.js). '+e.message+'</div>'; } }
+  recolor();
+});
+</script>
+</body>
+</html>
