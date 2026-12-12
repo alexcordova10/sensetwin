@@ -8,7 +8,7 @@ Legend: ✅ done · 🔄 in progress · ⏸ blocked on team · ⬜ not started
 | 1 | Design system (frontend-design): tokens, type, components, shell, nav | Shell screenshots desktop + phone | ✅ docs/screenshots |
 | 2 | Admin page + server settings + Claude proxy + demo mode | Login, save key, test, toggles; key never returned | 🔄 code + tests done; ⏸ team: Upstash + secrets + key |
 | 3 | National data for Virginia → PMTiles → map + school pages; national run in background | Any Virginia school opens with ranges + sources | ✅ VA processed (1,850); 94,594 schools on map, other states pending |
-| 4 | Evidence + physics + NSI + validation (+ pyroomacoustics) | reports/validation.md | ⬜ |
+| 4 | Evidence + physics + NSI + validation (+ pyroomacoustics) | reports/validation.md | ✅ 198 evidence rows; validation report |
 | 5 | Floor plan import (OpenCV.js worker port, parallel labels, editor, repairs, doorways, georef) | Parity + golden tests; provisional ≤ 8 s | ⬜ (reference added) |
 | 6 | Twin features (2D/3D, periods, details, fixes, traffic, routing + controls) | Routing audits pass | ⬜ |
 | 7 | Spots, My day, sound readings, export/delete | Clap 1.2 ± 0.1 s; loud spot changes route | ⬜ |
@@ -43,7 +43,9 @@ Never cut: honesty labels/ranges, privacy, hallway-only routing, admin key secur
 - BTS noise 2022 read from official map tiles (z12 ≈ 30 m) using the legend colors of the DOT-hosted service.
   BTS caveat: for trends, not site evaluation. Tile roads look narrow → VERIFY against the raw BTS GeoTIFF (team downloads).
 - Overture buildings 2026-11-18.0: 1,847/1,850 VA schools matched; floors known 181, height 1,588.
-- Facade attenuation and typical m²/student are ASSUMPTIONS until Step 4 evidence rows are verified.
+- Step 4: facade attenuation (EPA/FAA/FHWA) and m²/student (SP&M, CDE) now literature; floors-if-unknown still assumption.
+- BTS raw raster (team download, 2022 edition per tiles agreement 89%) now used for all states; tiles = fallback.
+- Echo formulas underestimate in corridors/large ceiling-absorptive rooms vs pyroomacoustics w/ scattering → diffuse_rt_factor.
 
 ## Waiting on the team
 - TJHSST floor plan photos → data/private/ (never committed).

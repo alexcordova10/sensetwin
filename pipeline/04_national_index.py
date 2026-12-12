@@ -95,7 +95,8 @@ def draws_for(s: dict, f: dict | None) -> dict:
         sources["crowding"] = "assumption"
         flags.append("no building found within 150 m" if b else "building not processed yet")
     m2_per_student = footprint * floors / enroll
-    typical = U(rng, CFG["typical_m2_per_student"]["low"], CFG["typical_m2_per_student"]["high"])
+    tlo, thi = CFG["typical_m2_per_student"].get(level, CFG["typical_m2_per_student"]["Other"])
+    typical = U(rng, tlo, thi)
 
     noise_c, crowd_c, size_c = curves(noise_in, m2_per_student, typical, enroll)
     sources["school_size"] = "public data"

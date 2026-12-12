@@ -9,8 +9,10 @@ draws: 500
 facade_attenuation_db:
   low: 20
   high: 35
-  source: assumption
-  why: "Typical range for closed windows in masonry buildings; replace with a cited value in Step 4."
+  source: literature
+  why: "EPA 1974 Levels document Table II: 25 dB national average with windows closed (24 warm / 27 cold climates);
+    14 CFR Part 150 App. A: normal construction NLR 20 dB; FHWA noise guidance Table 6: masonry single glazed 25 dB,
+    double glazed 35 dB. Evidence rows: epa1974_nlr_closed_national, cfr150_nlr_normal_construction, fhwa_bnr_masonry_single, fhwa_bnr_masonry_double. Needs human check."
 
 # BTS shows nothing below 45 dB, so "below threshold" means somewhere in 35-45 dB (never zero).
 below_threshold_db:
@@ -23,7 +25,8 @@ below_threshold_db:
 indoor_noise_target_dba:
   value: 35
   source: literature
-  why: "ANSI/ASA S12.60-2010/Part 1 (verify in CITATIONS_TO_CHECK.md)."
+  why: "ANSI/ASA S12.60-2010/Part 1: 35 dBA for core learning spaces up to 20,000 ft3 (via Brill, Acoustics Today 2018;
+    standard text not accessed). Evidence row: ansi_bg_noise_core."
 
 # Floors when Overture has no floor count or height (by school level).
 floors_if_unknown:
@@ -39,11 +42,17 @@ floors_if_unknown:
 floor_height_m: { low: 3.5, high: 4.5, source: assumption }
 
 # Building area per student considered "typical" (gross floor area).
+# Gross building area per student for NEW U.S. schools (national medians; m2 = ft2 x 0.0929).
+# School Planning & Management 20th Annual Construction Report (2014 completions): elem 188, middle 173.4, high 180 ft2;
+# California Dept. of Education table of SP&M medians (2006): elem 122, middle 144, high 167 ft2; 1997 high 185 ft2.
+# Older schools are often smaller per student, so the range spans survey years. Evidence rows: floor_area_elem_spm20, floor_area_middle_spm20, floor_area_high_spm20, floor_area_elem_cde2006, floor_area_middle_cde2006, floor_area_high_cde2006, floor_area_high_cde1997.
 typical_m2_per_student:
-  low: 9
-  high: 16
-  source: assumption
-  why: "Roughly 100-170 sq ft per student; replace with a cited design guideline in Step 4."
+  Elementary: [11.3, 17.5]
+  Middle: [13.4, 16.1]
+  High: [15.5, 17.2]
+  Prekindergarten: [11.3, 17.5]
+  Other: [11.3, 17.5]
+  source: literature
 
 # When several buildings are within 150 m we don't know which belong to the school: the floor area is
 # drawn between the main building only and all buildings nearby.

@@ -157,13 +157,50 @@ def buildings_for_cell(con, schools: list[dict]) -> dict[str, dict]:
     return out
 
 
+RAW_RASTERS = RAW / "bts" / "state"
+MODEL_UNCERTAINTY_DB = 5.0  # assumption: +/- range around a BTS modeled value (BTS gives no site-level error)
+
+
+def noise_from_raw(st: str, schools: list[dict], radius_m: float = 100.0) -> dict[str, dict] | None:
+    """Exact BTS values (dB, 30 m cells) from the raw state raster exported from the BTS geodatabase:
+    gdal_translate "OpenFileGDB:<gdb>:<ST>_rail_road_aviation_noise" data/raw/bts/state/<ST>.tif
+    Returns None if that state's raster isn't available (then the map-tile bands are used)."""
+    path = RAW_RASTERS / f"{st}.tif"
+    if not path.exists():
+        return None
+    import rasterio
+    from rasterio.warp import transform
+    out = {}
+    with rasterio.open(path) as ds:
+        xs, ys = transform("EPSG:4326", ds.crs, [s["LONCOD"] for s in schools], [s["LATCOD"] for s in schools])
+        cell = abs(ds.res[0])
+        r = int(math.ceil(radius_m / cell))
+        yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+        inside = (xx**2 + yy**2) * cell * cell <= radius_m**2
+        for s, x, y in zip(schools, xs, ys):
+            row, col = ds.index(x, y)
+            a = ds.read(1, window=rasterio.windows.Window(col - r, row - r, 2 * r + 1, 2 * r + 1), boundless=True, fill_value=ds.nodata)
+            v = a[inside & (a < 1e30) & (a > 0)]
+            if v.size == 0:
+                out[s["NCESSCH"]] = {"low": BELOW_THRESHOLD[0], "high": BELOW_THRESHOLD[1], "below_threshold": True, "method": "raw raster"}
+            else:
+                m = float(v.max())
+                out[s["NCESSCH"]] = {"low": round(max(m - MODEL_UNCERTAINTY_DB, 35.0), 1), "high": round(m + MODEL_UNCERTAINTY_DB, 1),
+                                     "value": round(m, 1), "below_threshold": False, "method": "raw raster"}
+    return out
+
+
 def main(st: str) -> None:
     schools = read_json(RAW / "nces" / f"{st}.json")["schools"]
     out_path = PROCESSED / "features" / f"{st}.json"
     feats: dict = read_json(out_path) if out_path.exists() else {}
 
-    # A) noise (fast after tiles are cached)
+    # A) noise: exact raw raster values when available, otherwise the official map-tile bands
+    raw = noise_from_raw(st, schools)
     for s in schools:
+        if raw is not None:
+            feats.setdefault(s["NCESSCH"], {})["noise"] = raw[s["NCESSCH"]]
+            continue
         f = feats.setdefault(s["NCESSCH"], {})
         if "noise" not in f:
             f["noise"] = noise_at(s["LONCOD"], s["LATCOD"])

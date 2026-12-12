@@ -1,0 +1,97 @@
+# Sound absorption coefficients (0 = reflects all sound, 1 = absorbs all), mid-frequency (500-1000 Hz average)
+# unless noted. Ranges span the sources found; Monte Carlo draws inside each range.
+# Every row: verified: false = "needs human check" until a student reads the source (docs/CITATIONS_TO_CHECK.md).
+# Full notes with quotes: research_notes/School acoustics evidence table/absorption_coefficients.md
+
+acoustic_ceiling_tile:
+  mid: 0.65
+  low: 0.60
+  high: 0.78
+  bands: { 125: 0.30, 250: 0.35, 500: 0.59, 1000: 0.71, 2000: 0.69, 4000: 0.58 }
+  source: "Armstrong 'UL Classified Acoustical Performance Summary' (ASTM C423), Fine Fissured NRC 0.55 (mid 0.65); School Zone NRC 0.70 (mid 0.78)"
+  url: "https://www.armstrongceilings.com"
+  kind: literature
+  verified: false
+
+painted_concrete_block:
+  mid: 0.065
+  low: 0.05
+  high: 0.08
+  bands: { 125: 0.10, 250: 0.05, 500: 0.06, 1000: 0.07, 2000: 0.09, 4000: 0.08 }
+  source: "Hall, Musical Acoustics 2nd ed., Table 15.1 (via HyperPhysics) - painted concrete block"
+  url: "http://hyperphysics.phy-astr.gsu.edu/hbase/Acoustic/revmat.html"
+  kind: literature
+  verified: false
+
+gypsum_board:
+  mid: 0.045
+  low: 0.03
+  high: 0.06
+  source: "Hall Table 15.1 (via HyperPhysics) - 1/2 in. gypsum board on studs. NOTE: pyroomacoustics 'gypsum_board' is a PERFORATED absorber, do not use for plain walls."
+  url: "http://hyperphysics.phy-astr.gsu.edu/hbase/Acoustic/revmat.html"
+  kind: literature
+  verified: false
+
+vinyl_tile_on_concrete:
+  mid: 0.03
+  low: 0.02
+  high: 0.04
+  source: "Hall Table 15.1 (via HyperPhysics) - vinyl tile on concrete; pyroomacoustics 'linoleum_on_concrete' similar"
+  url: "http://hyperphysics.phy-astr.gsu.edu/hbase/Acoustic/revmat.html"
+  kind: literature
+  verified: false
+
+carpet_on_concrete:
+  mid: 0.275
+  low: 0.20
+  high: 0.45
+  source: "Hall Table 15.1 (via HyperPhysics) - heavy carpet on concrete 0.275; on felt 0.45"
+  url: "http://hyperphysics.phy-astr.gsu.edu/hbase/Acoustic/revmat.html"
+  kind: literature
+  verified: false
+
+window_glass:
+  mid: 0.15
+  low: 0.035
+  high: 0.18
+  source: "Hall Table 15.1 (ordinary window glass, 0.15) vs pyroomacoustics/Vorlander 'glass_window' (0.035): sources disagree ~4x, so the range covers both"
+  url: "https://raw.githubusercontent.com/LCAV/pyroomacoustics/master/pyroomacoustics/data/materials.json"
+  kind: literature
+  verified: false
+
+wood_floor:
+  mid: 0.085
+  low: 0.06
+  high: 0.11
+  source: "Everest, Master Handbook of Acoustics appendix (wood floor on joists), seen via secondary copy; pyroomacoustics 'audience_floor' (33 mm on sleepers) similar. No gym-floor-specific source found."
+  url: "https://www.sengpielaudio.com/calculator-RT60Coeff.htm"
+  kind: literature
+  verified: false
+
+concrete_unpainted:
+  mid: 0.02
+  low: 0.01
+  high: 0.03
+  source: "Hall Table 15.1 (poured concrete 0.02); pyroomacoustics 'unpainted_concrete'"
+  url: "http://hyperphysics.phy-astr.gsu.edu/hbase/Acoustic/revmat.html"
+  kind: literature
+  verified: false
+
+# Absorption added by each person (m^2 sabins per person, not a coefficient)
+person_seated_m2:
+  mid: 0.45
+  low: 0.40
+  high: 0.50
+  source: "Derived from pyroomacoustics 'audience_2_m2' (0.87/2 at 500 Hz, 0.99/2 at 1 kHz); sengpielaudio 'people (adults)' 0.42-0.46"
+  url: "https://raw.githubusercontent.com/LCAV/pyroomacoustics/master/pyroomacoustics/data/materials.json"
+  kind: literature
+  verified: false
+
+# Added treatment for the fix simulator: acoustic wall panels (high-absorption, ~NRC 0.8-1.0)
+acoustic_wall_panel:
+  mid: 0.85
+  low: 0.75
+  high: 0.95
+  source: "assumption: typical fabric-wrapped fiberglass panel NRC 0.80-0.95 (find a manufacturer data sheet to verify)"
+  kind: assumption
+  verified: false

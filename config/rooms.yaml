@@ -1,0 +1,138 @@
+# Room-type templates for the building twin (room physics + Monte Carlo ranges).
+# level_dba: typical OCCUPIED level (LAeq) per period [low, high]; source per entry. Evidence ids refer to
+# data/evidence/evidence.csv (all "needs human check"). "assumption" = no study found; wide range on purpose.
+# diffuse_rt_factor: our Sabine/Eyring echo can be too SHORT in long or ceiling-absorptive rooms; the pyroomacoustics
+# simulation with realistic scattering (0.5) gives this multiplier (reports/validation.md). RT is drawn in [1, factor] x formula.
+
+rt_reference_s: 0.6   # ANSI/ASA S12.60 core learning space RT limit (< 283 m3); occupied-level echo adjustment is relative to this
+
+types:
+  classroom:
+    height_m: [2.7, 3.4]                       # assumption
+    materials: { floor: vinyl_tile_on_concrete, ceiling: acoustic_ceiling_tile, walls: painted_concrete_block }
+    people: { class: [18, 30], passing: [0, 6], lunch: [0, 4] }   # assumption (class size range)
+    level_dba:
+      class: { range: [60, 74], source: literature, evidence: classroom_speech_brillwang2021, note: "teacher speech 60.3-74.1 dBA in 216 U.S. classrooms; Shield & Dockrell 2004 LAeq 56.3 (silent work) to 76.8 (group work)" }
+      passing: { range: [50, 65], source: assumption, note: "rooms emptying/filling; between unoccupied (Nelson 2008: 44.7-51.2 dBA) and occupied" }
+      lunch: { range: [42, 55], source: literature, evidence: unocc_noise_nelson_new, note: "mostly empty: unoccupied classrooms 44.7-51.2 dBA mean (Nelson 2008)" }
+    diffuse_rt_factor: 1.12
+  lab:
+    height_m: [2.7, 3.4]
+    materials: { floor: vinyl_tile_on_concrete, ceiling: acoustic_ceiling_tile, walls: painted_concrete_block }
+    people: { class: [16, 28], passing: [0, 6], lunch: [0, 4] }
+    level_dba:
+      class: { range: [62, 77], source: literature, evidence: occ_classroom_activity_range_shield2004, note: "group work with movement 76.8 dB LAeq (Shield & Dockrell 2004); hands-on labs assumed similar" }
+      passing: { range: [50, 65], source: assumption }
+      lunch: { range: [42, 55], source: literature, evidence: unocc_noise_nelson_new }
+    diffuse_rt_factor: 1.12
+  hallway:
+    height_m: [2.7, 3.4]
+    materials: { floor: vinyl_tile_on_concrete, ceiling: acoustic_ceiling_tile, walls: painted_concrete_block }
+    level_dba:
+      class: { range: [50, 64], source: literature, evidence: corridor_lesson_laeq_hadzi2013, note: "corridors during lessons 50.4-64.3 dB (Hadzi-Nikolova 2013, 5 schools); Shield & Dockrell corridor avg 58.1" }
+      passing: { range: [75, 88], source: literature, evidence: corridor_break_laeq_hadzi2013, note: "only one study: 83.3 dB LAeq during breaks (5 schools, North Macedonia); widened because evidence is thin" }
+      lunch: { range: [60, 78], source: assumption, note: "between lesson and passing levels; no study found" }
+    diffuse_rt_factor: 1.45
+  lobby:
+    height_m: [3.0, 6.0]
+    materials: { floor: vinyl_tile_on_concrete, ceiling: acoustic_ceiling_tile, walls: painted_concrete_block }
+    level_dba:
+      class: { range: [50, 64], source: literature, evidence: corridor_laeq_shield2004, note: "corridor/foyer/stairs average 58.1 dB (Shield & Dockrell 2004)" }
+      passing: { range: [72, 88], source: assumption, note: "treated like a wide hallway at passing time" }
+      lunch: { range: [60, 78], source: assumption }
+    diffuse_rt_factor: 1.45
+  cafeteria:
+    height_m: [3.5, 5.5]
+    materials: { floor: vinyl_tile_on_concrete, ceiling: acoustic_ceiling_tile, walls: painted_concrete_block }
+    people: { class: [0, 10], passing: [0, 20], lunch: [150, 400] }
+    level_dba:
+      class: { range: [45, 60], source: assumption, note: "mostly empty outside lunch" }
+      passing: { range: [50, 65], source: assumption }
+      lunch: { range: [70, 89], source: literature, evidence: cafeteria_laeq_graziose2019, note: "79.7 dBA mean, 70-84 across 20 U.S. schools (Graziose 2019); 83-89 dB(A) in Italian canteens (Martellotta 2023)" }
+    diffuse_rt_factor: 1.08
+  gym:
+    height_m: [6.0, 9.0]
+    materials: { floor: wood_floor, ceiling: concrete_unpainted, walls: painted_concrete_block }
+    people: { class: [20, 60], passing: [0, 10], lunch: [0, 10] }
+    level_dba:
+      class: { range: [76, 88], source: literature, evidence: gym_pe_laeq_hadzi2013, note: "79.2-81.7 dB LAeq during PE (Hadzi-Nikolova 2013); widened (one study)" }
+      passing: { range: [50, 70], source: assumption }
+      lunch: { range: [50, 70], source: assumption }
+    diffuse_rt_factor: 1.0
+    measured_rt_s: { range: [1.7, 7.0], source: literature, evidence: rt_gym_max_jurak2015, note: "Slovenian school sports halls: ideal 1.7-2.2 s, measured up to 7 s (Jurak 2015)" }
+  gym_small:
+    height_m: [4.0, 7.0]
+    materials: { floor: wood_floor, ceiling: concrete_unpainted, walls: painted_concrete_block }
+    people: { class: [10, 30], passing: [0, 6], lunch: [0, 6] }
+    level_dba:
+      class: { range: [74, 86], source: assumption, note: "scaled from gym (Hadzi-Nikolova 2013)" }
+      passing: { range: [50, 68], source: assumption }
+      lunch: { range: [50, 68], source: assumption }
+    diffuse_rt_factor: 1.0
+  library:
+    height_m: [3.0, 4.5]
+    materials: { floor: carpet_on_concrete, ceiling: acoustic_ceiling_tile, walls: gypsum_board }
+    people: { class: [5, 40], passing: [0, 15], lunch: [10, 60] }
+    level_dba:
+      class: { range: [45, 60], source: assumption, note: "no school-library study found" }
+      passing: { range: [45, 60], source: assumption }
+      lunch: { range: [48, 64], source: assumption }
+    diffuse_rt_factor: 1.6
+  auditorium:
+    height_m: [6.0, 10.0]
+    materials: { floor: carpet_on_concrete, ceiling: gypsum_board, walls: gypsum_board }
+    people: { class: [0, 100], passing: [0, 10], lunch: [0, 10] }
+    level_dba:
+      class: { range: [45, 80], source: assumption, note: "empty to assembly; very variable" }
+      passing: { range: [40, 60], source: assumption }
+      lunch: { range: [40, 60], source: assumption }
+    diffuse_rt_factor: 1.3
+  office:
+    height_m: [2.6, 3.2]
+    materials: { floor: carpet_on_concrete, ceiling: acoustic_ceiling_tile, walls: gypsum_board }
+    people: { class: [1, 4], passing: [1, 4], lunch: [1, 4] }
+    level_dba:
+      class: { range: [42, 58], source: assumption }
+      passing: { range: [45, 60], source: assumption }
+      lunch: { range: [42, 58], source: assumption }
+    diffuse_rt_factor: 1.12
+  restroom:
+    height_m: [2.6, 3.2]
+    materials: { floor: vinyl_tile_on_concrete, ceiling: concrete_unpainted, walls: painted_concrete_block }
+    level_dba:
+      class: { range: [45, 65], source: assumption }
+      passing: { range: [60, 78], source: assumption }
+      lunch: { range: [55, 75], source: assumption }
+    diffuse_rt_factor: 1.0
+  stairs:
+    height_m: [5.0, 8.0]
+    materials: { floor: concrete_unpainted, ceiling: concrete_unpainted, walls: painted_concrete_block }
+    level_dba:
+      class: { range: [45, 60], source: assumption }
+      passing: { range: [72, 88], source: assumption, note: "stairwells: hard surfaces at passing time" }
+      lunch: { range: [55, 75], source: assumption }
+    diffuse_rt_factor: 1.0
+  mechanical:
+    height_m: [3.0, 6.0]
+    materials: { floor: concrete_unpainted, ceiling: concrete_unpainted, walls: painted_concrete_block }
+    level_dba:
+      class: { range: [60, 85], source: assumption, note: "equipment noise varies widely" }
+      passing: { range: [60, 85], source: assumption }
+      lunch: { range: [60, 85], source: assumption }
+    diffuse_rt_factor: 1.0
+  storage:
+    height_m: [2.6, 3.4]
+    materials: { floor: vinyl_tile_on_concrete, ceiling: acoustic_ceiling_tile, walls: painted_concrete_block }
+    level_dba:
+      class: { range: [35, 50], source: assumption }
+      passing: { range: [35, 50], source: assumption }
+      lunch: { range: [35, 50], source: assumption }
+    diffuse_rt_factor: 1.0
+  other:
+    height_m: [2.7, 4.0]
+    materials: { floor: vinyl_tile_on_concrete, ceiling: acoustic_ceiling_tile, walls: painted_concrete_block }
+    level_dba:
+      class: { range: [45, 70], source: assumption }
+      passing: { range: [50, 75], source: assumption }
+      lunch: { range: [45, 70], source: assumption }
+    diffuse_rt_factor: 1.2
