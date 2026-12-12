@@ -9,14 +9,14 @@ import type { Weights } from "../lib/twin/model";
 export type Profile = { weights: Weights; flags: string[]; description: string; confirm: string; source: "default" | "manual" | "ai" };
 export const DEFAULT_PROFILE: Profile = { weights: { noise: 1, echo: 1, crowding: 1 }, flags: [], description: "", confirm: "", source: "default" };
 
-type State = { profile: Profile; loaded: boolean; setProfile: (p: Profile) => void; load: () => Promise<void> };
+type State = { profile: Profile; loaded: boolean; setProfile: (p: Profile) => Promise<void>; load: () => Promise<void> };
 
 export const useProfile = create<State>((setState) => ({
   profile: DEFAULT_PROFILE,
   loaded: false,
   setProfile: (p) => {
     setState({ profile: p });
-    set("profile", p).catch(() => undefined);
+    return set("profile", p).catch(() => undefined);
   },
   load: async () => {
     try {

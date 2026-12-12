@@ -7,6 +7,9 @@ import School from "./pages/School";
 import Twin from "./pages/Twin";
 import MyDay from "./pages/MyDay";
 import Privacy from "./pages/Privacy";
+import Profile from "./pages/Profile";
+import Optimizer from "./pages/Optimizer";
+import Assistant from "./pages/Assistant";
 import * as P from "./pages/Stubs";
 
 const router = createBrowserRouter([
@@ -17,9 +20,9 @@ const router = createBrowserRouter([
       { path: "/school/:id", element: <School /> },
       { path: "/twin", element: <Twin /> },
       { path: "/my-day", element: <MyDay /> },
-      { path: "/profile", element: <P.Profile /> },
-      { path: "/assistant", element: <P.Assistant /> },
-      { path: "/optimizer", element: <P.Optimizer /> },
+      { path: "/profile", element: <Profile /> },
+      { path: "/assistant", element: <Assistant /> },
+      { path: "/optimizer", element: <Optimizer /> },
       { path: "/about", element: <P.About /> },
       { path: "/privacy", element: <Privacy /> },
       { path: "/admin", element: <Admin /> },

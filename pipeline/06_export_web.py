@@ -46,10 +46,13 @@ def main() -> None:
                 "type": "Feature",
                 "geometry": {"type": "Point", "coordinates": [round(s["LONCOD"], 6), round(s["LATCOD"], 6)]},
                 "properties": {"id": sid, "n": s["SCH_NAME"], "s": med, "lo": lo, "hi": hi, "l": LEVEL_CODE.get(s["SCHOOL_LEVEL"], "O"),
-                               "p": int(r["pending"]), "f": int(r["fixes_help_most"])},
+                               "p": int(r["pending"]), "f": int(r["fixes_help_most"]),
+                               # median 0-1 parts of the score, so the map can re-weight them for a user's profile
+                               "cn": round(r["components"]["outside_noise"][1], 2), "cc": round(r["components"]["crowding"][1], 2), "cs": round(r["components"]["school_size"][1], 2)},
             })
             search.append([sid, s["SCH_NAME"], s["LCITY"], s["LEA_NAME"], LEVEL_CODE.get(s["SCHOOL_LEVEL"], "O"), int(s["TOTAL"]),
-                           round(s["LATCOD"], 5), round(s["LONCOD"], 5), lo, med, hi, int(r["pending"])])
+                           round(s["LATCOD"], 5), round(s["LONCOD"], 5), lo, med, hi, int(r["pending"]),
+                           round(r["components"]["outside_noise"][1], 2), round(r["components"]["crowding"][1], 2), round(r["components"]["school_size"][1], 2)])
             if processed:
                 b = feats.get(sid, {}).get("building", {})
                 by_lea[s["LEAID"]][sid] = {

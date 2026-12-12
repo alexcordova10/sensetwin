@@ -5,6 +5,8 @@ import { AiTag, Button, EmptyState, Estimate, Panel, SourceTag } from "../compon
 import { LEVELS, loadSchool, loadSearch, stateOf, type SchoolDetail, type SearchRow } from "../lib/schools";
 import { callClaude } from "../lib/api";
 import type { SourceKind } from "../lib/sources";
+import { isDefault, personalScore } from "../lib/personal";
+import { useProfile } from "../store/profile";
 
 /*
   School profile: the building-level Sensory Load with its range, what drives it, the public inputs with
@@ -16,6 +18,7 @@ const SRC: Record<string, SourceKind> = { "public data": "public", assumption: "
 
 export default function School() {
   const { id = "" } = useParams();
+  const weights = useProfile((s) => s.profile.weights);
   const [detail, setDetail] = useState<SchoolDetail | null | undefined>(undefined);
   const [row, setRow] = useState<SearchRow | null>(null);
 
@@ -58,6 +61,10 @@ export default function School() {
         <div className="flex flex-col gap-6">
           <Panel className="flex flex-col gap-4">
             <Estimate label="Sensory Load (building level)" value={med} low={lo} high={hi} unit="/100" min={0} max={100} source="simulated" />
+            {!isDefault(weights) && (() => {
+              const at = (q: 0 | 1 | 2) => personalScore({ outside_noise: d.components.outside_noise[q], crowding: d.components.crowding[q], school_size: d.components.school_size[q] }, weights);
+              return <Estimate label="For your profile" value={at(1)} low={Math.min(at(0), at(2))} high={Math.max(at(0), at(2))} unit="/100" min={0} max={100} source="simulated" />;
+            })()}
             <p className="text-sm text-muted">
               Higher means more noise, crowding and echo expected for the building overall. Estimated from public data with a physics model and
               500 random draws over everything uncertain. It is not a measurement, and it doesn't know about individual rooms.

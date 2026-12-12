@@ -26,8 +26,8 @@ export const DOOR = 65535;
 
 export type TwinRoom = { i: number; id: number; name: string; type: string; area_m2: number; perim_m: number; cx: number; cy: number; reachable?: boolean; guessed_door?: boolean; via?: boolean; polygon?: [number, number][] };
 export type TwinData = { grid: Uint16Array; disp: Uint16Array; width: Uint8Array; w: number; h: number; f: number; scale: number; rooms: TwinRoom[] };
-export type Fixes = { panels: number[]; stagger: boolean; lunchSplit: boolean };
-export const NO_FIXES: Fixes = { panels: [], stagger: false, lunchSplit: false };
+export type Fixes = { panels: number[]; stagger: boolean; lunchSplit: boolean; ceilingTiles?: boolean };
+export const NO_FIXES: Fixes = { panels: [], stagger: false, lunchSplit: false, ceilingTiles: false };
 export type Spot = { id: string; x: number; y: number; kind: "quiet" | "loud" | "locker" | "note" | "avoid"; period: -1 | Period; time?: string; label: string; r?: number };
 export type RoomReading = { L?: number; RT?: number }; // user's own phone reading for a room + period
 export type CellReading = { x: number; y: number; period: Period; L: number };
@@ -161,7 +161,9 @@ export class TwinModel {
       dL -= 2;
     }
     const extra = fixes.panels.includes(r.i) ? 0.25 * A * dr.panel : 0; // wall panels ≈ 25% of floor area
-    const Aabs = P.absorption(s, dr.aF, dr.aC, dr.aW, occ, dr.person, extra);
+    // better ceiling tiles in classrooms/labs: ceiling absorption at the top of the acoustic-tile range
+    const aC = fixes.ceilingTiles && (r.type === "classroom" || r.type === "lab") ? Math.max(dr.aC, mat(t.materials.ceiling).high) : dr.aC;
+    const Aabs = P.absorption(s, dr.aF, aC, dr.aW, occ, dr.person, extra);
     const RT = P.rt60(A * dr.h, s, Math.max(Aabs, 1)) * dr.diffuse;
     const lv = t.level_dba[PERIODS[p]].range;
     const L = P.occupiedLevel(lv[0] + (lv[1] - lv[0]) * dr.lvl, RT, this.rtTypical.get(r.type) ?? CFG.rt_reference_s) + dL;
@@ -386,6 +388,23 @@ export class TwinModel {
       const v = this.cellSLI[k] >= 0 ? this.cellRank[k] : (this.roomVals[grid[k]]?.SLI ?? 30) / 100;
       this.cellV2[k] = v * v;
     }
+  }
+
+  // Building score for the Fix planner: average Sensory Load over estimated rooms and hallway spots, averaged over
+  // class time, passing period and lunch. (A fix's benefit = how many points it lowers this.)
+  buildingScore(w: Weights, fixes: Fixes): { score: number; perPeriod: number[] } {
+    const per: number[] = [];
+    for (const p of [0, 1, 2] as Period[]) {
+      this.compute(p, w, fixes);
+      let sR = 0, nR = 0, sC = 0, nC = 0;
+      for (const r of this.d.rooms) {
+        const v = this.roomVals[r.i];
+        if (v && !HALLWAY_TYPES.has(r.type)) (sR += v.SLI), nR++;
+      }
+      for (let k = 0; k < this.N; k++) if (this.cellSLI[k] >= 0) (sC += this.cellSLI[k]), nC++;
+      per.push(((nR ? sR / nR : 0) + (nC ? sC / nC : 0)) / (nR && nC ? 2 : 1));
+    }
+    return { score: per.reduce((a, b) => a + b, 0) / 3, perPeriod: per };
   }
 
   // Quiet spots: lowest-load reachable rooms where a student could reasonably go.

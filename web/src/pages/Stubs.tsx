@@ -4,29 +4,6 @@ import { EmptyState } from "../components/ui";
 import { SECONDARY } from "../components/AppShell";
 
 // Pages whose features arrive in later build steps. Each says what it will do and what to do now.
-export function Profile() {
-  return (
-    <Page title="Your sensory profile" lead="Tell us what's hard for you, in your own words or with sliders. The whole site re-ranks for you.">
-      <EmptyState title="No profile yet">
-        Until you set one, noise, echo and crowding count equally. Your profile stays on this device.
-      </EmptyState>
-    </Page>
-  );
-}
-export function Assistant() {
-  return (
-    <Page title="Planning assistant" lead="Ask how to spend a budget on a school. Every number in the answer comes from SenseTwin's own models, with its source.">
-      <EmptyState title="Coming soon">Open a school first, then ask something like "We have $15,000: what should we fix first?"</EmptyState>
-    </Page>
-  );
-}
-export function Optimizer() {
-  return (
-    <Page title="Fix planner" lead="Pick fixes by how much they help per dollar. Free fixes, like staggered passing periods, come first.">
-      <EmptyState title="Coming soon">Open a school or your building to compare fixes.</EmptyState>
-    </Page>
-  );
-}
 export function About() {
   return (
     <Page title="How it works" lead="What SenseTwin measures, what it estimates, and what it can't know.">

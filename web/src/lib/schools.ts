@@ -26,6 +26,7 @@ export const stateOf = (id: string) => FIPS[id.slice(0, 2)];
 export type SearchRow = {
   id: string; name: string; city: string; district: string; level: string; enrollment: number;
   lat: number; lon: number; score: [number, number, number]; pending: boolean;
+  parts: { outside_noise: number; crowding: number; school_size: number };
 };
 
 const searchCache = new Map<string, Promise<SearchRow[]>>();
@@ -40,6 +41,7 @@ export function loadSearch(st: string): Promise<SearchRow[]> {
             id: r[0] as string, name: r[1] as string, city: r[2] as string, district: r[3] as string, level: r[4] as string,
             enrollment: r[5] as number, lat: r[6] as number, lon: r[7] as number,
             score: [r[8], r[9], r[10]] as [number, number, number], pending: r[11] === 1,
+            parts: { outside_noise: (r[12] as number) ?? 0, crowding: (r[13] as number) ?? 0, school_size: (r[14] as number) ?? 0 },
           })),
         ),
     );

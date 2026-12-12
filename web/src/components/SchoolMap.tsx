@@ -7,6 +7,18 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 maplibregl.setWorkerUrl(workerUrl);
 import { LOAD_COLORS } from "../lib/schools";
+import { isDefault, nationalWeights } from "../lib/personal";
+import { useProfile } from "../store/profile";
+import type { Weights } from "../lib/twin/model";
+
+// Map color = the default score, or (with a personal profile) the parts re-weighted for that profile.
+function scoreExpr(w: Weights): maplibregl.ExpressionSpecification {
+  if (isDefault(w)) return ["get", "s"];
+  const nw = nationalWeights(w);
+  const sum = nw.outside_noise + nw.crowding + nw.school_size || 1;
+  return ["/", ["*", 100, ["+", ["*", nw.outside_noise, ["get", "cn"]], ["*", nw.crowding, ["get", "cc"]], ["*", nw.school_size, ["get", "cs"]]]], sum];
+}
+const colorFor = (w: Weights): maplibregl.ExpressionSpecification => ["step", scoreExpr(w), LOAD_COLORS[0], 12.5, LOAD_COLORS[1], 25, LOAD_COLORS[2], 37.5, LOAD_COLORS[3], 50, LOAD_COLORS[4], 62.5, LOAD_COLORS[5], 75, LOAD_COLORS[6], 87.5, LOAD_COLORS[7]];
 
 /*
   The national school map: one dot per public school, colored by its median Sensory Load
@@ -36,6 +48,9 @@ export default function SchoolMap({
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
+  const weights = useProfile((st) => st.profile.weights);
+  const weightsRef = useRef(weights);
+  weightsRef.current = weights;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
@@ -72,7 +87,7 @@ export default function SchoolMap({
         url: `pmtiles://${location.origin}/data/schools.pmtiles`,
         attribution: "Schools: NCES EDGE 2024-25 · Noise: BTS/USDOT · Buildings: © Overture Maps (ODbL)",
       });
-      const color: maplibregl.ExpressionSpecification = ["step", ["get", "s"], LOAD_COLORS[0], 12.5, LOAD_COLORS[1], 25, LOAD_COLORS[2], 37.5, LOAD_COLORS[3], 50, LOAD_COLORS[4], 62.5, LOAD_COLORS[5], 75, LOAD_COLORS[6], 87.5, LOAD_COLORS[7]];
+      const color = colorFor(weightsRef.current);
       const radius: maplibregl.ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 4, 2, 8, 4, 12, 8];
       // processed schools: filled dots with a thin outline so pale (calm) dots stay visible
       m.addLayer({
@@ -120,6 +135,12 @@ export default function SchoolMap({
     return () => m.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // re-color when the profile changes
+  useEffect(() => {
+    const m = map.current;
+    if (m?.getLayer("schools-done")) m.setPaintProperty("schools-done", "circle-color", colorFor(weights));
+  }, [weights]);
 
   useEffect(() => {
     const m = map.current;

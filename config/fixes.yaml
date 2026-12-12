@@ -1,0 +1,51 @@
+# Fixes for the Fix planner. Costs are ROUGH ESTIMATES (USD) shown as "ESTIMATE – verify" until a student finds a
+# real quote or published cost. Effects are model assumptions (stated), applied by the physics in the twin or by the
+# building-level model on the national map. Free fixes are always listed first.
+
+fixes:
+  staggered_passing:
+    name: "Staggered passing periods"
+    scope: [building, twin]
+    cost_usd: { low: 0, high: 0, note: "free (schedule change; needs staff agreement)" }
+    effect: "About 40% fewer students in the halls at once (assumption): hallway crowding -40%, hallway noise -2 dB at passing time."
+    benefit_note: "Biggest help for crowding during class changes."
+  split_lunch:
+    name: "Split lunch into two shifts"
+    scope: [twin]
+    cost_usd: { low: 0, high: 0, note: "free if supervision can be covered" }
+    effect: "Half as many students in the cafeteria (assumption): occupancy -50%, -3 dB."
+  early_release:
+    name: "Leave class 2-3 minutes early (individual accommodation)"
+    scope: [student]
+    cost_usd: { low: 0, high: 0, note: "free; ask through a 504/IEP or the school's support team" }
+    effect: "The student walks while halls are at class-time conditions (see My day for the difference)."
+  quiet_room:
+    name: "A quiet room students can use"
+    scope: [twin]
+    cost_usd: { low: 500, high: 3000, note: "ESTIMATE – verify: furnishing an existing room" }
+    effect: "Not modeled as a score change: gives students somewhere calm to reset."
+  panels_cafeteria:
+    name: "Acoustic wall panels in the cafeteria"
+    scope: [twin]
+    cost_usd: { per_m2_panel_low: 40, per_m2_panel_high: 120, panel_fraction_of_floor: 0.25, note: "ESTIMATE – verify: installed fabric-wrapped panels" }
+    effect: "Panels covering about 25% of the floor area, NRC ~0.85 (assumption): shorter echo, lower noise."
+  panels_gym:
+    name: "Acoustic wall panels in gyms"
+    scope: [twin]
+    cost_usd: { per_m2_panel_low: 40, per_m2_panel_high: 120, panel_fraction_of_floor: 0.25, note: "ESTIMATE – verify" }
+    effect: "Same as the cafeteria panels, in every gym."
+  panels_hallways:
+    name: "Acoustic panels in the main hallways"
+    scope: [twin]
+    cost_usd: { per_m2_panel_low: 40, per_m2_panel_high: 120, panel_fraction_of_floor: 0.25, note: "ESTIMATE – verify" }
+    effect: "Panels in hallways and lobbies: shorter echo in the corridors."
+  ceiling_tiles:
+    name: "Higher-absorption ceiling tiles in classrooms"
+    scope: [twin]
+    cost_usd: { per_m2_floor_low: 25, per_m2_floor_high: 60, note: "ESTIMATE – verify: replacing standard tiles with ~NRC 0.70 tiles" }
+    effect: "Classroom ceiling absorption at the high end of the acoustic tile range (Armstrong 'School Zone' class)."
+  facade_glazing:
+    name: "Better windows on the noisy side"
+    scope: [building]
+    cost_usd: { low: 50000, high: 500000, note: "ESTIMATE – verify: depends on window count; very rough" }
+    effect: "+5 to +10 dB more outside-noise blocking (assumption, FHWA: single vs double glazing differ by ~10 dB)."

@@ -77,7 +77,8 @@ export default function Twin() {
     const st = location.state as { open?: string; route?: { from: number; to: number; period: Period } } | null;
     if (st?.open) {
       setInitialRoute(st.route ?? null);
-      openSaved(st.open);
+      if (st.open === "__first__") listTwins().then((t) => t[0] && openSaved(t[0].id));
+      else openSaved(st.open);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

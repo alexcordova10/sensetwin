@@ -11,6 +11,7 @@
 */
 import { DEFAULT_WEIGHTS, PERIOD_LABEL, TwinModel, type Fixes, type Period, type Spot, type TwinData, type Weights, type RoomReading, type CellReading } from "../lib/twin/model";
 import { explainChange, Router, type AvoidGroup, type ChangeContext, type Route } from "../lib/twin/routing";
+import { twinFixes } from "../lib/fixes";
 
 let tm: TwinModel | null = null;
 let router: Router | null = null;
@@ -67,6 +68,15 @@ self.onmessage = (e: MessageEvent) => {
       post({ id: m.id, type: "route", calm, short, alts, change, ghost, onlyWay: router.usesBlocked(calm, m.spots, m.period), ms: Math.round(performance.now() - t0) });
     } else if (m.type === "blockRadius") {
       post({ id: m.id, type: "blockRadius", r: router.blockRadiusM(m.cell) });
+    } else if (m.type === "fixPlan") {
+      // Fix planner: building score now, with each fix alone, and with the chosen combination.
+      const rooms = tm.d.rooms;
+      const base = tm.buildingScore(m.weights, twinFixes([], rooms));
+      const each: Record<string, number> = {};
+      for (const id of m.ids as string[]) each[id] = base.score - tm.buildingScore(m.weights, twinFixes([id], rooms)).score;
+      const combo = (m.chosen as string[]).length ? tm.buildingScore(m.weights, twinFixes(m.chosen, rooms)) : base;
+      tm.compute(cond.period, cond.weights, cond.fixes, cond.readings, cond.cellReadings); // restore
+      post({ id: m.id, type: "fixPlan", base, each, combo });
     } else if (m.type === "watch") {
       post({ id: m.id, type: "watch", ...findWatchTrip(m.weights as Weights) });
     }

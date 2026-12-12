@@ -12,7 +12,7 @@ Legend: ✅ done · 🔄 in progress · ⏸ blocked on team · ⬜ not started
 | 5 | Floor plan import (OpenCV.js worker port, parallel labels, editor, repairs, doorways, georef) | Parity + golden tests; provisional ≤ 8 s | ⬜ (reference added) |
 | 6 | Twin features (2D/3D, periods, details, fixes, traffic, routing + controls) | Routing audits pass | ✅ synthetic + TJ (CV-only); route 80 ms |
 | 7 | Spots, My day, sound readings, export/delete | Clap 1.2 ± 0.1 s; loud spot changes route | ✅ clap 1.2 s in browser; loud spot + block tests; reload + delete e2e |
-| 8 | Profile, Assistant, Explain, Optimizer | "$15k for TJHSST" plan from tool results | ⬜ |
+| 8 | Profile, Assistant, Explain, Optimizer | "$15k for TJHSST" plan from tool results | ✅ profile (AI + sliders, re-weights map/school/twin), assistant (8 browser tools, ≤10 calls), fix planner (twin physics + building level, greedy $/benefit) |
 | 9 | About, Privacy, a11y, mobile, perf | Lighthouse a11y ≥ 90; E2E green | ⬜ |
 | 10 | National run finished / partial; summaries | reports/summary_numbers.md | ⬜ |
 | 11 | Docs: README, DEMO_SCRIPT, JUDGE_QA, CITATIONS_TO_CHECK | | ⬜ |
