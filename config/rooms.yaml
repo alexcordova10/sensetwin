@@ -28,6 +28,9 @@ types:
   hallway:
     height_m: [2.7, 3.4]
     materials: { floor: vinyl_tile_on_concrete, ceiling: acoustic_ceiling_tile, walls: painted_concrete_block }
+    # people per m2 before the foot-traffic simulation spreads them out. assumption; cross-check: walkway level of
+    # service D-E is 15-24 / 8-15 ft2 per person = 0.45-0.7 / 0.7-1.3 people per m2 (evidence rows hcm_walkway_los_d/e; analogy only)
+    density_per_m2: { class: [0.01, 0.05], passing: [0.2, 0.5], lunch: [0.05, 0.15], source: assumption }
     level_dba:
       class: { range: [50, 64], source: literature, evidence: corridor_lesson_laeq_hadzi2013, note: "corridors during lessons 50.4-64.3 dB (Hadzi-Nikolova 2013, 5 schools); Shield & Dockrell corridor avg 58.1" }
       passing: { range: [75, 88], source: literature, evidence: corridor_break_laeq_hadzi2013, note: "only one study: 83.3 dB LAeq during breaks (5 schools, North Macedonia); widened because evidence is thin" }
@@ -36,6 +39,7 @@ types:
   lobby:
     height_m: [3.0, 6.0]
     materials: { floor: vinyl_tile_on_concrete, ceiling: acoustic_ceiling_tile, walls: painted_concrete_block }
+    density_per_m2: { class: [0.01, 0.04], passing: [0.2, 0.6], lunch: [0.05, 0.2], source: assumption }
     level_dba:
       class: { range: [50, 64], source: literature, evidence: corridor_laeq_shield2004, note: "corridor/foyer/stairs average 58.1 dB (Shield & Dockrell 2004)" }
       passing: { range: [72, 88], source: assumption, note: "treated like a wide hallway at passing time" }

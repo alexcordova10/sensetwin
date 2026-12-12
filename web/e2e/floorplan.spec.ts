@@ -12,11 +12,12 @@ test("import synthetic plan -> twin in budget -> edit -> save -> reopen", async 
   await page.locator('input[type="file"]').setInputFiles(PLAN);
   await page.getByRole("button", { name: "Read my floor plan" }).click();
   const t0 = Date.now();
-  await expect(page.getByText(/spaces, \d+ of \d+ walkable spaces reachable by hallway/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("twin-view")).toBeVisible({ timeout: 30_000 });
   const ms = Date.now() - t0;
   console.log("provisional twin in browser:", ms, "ms");
   expect(ms).toBeLessThan(8000);
   await expect(page.getByText("Finding rooms")).toBeVisible();
+  await page.getByRole("button", { name: "Edit plan" }).click();
   const stats = await page.getByText(/walkable spaces reachable by hallway/).textContent();
   const [, total, connected, walkable] = stats!.match(/(\d+) spaces, (\d+) of (\d+)/)!.map(Number);
   expect(total).toBeGreaterThan(15);
@@ -36,7 +37,8 @@ test("import synthetic plan -> twin in budget -> edit -> save -> reopen", async 
 
   await page.reload();
   await page.getByRole("button", { name: /Synthetic test school, floor 1/ }).click();
-  await expect(page.getByText(/walkable spaces reachable by hallway/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("twin-view")).toBeVisible({ timeout: 10_000 });
+  await page.getByRole("button", { name: "Edit plan" }).click();
   await page.getByText("How this twin was built").click();
   const reopen = await page.getByRole("row", { name: /re-open/ }).textContent();
   console.log("re-open:", reopen);

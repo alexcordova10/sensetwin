@@ -7,6 +7,9 @@ import { defineConfig, devices } from "@playwright/test";
 */
 export default defineConfig({
   testDir: "./e2e",
+  // One test at a time in CI: the speed checks (provisional twin <= 8 s, route <= 150 ms) must measure the app,
+  // not tests competing for the same CPU.
+  workers: process.env.CI ? 1 : undefined,
   use: { baseURL: "http://localhost:4173" },
   webServer: {
     command: "npm run build && npx vite preview --port 4173 --strictPort",

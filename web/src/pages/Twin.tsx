@@ -11,6 +11,8 @@ import type { Corrections } from "../lib/floorplan/corrections";
 import type { LabelMap } from "../lib/floorplan/segment";
 import { deleteTwin, downloadJson, importJson, listTwins, loadTwin, packI32, packU16, packU8, saveTwin, unpackI32, unpackNetwork, type SavedTwin } from "../lib/twinstore";
 import { useConfig } from "../store/config";
+import TwinView from "../components/twin/TwinView";
+import type { Spot, TwinData } from "../lib/twin/model";
 
 /*
   My building: turn a photo of an evacuation map into a private digital twin.
@@ -47,6 +49,8 @@ export default function Twin() {
   const [showNet, setShowNet] = useState(true);
   const [meta, setMeta] = useState({ id: "", name: "My school", floor: "1" });
   const [message, setMessage] = useState<string | null>(null);
+  const [tab, setTab] = useState<"twin" | "edit">("twin");
+  const [spots, setSpots] = useState<Spot[]>([]);
   const t0 = useRef(0);
 
   useEffect(() => {
@@ -328,8 +332,25 @@ export default function Twin() {
 
       {steps && <Steps steps={steps} />}
 
-      {plan && spaces && (
+      {plan && twin && tab === "twin" && (
+        <div className="mt-4">
+          {twin.provisional && <p className="text-sm text-muted mb-2">Provisional twin: room types guessed from size until labels arrive. You can already explore it.</p>}
+          <TwinView
+            data={twinDataOf(twin)}
+            plan={plan}
+            W={twin.W}
+            H={twin.H}
+            lab={twin.lab}
+            spots={spots}
+            onSpots={setSpots}
+            onEditPlan={() => setTab("edit")}
+          />
+        </div>
+      )}
+
+      {plan && spaces && (tab === "edit" || !twin) && (
         <div className="grid gap-6 lg:grid-cols-[1fr_22rem] mt-4">
+          {twin && <div className="lg:col-span-2"><Button variant="quiet" onClick={() => setTab("twin")}>← Back to the twin</Button></div>}
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <Button variant="quiet" onClick={() => setZoom((z) => Math.min(4, z * 1.5))} aria-label="Zoom in">+</Button>
@@ -468,6 +489,14 @@ function BuiltPanel({ plan, spaces, timings, labelInfo, aiLabels }: { plan: Imag
       </details>
     </Panel>
   );
+}
+
+// The network from the floor plan pipeline -> the inputs of the sensory model / router.
+const twinDataCache = new WeakMap<object, TwinData>();
+function twinDataOf(t: TwinT): TwinData {
+  const n = t.network;
+  if (!twinDataCache.has(n)) twinDataCache.set(n, { grid: n.grid, disp: n.disp, width: n.width, w: n.w, h: n.h, f: n.f, scale: n.scale, rooms: n.rooms });
+  return twinDataCache.get(n)!;
 }
 
 const prefix = (t: Record<string, number>, p: string) => Object.fromEntries(Object.entries(t).map(([k, v]) => [p + k, v]));

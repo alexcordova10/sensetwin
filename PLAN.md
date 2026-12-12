@@ -10,7 +10,7 @@ Legend: ✅ done · 🔄 in progress · ⏸ blocked on team · ⬜ not started
 | 3 | National data for Virginia → PMTiles → map + school pages; national run in background | Any Virginia school opens with ranges + sources | ✅ VA processed (1,850); 94,594 schools on map, other states pending |
 | 4 | Evidence + physics + NSI + validation (+ pyroomacoustics) | reports/validation.md | ✅ 198 evidence rows; validation report |
 | 5 | Floor plan import (OpenCV.js worker port, parallel labels, editor, repairs, doorways, georef) | Parity + golden tests; provisional ≤ 8 s | ⬜ (reference added) |
-| 6 | Twin features (2D/3D, periods, details, fixes, traffic, routing + controls) | Routing audits pass | ⬜ |
+| 6 | Twin features (2D/3D, periods, details, fixes, traffic, routing + controls) | Routing audits pass | ✅ synthetic + TJ (CV-only); route 80 ms |
 | 7 | Spots, My day, sound readings, export/delete | Clap 1.2 ± 0.1 s; loud spot changes route | ⬜ |
 | 8 | Profile, Assistant, Explain, Optimizer | "$15k for TJHSST" plan from tool results | ⬜ |
 | 9 | About, Privacy, a11y, mobile, perf | Lighthouse a11y ≥ 90; E2E green | ⬜ |
@@ -46,6 +46,9 @@ Never cut: honesty labels/ranges, privacy, hallway-only routing, admin key secur
 - Step 4: facade attenuation (EPA/FAA/FHWA) and m²/student (SP&M, CDE) now literature; floors-if-unknown still assumption.
 - BTS raw raster (team download, 2022 edition per tiles agreement 89%) now used for all states; tiles = fallback.
 - Echo formulas underestimate in corridors/large ceiling-absorptive rooms vs pyroomacoustics w/ scattering → diffuse_rt_factor.
+
+## Notes
+- Project moved to ~/Projects/sensetwin (macOS blocked Desktop access).
 
 ## Waiting on the team
 - TJHSST floor plan photos → data/private/ (never committed).

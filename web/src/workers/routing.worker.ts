@@ -1,0 +1,100 @@
+/// <reference lib="webworker" />
+/*
+  Twin model + routing, off the main thread. Holds one TwinModel (foot traffic, sound-leak distances and Monte
+  Carlo draws are computed once per twin), recomputes the building when conditions change, and answers routes.
+  Messages in:
+    init     { data: TwinData }
+    compute  { period, weights, fixes, readings, cellReadings }   -> room values + per-cell load (Float32Array)
+    route    { from, to, via, K, spots, avoid, period, prevKey? } -> calm + shortest + alternatives + change note
+    quiet    {}                                                    -> quietest reachable rooms
+    watch    { weights }                                           -> the trip that changes most across period/profile
+*/
+import { DEFAULT_WEIGHTS, PERIOD_LABEL, TwinModel, type Fixes, type Period, type Spot, type TwinData, type Weights, type RoomReading, type CellReading } from "../lib/twin/model";
+import { explainChange, Router, type AvoidGroup, type ChangeContext, type Route } from "../lib/twin/routing";
+
+let tm: TwinModel | null = null;
+let router: Router | null = null;
+let cond: { period: Period; weights: Weights; fixes?: Fixes; readings?: Record<string, RoomReading>; cellReadings?: CellReading[] } = { period: 1, weights: DEFAULT_WEIGHTS };
+let prev: ChangeContext["prev"] = null;
+
+const post = (data: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(data, transfer);
+
+self.onmessage = (e: MessageEvent) => {
+  const m = e.data;
+  try {
+    if (m.type === "init") {
+      const t0 = performance.now();
+      tm = new TwinModel(m.data as TwinData);
+      router = new Router(tm);
+      prev = null;
+      post({ id: m.id, type: "ready", ms: Math.round(performance.now() - t0), cellM: tm.cellM });
+    } else if (!tm || !router) {
+      throw new Error("Twin not loaded");
+    } else if (m.type === "compute") {
+      const t0 = performance.now();
+      cond = { period: m.period, weights: m.weights, fixes: m.fixes, readings: m.readings, cellReadings: m.cellReadings };
+      tm.compute(m.period, m.weights, m.fixes as Fixes, m.readings as Record<string, RoomReading>, m.cellReadings as CellReading[]);
+      const cells = tm.cellSLI.slice();
+      const rooms = tm.d.rooms.map((r) => [r.i, tm!.roomVals[r.i]] as const);
+      post({ id: m.id, type: "computed", rooms, cells, quiet: tm.quietRooms(5).map((r) => r.i), ms: Math.round(performance.now() - t0) }, [cells.buffer]);
+    } else if (m.type === "route") {
+      const t0 = performance.now();
+      const from = tm.byI[m.from], to = tm.byI[m.to], via = m.via ? tm.byI[m.via] : null;
+      const opts = { period: m.period as Period, spots: m.spots as Spot[], avoid: m.avoid as AvoidGroup[] };
+      // shortest first, then reuse it inside the calm search (it's the same "shortest" the cap is measured from)
+      const short = router.plan(from, to, via, 0, { ...opts, avoid: [], useAvoid: false });
+      const calm = via ? router.plan(from, to, via, m.K, opts) : router.calmRoute(from, to, m.K, opts, short);
+      if (!calm || !short) {
+        post({ id: m.id, type: "route", none: true });
+        return;
+      }
+      const alts = via ? [] : router.alternatives(from, to, calm, m.K, opts);
+      const key = `${m.from}-${m.via ?? ""}-${m.to}`;
+      const weightsKey = JSON.stringify(cond.weights);
+      const blocks = (m.spots as Spot[]).filter((s) => s.kind === "avoid").length;
+      const change = explainChange(router, tm, calm, { prev, key, period: m.period, weights: weightsKey, K: m.K, blocks }, (p) => PERIOD_LABEL[p]);
+      const ghost = change?.changed && prev ? prev.path : null;
+      prev = { key, path: calm.path, m: calm.m, highPct: calm.highPct, period: m.period, weights: weightsKey, K: m.K, blocks };
+      post({ id: m.id, type: "route", calm, short, alts, change, ghost, onlyWay: router.usesBlocked(calm, m.spots, m.period), ms: Math.round(performance.now() - t0) });
+    } else if (m.type === "blockRadius") {
+      post({ id: m.id, type: "blockRadius", r: router.blockRadiusM(m.cell) });
+    } else if (m.type === "watch") {
+      post({ id: m.id, type: "watch", ...findWatchTrip(m.weights as Weights) });
+    }
+  } catch (err) {
+    post({ id: m.id, type: "error", message: err instanceof Error ? err.message : String(err) });
+  }
+};
+
+/*
+  "Watch it change": find a trip whose calm route changes most between passing period and class time (and, if
+  given, between the default profile and the user's). Samples trips deterministically; restores conditions after.
+*/
+function findWatchTrip(userWeights: Weights): { from: number; to: number; diffPct: number; byPeriod: boolean } | Record<string, never> {
+  if (!tm || !router) return {};
+  const rooms = tm.d.rooms.filter((r) => r.reachable && !["hallway", "lobby"].includes(r.type));
+  const pairs: [number, number][] = [];
+  for (let i = 0; i < rooms.length; i += Math.max(1, Math.floor(rooms.length / 25))) for (let j = i + 7; j < rooms.length; j += Math.max(1, Math.floor(rooms.length / 8))) pairs.push([rooms[i].i, rooms[j].i]);
+  const opts = (p: Period) => ({ period: p, spots: [] as Spot[], avoid: [] as AvoidGroup[] });
+  const run = (p: Period, w: Weights) => {
+    tm!.compute(p, w);
+    return pairs.map(([a, b]) => router!.calmRoute(tm!.byI[a], tm!.byI[b], 12, opts(p)));
+  };
+  const A = run(1, DEFAULT_WEIGHTS), B = run(0, DEFAULT_WEIGHTS), C = run(1, userWeights);
+  const ov = (x: Route | null, y: Route | null) => {
+    if (!x || !y) return 1;
+    const s = new Set(x.path);
+    let n = 0;
+    for (const k of y.path) if (s.has(k)) n++;
+    return n / Math.max(x.path.length, y.path.length);
+  };
+  let best = { i: -1, d: 0, byPeriod: true };
+  pairs.forEach((_, i) => {
+    const dP = 1 - ov(A[i], B[i]), dW = 1 - ov(A[i], C[i]);
+    if (dP > best.d) best = { i, d: dP, byPeriod: true };
+    if (dW > best.d) best = { i, d: dW, byPeriod: false };
+  });
+  tm.compute(cond.period, cond.weights, cond.fixes, cond.readings, cond.cellReadings); // restore exactly
+  if (best.i < 0) return {};
+  return { from: pairs[best.i][0], to: pairs[best.i][1], diffPct: Math.round(best.d * 100), byPeriod: best.byPeriod };
+}
