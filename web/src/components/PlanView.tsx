@@ -44,19 +44,28 @@ export default function PlanView({
     const img = new ImageData(new Uint8ClampedArray(plan.data), W, H);
     const d = img.data;
     if (lab) {
+      // SPEED: precompute color/flags per space id in flat arrays (no Map lookup per pixel)
+      let maxId = 0;
+      for (const id of spaces.keys()) if (id > maxId) maxId = id;
+      const col = new Int32Array(maxId + 1).fill(-1), flag = new Uint8Array(maxId + 1);
+      for (const s2 of spaces.values()) {
+        const c = TYPE_COLORS[s2.type] ?? TYPE_COLORS.unknown;
+        col[s2.id] = (c[0] << 16) | (c[1] << 8) | c[2];
+        flag[s2.id] = (s2.id === selected ? 1 : 0) | (s2.unreachable ? 2 : 0) | (s2.lowConfidence ? 4 : 0);
+      }
       for (let i = 0; i < lab.length; i++) {
-        const s = spaces.get(lab[i]);
-        if (!s) continue;
-        const col = TYPE_COLORS[s.type] ?? TYPE_COLORS.unknown;
-        const a = s.id === selected ? 0.75 : 0.5;
-        d[4 * i] = d[4 * i] * (1 - a) + col[0] * a;
-        d[4 * i + 1] = d[4 * i + 1] * (1 - a) + col[1] * a;
-        d[4 * i + 2] = d[4 * i + 2] * (1 - a) + col[2] * a;
+        const id = lab[i];
+        if (id <= 0 || id > maxId || col[id] < 0) continue;
+        const cc = col[id], fl = flag[id];
+        const a = fl & 1 ? 0.75 : 0.5;
+        d[4 * i] = d[4 * i] * (1 - a) + ((cc >> 16) & 255) * a;
+        d[4 * i + 1] = d[4 * i + 1] * (1 - a) + ((cc >> 8) & 255) * a;
+        d[4 * i + 2] = d[4 * i + 2] * (1 - a) + (cc & 255) * a;
         // diagonal hatching on spaces the walking network can't reach, and on low-confidence labels
-        if ((s.unreachable || s.lowConfidence) && ((i % W) + Math.floor(i / W)) % 9 === 0) {
-          d[4 * i] = s.unreachable ? 110 : 160;
-          d[4 * i + 1] = s.unreachable ? 43 : 100;
-          d[4 * i + 2] = s.unreachable ? 87 : 60;
+        if (fl & 6 && ((i % W) + Math.floor(i / W)) % 9 === 0) {
+          d[4 * i] = fl & 2 ? 110 : 160;
+          d[4 * i + 1] = fl & 2 ? 43 : 100;
+          d[4 * i + 2] = fl & 2 ? 87 : 60;
         }
       }
     }

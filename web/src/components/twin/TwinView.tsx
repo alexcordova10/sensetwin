@@ -98,6 +98,11 @@ export default function TwinView(p: Props) {
   }, [comp, from, to, via, K, avoid, p.spots, period]);
 
   const roomVals = useMemo(() => new Map(comp?.rooms.filter(([, v]) => v).map(([i, v]) => [i, v as RoomValues]) ?? []), [comp]);
+  // memoized so the map only repaints when the routes really change (a new object every render repainted it constantly)
+  const paths = useMemo(
+    () => ({ calm: route?.calm?.path, short: route?.short?.path, alts: showAlts ? route?.alts?.map((a) => a.path) : [], ghost: route?.ghost }),
+    [route, showAlts],
+  );
   const roomSLI = useMemo(() => new Map([...roomVals].map(([i, v]) => [i, v.SLI])), [roomVals]);
 
   function onCell(k: number, x: number, y: number) {
@@ -192,7 +197,7 @@ export default function TwinView(p: Props) {
           {view === "2d" ? (
             <TwinCanvas
               plan={p.plan} W={p.W} H={p.H} lab={p.lab} roomI={roomI} roomSLI={roomSLI} grid={p.data.grid} cells={comp.cells} gw={p.data.w} f={p.data.f}
-              paths={{ calm: route?.calm?.path, short: route?.short?.path, alts: showAlts ? route?.alts?.map((a) => a.path) : [], ghost: route?.ghost }}
+              paths={paths}
               spots={p.spots} selected={selected} zoom={zoom} onCell={onCell}
               label={`Floor plan colored by sensory load at ${PERIOD_LABEL[period].toLowerCase()}. ${mode === "route" ? "Click rooms to plan a route." : "Click a room or hallway for details."}`}
             />

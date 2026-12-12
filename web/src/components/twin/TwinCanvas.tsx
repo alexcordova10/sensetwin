@@ -44,23 +44,37 @@ export default function TwinCanvas({
     const img = new ImageData(new Uint8ClampedArray(plan.data), W, H);
     const d = img.data;
     const gh = Math.floor(H / f);
+    // SPEED: one color per space id and per grid cell in flat arrays (packed RGB, -1 = no color), so the
+    // per-pixel loop is only array reads (Map lookups per pixel made each repaint very slow).
+    let maxId = 0;
+    for (const id of roomI.keys()) if (id > maxId) maxId = id;
+    const idCol = new Int32Array(maxId + 1).fill(-1);
+    const idSel = new Uint8Array(maxId + 1);
+    for (const [id, ri] of roomI) {
+      const v = roomSLI.get(ri);
+      if (v === undefined) continue;
+      const c = loadRGB(v);
+      idCol[id] = (c[0] << 16) | (c[1] << 8) | c[2];
+      if (selected != null && ri === selected) idSel[id] = 1;
+    }
+    const cellCol = new Int32Array(gw * gh).fill(-1);
+    if (cells) for (let k = 0; k < cellCol.length; k++) if (cells[k] >= 0) {
+      const c = loadRGB(cells[k]);
+      cellCol[k] = (c[0] << 16) | (c[1] << 8) | c[2];
+    }
     for (let y = 0; y < H; y++) {
       const cy = Math.min(gh - 1, Math.floor(y / f));
       for (let x = 0; x < W; x++) {
         const i = y * W + x;
         const k = cy * gw + Math.min(gw - 1, Math.floor(x / f));
-        let v: number | undefined;
-        if (cells && cells[k] >= 0) v = cells[k];
-        else {
-          const ri = roomI.get(lab[i]);
-          if (ri !== undefined) v = roomSLI.get(ri);
-        }
-        if (v === undefined) continue;
-        const col = loadRGB(v);
-        const a = roomI.get(lab[i]) === selected && selected != null ? 0.85 : 0.62;
-        d[4 * i] = d[4 * i] * (1 - a) + col[0] * a;
-        d[4 * i + 1] = d[4 * i + 1] * (1 - a) + col[1] * a;
-        d[4 * i + 2] = d[4 * i + 2] * (1 - a) + col[2] * a;
+        const id = lab[i];
+        let col = cellCol[k];
+        if (col < 0 && id > 0 && id <= maxId) col = idCol[id];
+        if (col < 0) continue;
+        const a = id > 0 && id <= maxId && idSel[id] ? 0.85 : 0.62;
+        d[4 * i] = d[4 * i] * (1 - a) + ((col >> 16) & 255) * a;
+        d[4 * i + 1] = d[4 * i + 1] * (1 - a) + ((col >> 8) & 255) * a;
+        d[4 * i + 2] = d[4 * i + 2] * (1 - a) + (col & 255) * a;
       }
     }
     ctx.putImageData(img, 0, 0);
