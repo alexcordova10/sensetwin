@@ -9,6 +9,7 @@ import type { AvoidGroup } from "../../lib/twin/routing";
 import type { Affine } from "../../lib/georef";
 import { useProfile } from "../../store/profile";
 import type { SourceKind } from "../../lib/sources";
+import SoundReading from "./SoundReading";
 
 /*
   The building twin: time of day, room/hallway details with ranges and sources, live fixes, calm routes with
@@ -29,6 +30,7 @@ type Props = {
   georef?: Affine | null;
   floorIndex?: number;
   onEditPlan: () => void;
+  onReading?: (target: { roomId?: number; x: number; y: number }, period: Period, r: { L: number; l10: number; RT?: number; seconds: number }) => void;
   initialRoute?: { from: number; to: number; period: Period } | null;
   extraPanel?: (ctx: { selected: TwinRoom | null; cell: number | null; period: Period }) => React.ReactNode;
 };
@@ -44,7 +46,8 @@ export default function TwinView(p: Props) {
   const [period, setPeriod] = useState<Period>(p.initialRoute?.period ?? 1);
   const [fixes, setFixes] = useState<Fixes>({ panels: [], stagger: false, lunchSplit: false });
   const [comp, setComp] = useState<Computed | null>(null);
-  const [mode, setMode] = useState<"explore" | "route">(p.initialRoute ? "route" : "explore");
+  const [mode, setMode] = useState<"explore" | "route" | "spots">(p.initialRoute ? "route" : "explore");
+  const [pendingSpot, setPendingSpot] = useState<{ x: number; y: number } | null>(null);
   const [view, setView] = useState<"2d" | "3d">("2d");
   const [selected, setSelected] = useState<number | null>(null);
   const [cell, setCell] = useState<number | null>(null);
@@ -106,6 +109,10 @@ export default function TwinView(p: Props) {
   const roomSLI = useMemo(() => new Map([...roomVals].map(([i, v]) => [i, v.SLI])), [roomVals]);
 
   function onCell(k: number, x: number, y: number) {
+    if (mode === "spots") {
+      setPendingSpot({ x, y });
+      return;
+    }
     const g = p.data.grid[k];
     const ri = p.data.disp[k] || (g !== DOOR ? g : 0);
     const isHall = g === DOOR || byI.get(g)?.type === "hallway" || byI.get(g)?.type === "lobby";
@@ -158,6 +165,18 @@ export default function TwinView(p: Props) {
     setNote(null);
   }
 
+  // ♪ markers where the user took sound readings (rooms at their centre; hallway readings where taken)
+  const canvasSpots = useMemo(() => {
+    const marks: Spot[] = [];
+    for (const key of Object.keys(p.readings ?? {})) {
+      const [rid, per] = key.split("_").map(Number);
+      const r = rooms.find((x) => x.id === rid);
+      if (r && per === period) marks.push({ id: `m${key}`, x: r.cx, y: r.cy, kind: "note", period: -1, label: "♪ reading" });
+    }
+    for (const c of p.cellReadings ?? []) if (c.period === period) marks.push({ id: `c${c.x},${c.y}`, x: c.x, y: c.y, kind: "note", period: -1, label: "♪ reading" });
+    return [...p.spots, ...marks];
+  }, [p.spots, p.readings, p.cellReadings, rooms, period]);
+
   const sel = selected != null ? byI.get(selected) ?? null : null;
   const selVals = selected != null ? roomVals.get(selected) : undefined;
   const blocked = p.spots.filter((s) => s.kind === "avoid");
@@ -176,6 +195,7 @@ export default function TwinView(p: Props) {
         <div role="radiogroup" aria-label="Mode" className="flex rounded-full border border-line overflow-hidden">
           <button role="radio" aria-checked={mode === "explore"} onClick={() => setMode("explore")} className={`px-3 min-h-10 ${mode === "explore" ? "bg-ink text-white" : "bg-surface"}`}>Explore</button>
           <button role="radio" aria-checked={mode === "route"} onClick={() => setMode("route")} className={`px-3 min-h-10 ${mode === "route" ? "bg-ink text-white" : "bg-surface"}`}>Plan a route</button>
+          <button role="radio" aria-checked={mode === "spots"} onClick={() => setMode("spots")} className={`px-3 min-h-10 ${mode === "spots" ? "bg-ink text-white" : "bg-surface"}`}>My spots</button>
         </div>
         <div role="radiogroup" aria-label="View" className="flex rounded-full border border-line overflow-hidden">
           <button role="radio" aria-checked={view === "2d"} onClick={() => setView("2d")} className={`px-3 min-h-10 ${view === "2d" ? "bg-ink text-white" : "bg-surface"}`}>2D</button>
@@ -198,7 +218,7 @@ export default function TwinView(p: Props) {
             <TwinCanvas
               plan={p.plan} W={p.W} H={p.H} lab={p.lab} roomI={roomI} roomSLI={roomSLI} grid={p.data.grid} cells={comp.cells} gw={p.data.w} f={p.data.f}
               paths={paths}
-              spots={p.spots} selected={selected} zoom={zoom} onCell={onCell}
+              spots={canvasSpots} selected={selected} zoom={zoom} onCell={onCell}
               label={`Floor plan colored by sensory load at ${PERIOD_LABEL[period].toLowerCase()}. ${mode === "route" ? "Click rooms to plan a route." : "Click a room or hallway for details."}`}
             />
           ) : (
@@ -209,14 +229,31 @@ export default function TwinView(p: Props) {
         </div>
 
         <div className="flex flex-col gap-4">
-          {mode === "route" ? (
+          {mode === "spots" ? (
+            <SpotsPanel spots={p.spots} pending={pendingSpot} onAdd={(sp) => { p.onSpots([...p.spots, sp]); setPendingSpot(null); }} onCancel={() => setPendingSpot(null)} onRemove={(id) => p.onSpots(p.spots.filter((x) => x.id !== id))} />
+          ) : mode === "route" ? (
             <RoutePanel
               routable={routable} byI={byI} from={from} to={to} via={via} setFrom={setFrom} setTo={setTo} setVia={setVia} K={K} setK={setK}
               avoid={avoid} setAvoid={setAvoid} route={route} showAlts={showAlts} setShowAlts={setShowAlts} period={period}
               blocked={blocked} unblock={(id) => p.onSpots(p.spots.filter((s) => s.id !== id))} watch={watch} setPeriod={setPeriod}
             />
           ) : (
-            <DetailsPanel sel={sel} vals={selVals} cell={cell} comp={comp} period={period} fixes={fixes} setFixes={setFixes} />
+            <DetailsPanel sel={sel} vals={selVals} cell={cell} comp={comp} period={period} fixes={fixes} setFixes={setFixes}>
+              {sel && p.onReading && (
+                <SoundReading
+                  key={`${sel.i}-${cell}-${period}`}
+                  placeName={cell != null ? `${sel.name} (this spot)` : sel.name}
+                  period={period}
+                  existing={cell == null && p.readings?.[`${sel.id}_${period}`] ? { ...p.readings[`${sel.id}_${period}`], at: "" } : null}
+                  onSave={(r) => {
+                    const isHallSpot = cell != null;
+                    const x = isHallSpot ? ((cell! % p.data.w) + 0.5) * p.data.f : sel.cx, y = isHallSpot ? (Math.floor(cell! / p.data.w) + 0.5) * p.data.f : sel.cy;
+                    p.onReading!({ roomId: isHallSpot ? undefined : sel.id, x, y }, period, r);
+                    setNote("Reading saved on this device. The map now uses it for this place and time.");
+                  }}
+                />
+              )}
+            </DetailsPanel>
           )}
           <Panel>
             <h2 className="font-semibold mb-2">Building-wide fixes</h2>
@@ -252,7 +289,7 @@ function LoadKey() {
   );
 }
 
-function DetailsPanel({ sel, vals, cell, comp, period, fixes, setFixes }: { sel: TwinRoom | null; vals?: RoomValues; cell: number | null; comp: Computed; period: Period; fixes: Fixes; setFixes: (f: Fixes) => void }) {
+function DetailsPanel({ sel, vals, cell, comp, period, fixes, setFixes, children }: { sel: TwinRoom | null; vals?: RoomValues; cell: number | null; comp: Computed; period: Period; fixes: Fixes; setFixes: (f: Fixes) => void; children?: React.ReactNode }) {
   if (!sel || !vals) {
     return (
       <Panel>
@@ -284,6 +321,7 @@ function DetailsPanel({ sel, vals, cell, comp, period, fixes, setFixes }: { sel:
           <span>Add acoustic wall panels here <span className="block text-sm text-muted">≈ 25% of floor area, NRC ~0.85 (assumption). Echo and noise recompute live.</span></span>
         </label>
       )}
+      {children}
     </Panel>
   );
 }
@@ -373,5 +411,55 @@ function RouteRow({ label, r, color, dashed }: { label: string; r: { m: number; 
       <span className="tabular-nums font-semibold">{Math.round(r.avg)}/100</span>
       <span className="text-muted col-span-2 tabular-nums">{Math.round(r.m)} m · peak {Math.round(r.peak)} · {Math.round(r.highPct)}% of the walk in high-load spots <SourceTag kind="simulated" /></span>
     </div>
+  );
+}
+
+const SPOT_KINDS: { key: Spot["kind"]; label: string; help: string }[] = [
+  { key: "quiet", label: "Quiet spot", help: "Shown first in your quiet spots" },
+  { key: "loud", label: "Loud spot", help: "Calm routes steer around it (within ~12 m) at that time" },
+  { key: "locker", label: "My locker", help: "" },
+  { key: "note", label: "Note", help: "" },
+  { key: "avoid", label: "Avoid here", help: "Blocks routes through this spot" },
+];
+
+function SpotsPanel({ spots, pending, onAdd, onCancel, onRemove }: { spots: Spot[]; pending: { x: number; y: number } | null; onAdd: (s: Spot) => void; onCancel: () => void; onRemove: (id: string) => void }) {
+  const [kind, setKind] = useState<Spot["kind"]>("quiet");
+  const [label, setLabel] = useState("");
+  const [period, setPeriodV] = useState<-1 | Period>(-1);
+  const [time, setTime] = useState("");
+  return (
+    <Panel className="flex flex-col gap-3">
+      <h2 className="font-display text-xl">My spots</h2>
+      {pending ? (
+        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); onAdd({ id: crypto.randomUUID(), x: pending.x, y: pending.y, kind, label: label || SPOT_KINDS.find((k) => k.key === kind)!.label, period, time: time || undefined, r: kind === "avoid" ? 7 : undefined }); setLabel(""); setTime(""); }}>
+          <fieldset className="flex flex-col gap-1">
+            <legend className="text-sm font-semibold">What is it?</legend>
+            {SPOT_KINDS.map((k) => (
+              <label key={k.key} className="flex items-start gap-2 text-sm"><input type="radio" name="kind" checked={kind === k.key} onChange={() => setKind(k.key)} className="mt-1" /><span>{k.label}{k.help && <span className="block text-xs text-muted">{k.help}</span>}</span></label>
+            ))}
+          </fieldset>
+          <label className="flex flex-col text-sm">Label<input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. bench by the art room" className="min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+          <label className="flex flex-col text-sm">When
+            <select value={period} onChange={(e) => setPeriodV(Number(e.target.value) as -1 | Period)} className="min-h-10 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">
+              <option value={-1}>Any time</option><option value={0}>Class time</option><option value={1}>Passing period</option><option value={2}>Lunch</option>
+            </select>
+          </label>
+          <label className="flex flex-col text-sm">Clock time (optional)<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+          <div className="flex gap-2"><Button type="submit">Add spot</Button><Button type="button" variant="quiet" onClick={onCancel}>Cancel</Button></div>
+        </form>
+      ) : (
+        <p className="text-sm text-muted">Click the map where the spot is: a quiet corner, a loud spot, your locker… Saved only on this device.</p>
+      )}
+      {spots.length > 0 && (
+        <ul className="text-sm divide-y divide-line border-t border-line">
+          {spots.map((s) => (
+            <li key={s.id} className="flex justify-between gap-2 py-1.5">
+              <span>{SPOT_KINDS.find((k) => k.key === s.kind)?.label}: {s.label}<span className="text-muted"> · {s.period === -1 ? "any time" : PERIOD_LABEL[s.period].toLowerCase()}{s.time ? ` · ${s.time}` : ""}</span></span>
+              <button className="text-accent underline" onClick={() => onRemove(s.id)} aria-label={`Remove ${s.label}`}>Remove</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }

@@ -14,8 +14,9 @@ OUT = ROOT / "web" / "src" / "data" / "acoustics.json"
 def build() -> dict:
     rooms = yaml.safe_load(open(ROOT / "config" / "rooms.yaml"))
     mats = yaml.safe_load(open(ROOT / "config" / "materials.yaml"))
-    return {"_note": "GENERATED from config/rooms.yaml + config/materials.yaml by pipeline/gen_web_config.py. Do not edit.",
-            "rt_reference_s": rooms["rt_reference_s"], "types": rooms["types"], "materials": mats}
+    periods = yaml.safe_load(open(ROOT / "config" / "periods.yaml"))
+    return {"_note": "GENERATED from config/rooms.yaml + materials.yaml + periods.yaml by pipeline/gen_web_config.py. Do not edit.",
+            "rt_reference_s": rooms["rt_reference_s"], "types": rooms["types"], "materials": mats, "bell_presets": periods}
 
 
 if __name__ == "__main__":

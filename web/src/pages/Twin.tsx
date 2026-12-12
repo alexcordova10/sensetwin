@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useLocation } from "react-router";
 import Page from "./Page";
 import PlanView, { TYPE_COLORS, type ViewSpace } from "../components/PlanView";
 import { AiTag, Button, EmptyState, Panel, SourceTag } from "../components/ui";
@@ -12,7 +13,8 @@ import type { LabelMap } from "../lib/floorplan/segment";
 import { deleteTwin, downloadJson, importJson, listTwins, loadTwin, packI32, packU16, packU8, saveTwin, unpackI32, unpackNetwork, type SavedTwin } from "../lib/twinstore";
 import { useConfig } from "../store/config";
 import TwinView from "../components/twin/TwinView";
-import type { Spot, TwinData } from "../lib/twin/model";
+import type { Period, Spot, TwinData } from "../lib/twin/model";
+import { loadUserData, saveUserData, type TwinUserData } from "../lib/userdata";
 
 /*
   My building: turn a photo of an evacuation map into a private digital twin.
@@ -50,11 +52,34 @@ export default function Twin() {
   const [meta, setMeta] = useState({ id: "", name: "My school", floor: "1" });
   const [message, setMessage] = useState<string | null>(null);
   const [tab, setTab] = useState<"twin" | "edit">("twin");
-  const [spots, setSpots] = useState<Spot[]>([]);
+  const [user, setUser] = useState<TwinUserData>({ spots: [], readings: {}, cellReadings: [] });
+  const spots = user.spots;
+  // spots + readings are saved per building, only in this browser, as soon as they change
+  const updateUser = (next: TwinUserData) => {
+    setUser(next);
+    if (meta.id) saveUserData(meta.id, next).catch(() => undefined);
+  };
+  const setSpots = (s: Spot[]) => updateUser({ ...user, spots: s });
+  const readingsForModel = useMemo(() => Object.fromEntries(Object.entries(user.readings).map(([k, v]) => [k, { L: v.L, RT: v.RT }])), [user.readings]);
+  const cellReadingsForModel = useMemo(() => user.cellReadings.map((c) => ({ x: c.x, y: c.y, period: c.period, L: c.L })), [user.cellReadings]);
+  function onReading(target: { roomId?: number; x: number; y: number }, period: Period, r: { L: number; l10: number; RT?: number; seconds: number }) {
+    const at = new Date().toISOString();
+    if (target.roomId != null) updateUser({ ...user, readings: { ...user.readings, [`${target.roomId}_${period}`]: { L: r.L, RT: r.RT, l10: r.l10, at, seconds: r.seconds } } });
+    else updateUser({ ...user, cellReadings: [...user.cellReadings, { x: target.x, y: target.y, period, L: r.L, at }] });
+  }
   const t0 = useRef(0);
 
+  const location = useLocation();
+  const [initialRoute, setInitialRoute] = useState<{ from: number; to: number; period: Period } | null>(null);
   useEffect(() => {
     listTwins().then(setSaved).catch(() => setSaved([]));
+    // "Show on map" from My day: open that building with the route
+    const st = location.state as { open?: string; route?: { from: number; to: number; period: Period } } | null;
+    if (st?.open) {
+      setInitialRoute(st.route ?? null);
+      openSaved(st.open);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const step = (k: StepKey, s: StepState) => setSteps((prev) => ({ ...(prev ?? initSteps()), [k]: s }));
@@ -80,6 +105,7 @@ export default function Twin() {
     reset();
     setImage(ctx.getImageData(0, 0, c.width, c.height));
     setMeta((m) => ({ ...m, id: crypto.randomUUID() }));
+    setUser({ spots: [], readings: {}, cellReadings: [] });
   }
 
   function reset() {
@@ -195,6 +221,7 @@ export default function Twin() {
     const net = await unpackNetwork(t);
     reset();
     setMeta({ id: t.id, name: t.name, floor: t.floor });
+    setUser(await loadUserData(t.id));
     setPlan(img);
     setSpaces({ W: t.W, H: t.H, lab, regions: t.regions, scale: t.scale, provisional: t.labels, plan: img.data, timings: t.timings });
     setLabels(t.labels);
@@ -343,7 +370,11 @@ export default function Twin() {
             lab={twin.lab}
             spots={spots}
             onSpots={setSpots}
+            readings={readingsForModel}
+            cellReadings={cellReadingsForModel}
+            onReading={onReading}
             onEditPlan={() => setTab("edit")}
+            initialRoute={initialRoute}
           />
         </div>
       )}
