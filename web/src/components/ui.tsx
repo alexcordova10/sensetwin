@@ -119,8 +119,8 @@ export function LoadLegend({ className = "" }: { className?: string }) {
         ))}
       </div>
       <div className="flex justify-between text-sm text-muted">
-        <span>calmer · score 100</span>
-        <span>score 0 · more sensory load</span>
+        <span>calmer</span>
+        <span>more sensory load</span>
       </div>
     </div>
   );
