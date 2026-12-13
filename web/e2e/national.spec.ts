@@ -19,12 +19,13 @@ test("map loads, search finds TJHSST, profile shows score, range and sources", a
   await expect(page.getByText("What drives it")).toBeVisible();
 });
 
-test("a school in a pending state shows the wide range and says so", async ({ page }) => {
-  // 060000000000-style ids: pick the first California school from the search index
+test("schools outside Virginia have full profiles (every state is processed)", async ({ page }) => {
+  // first California school in the search index; its profile comes from a compressed detail file
   const rows = await (await page.request.get("/data/search/CA.json")).json();
   await page.goto(`/school/${rows[0][0]}`);
-  await expect(page.getByText("SenseTwin Score (processing pending)")).toBeVisible();
-  await expect(page.getByText(/hasn't been processed yet/)).toBeVisible();
+  await expect(page.getByText("SenseTwin Score (building level)")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("What drives it")).toBeVisible();
+  await expect(page.getByText(/processing pending/)).toHaveCount(0);
 });
 
 test("explain works in demo mode with a template summary, not labeled AI", async ({ page }) => {

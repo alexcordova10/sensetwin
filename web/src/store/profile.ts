@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { get, set } from "idb-keyval";
+import { markDirty } from "../lib/syncmark";
 import type { Weights } from "../lib/twin/model";
 
 /*
@@ -16,6 +17,7 @@ export const useProfile = create<State>((setState) => ({
   loaded: false,
   setProfile: (p) => {
     setState({ profile: p });
+    markDirty();
     return set("profile", p)
       .then(() => import("./account").then((m) => m.personalDataChanged()))
       .catch(() => undefined);

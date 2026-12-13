@@ -5,6 +5,7 @@
   all as one file; "Delete all my data" erases it here and the account's copy.
 */
 import { clear, entries, get, set } from "idb-keyval";
+import { markDirty } from "./syncmark";
 import acoustics from "../data/acoustics.json";
 import type { Period, Spot } from "./twin/model";
 
@@ -21,6 +22,7 @@ export async function loadUserData(twinId: string): Promise<TwinUserData> {
   }
 }
 export async function saveUserData(twinId: string, d: TwinUserData) {
+  markDirty(); // before writing: a reload mid-save must never let the account's older copy win
   await set(`user:${twinId}`, d);
   changed();
 }
@@ -46,7 +48,7 @@ export async function loadSchedule(): Promise<MySchedule> {
     return DEFAULT_SCHEDULE;
   }
 }
-export const saveSchedule = (s: MySchedule) => set("schedule", s).then(changed);
+export const saveSchedule = (s: MySchedule) => (markDirty(), set("schedule", s).then(changed));
 
 export const loadCalibration = async () => {
   try {
@@ -55,7 +57,7 @@ export const loadCalibration = async () => {
     return 100;
   }
 };
-export const saveCalibration = (v: number) => set("calibration", v).then(changed);
+export const saveCalibration = (v: number) => (markDirty(), set("calibration", v).then(changed));
 
 // ---- export / delete ----
 export async function exportAll(): Promise<Blob> {

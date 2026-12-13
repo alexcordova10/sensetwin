@@ -5,7 +5,7 @@ import path from "node:path";
 // Sound meter with Chromium's fake microphone (a steady test tone): live number appears, stop gives an average,
 // and the reading can be saved to a specific room + time of day in a building twin.
 const PLAN = path.resolve(import.meta.dirname, "../../tests/fixtures/floorplan/test_plan_used.png");
-test.use({ launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] }, permissions: ["microphone"] });
+test.use({ launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required", "--disable-audio-output"] }, permissions: ["microphone"] });
 
 // Replace the microphone with a steady 1 kHz test tone at half of full scale (sine RMS = 0.354 -> -9 dBFS,
 // A-weighting ~0 dB at 1 kHz), so the meter should read about -9 + 100 (default offset) = 91 dBA.

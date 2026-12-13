@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { del, get, keys, set } from "idb-keyval";
 import { useProfile, DEFAULT_PROFILE, type Profile } from "./profile";
 import { listTwins, loadTwin, saveTwin, type SavedTwin } from "../lib/twinstore";
+import { dirtySince, markClean, markDirty } from "../lib/syncmark";
 
 /*
   Accounts, in the browser.
@@ -176,30 +177,11 @@ export const useAccount = create<State>((setState, getState) => ({
 // The device remembers it has unsent changes, so a reload in that moment never loses them.
 export function personalDataChanged() {
   if (!useAccount.getState().account) return;
-  try {
-    localStorage.setItem(DIRTY, String(Date.now()));
-  } catch {
-    /* ignore */
-  }
+  markDirty();
   clearTimeout(timer);
   timer = setTimeout(() => useAccount.getState().push(), 1200);
 }
 
-const DIRTY = "st_unsynced_since";
-function dirtySince(): number | null {
-  try {
-    return Number(localStorage.getItem(DIRTY)) || null;
-  } catch {
-    return null;
-  }
-}
-function markClean() {
-  try {
-    localStorage.removeItem(DIRTY);
-  } catch {
-    /* ignore */
-  }
-}
 
 // Leaving or hiding the page: send any waiting changes now instead of in a second.
 if (typeof document !== "undefined") {

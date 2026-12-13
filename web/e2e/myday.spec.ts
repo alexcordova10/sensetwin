@@ -57,6 +57,14 @@ test("clap test, spots, save + reload, My day, delete all", async ({ page }, inf
   await page.getByLabel("Label").fill("Bench by the east stairs");
   await page.getByRole("button", { name: "Add spot" }).click();
   await expect(page.getByText(/Bench by the east stairs/).first()).toBeVisible();
+  // wait until the spot is written to this browser's storage (writes queue behind the building upload)
+  await expect.poll(() => page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((res) => { const r = indexedDB.open("keyval-store"); r.onsuccess = () => res(r.result); });
+    const keys: string[] = await new Promise((res) => { const q = db.transaction("keyval").objectStore("keyval").getAllKeys(); q.onsuccess = () => res(q.result as string[]); });
+    const k = keys.find((x) => String(x).startsWith("user:"));
+    if (!k) return 0;
+    return new Promise<number>((res) => { const q = db.transaction("keyval").objectStore("keyval").get(k); q.onsuccess = () => res(q.result?.spots?.length ?? 0); });
+  }), { timeout: 15_000 }).toBe(1);
 
   // Survives a reload
   await page.reload();

@@ -418,7 +418,8 @@ function Twin() {
         {twin && <Button variant="quiet" onClick={async () => { const t = await save(); if (t) downloadJson(t); }}>Download file</Button>}
         <Button variant="quiet" onClick={() => { reset(); setImage(null); }}>Start over</Button>
       </div>
-      {message && <p role="status" className="mb-3 text-accent">{message}</p>}
+      {/* fixed-height status line: progress messages never push the map down while you're tapping it */}
+      <p role="status" className="mb-3 text-accent min-h-6 truncate" title={message ?? undefined}>{message}</p>
       {(() => {
         const floors = saved.filter((s) => s.name === meta.name).sort((a, b) => a.floor.localeCompare(b.floor, undefined, { numeric: true }));
         return floors.length > 1 ? (

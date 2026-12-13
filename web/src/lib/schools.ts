@@ -84,9 +84,13 @@ export type SchoolDetail = {
 export async function loadSchool(id: string): Promise<SchoolDetail | null> {
   const st = stateOf(id);
   if (!st) return null;
-  const r = await fetch(`/data/detail/${st}/${id.slice(0, 7)}.json`);
+  // Profiles are grouped by the first 5 digits of the id and gzip-compressed (see pipeline/06_export_web.py).
+  const r = await fetch(`/data/detail/${st}/${id.slice(0, 5)}.json.gz`);
   if (!r.ok) return null;
-  const d = (await r.json()) as Record<string, SchoolDetail>;
+  let bytes = new Uint8Array(await r.arrayBuffer());
+  // Unpack in the browser, unless the server already did (gzip files start with the bytes 1f 8b).
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  const d = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, SchoolDetail>;
   return d[id] ?? null;
 }
 
