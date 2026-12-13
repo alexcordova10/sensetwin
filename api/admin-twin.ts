@@ -10,12 +10,13 @@ import { audit } from "./_lib/usage.js";
   chunks small enough for the database, and never shown to other users, logged, or committed to git.
     GET  /api/admin-twin           -> list [{ id, name, floor, updatedAt }]
     GET  /api/admin-twin?id=...    -> the twin file (same JSON as "Download my building")
-    PUT  /api/admin-twin           -> { id, name, floor, file } save/replace
+    PUT  /api/admin-twin           -> { id, name, floor, part, parts, data } save/replace, one piece per request
+                                      (building files are several MB; each piece is encrypted on its own)
     POST /api/admin-twin {delete}  -> remove
 */
 
-const CHUNK = 700_000; // characters per stored piece (the database limits single values to about 1 MB)
-const MAX_FILE = 4_000_000; // Vercel request body limit is ~4.5 MB
+const MAX_PART = 520_000; // characters per piece: encrypted + base64 it stays under the database's ~1 MB value limit
+const MAX_PARTS = 40; // up to ~20 MB per building
 type Meta = { id: string; name: string; floor: string; updatedAt: string; chunks: number };
 const listKey = "admintwin:list";
 const metaKey = (id: string) => `admintwin:meta:${id}`;
@@ -35,23 +36,28 @@ export const GET = handle(async (req) => {
   if (!id) return json({ twins: (await list()).map(({ chunks: _c, ...m }) => m) });
   const meta = await store().get<Meta>(metaKey(safeId(id)));
   if (!meta) throw new HttpError(404, "Not found.");
-  let sealedText = "";
-  for (let i = 0; i < meta.chunks; i++) sealedText += (await store().get<string>(chunkKey(meta.id, i))) ?? "";
-  const file = unseal(JSON.parse(sealedText) as Sealed);
+  let file = "";
+  for (let i = 0; i < meta.chunks; i++) {
+    const piece = await store().get<Sealed>(chunkKey(meta.id, i));
+    if (!piece) throw new HttpError(500, "This building's saved file is incomplete. Save it again.");
+    file += unseal(piece);
+  }
   return new Response(file, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 });
 
 export const PUT = handle(async (req) => {
   await requireAdmin(req);
-  const body = (await readJson(req, MAX_FILE + 2000)) as { id?: unknown; name?: unknown; floor?: unknown; file?: unknown };
+  const body = (await readJson(req, MAX_PART + 2000)) as { id?: unknown; name?: unknown; floor?: unknown; part?: unknown; parts?: unknown; data?: unknown };
   const id = safeId(body.id);
-  if (typeof body.file !== "string" || !body.file.startsWith("{")) throw new HttpError(400, "Missing building file.");
-  const sealedText = JSON.stringify(seal(body.file));
+  const part = Number(body.part), parts = Number(body.parts);
+  if (!Number.isInteger(parts) || parts < 1 || parts > MAX_PARTS || !Number.isInteger(part) || part < 0 || part >= parts) throw new HttpError(400, "Bad piece number.");
+  if (typeof body.data !== "string" || body.data.length > MAX_PART || (part === 0 && !body.data.startsWith("{"))) throw new HttpError(400, "Missing building data.");
+  await store().set(chunkKey(id, part), seal(body.data));
+  if (part < parts - 1) return json({ ok: true, received: part });
+  // last piece: publish the new version (pieces from an older, longer version are removed)
   const old = await store().get<Meta>(metaKey(id));
-  const chunks = Math.ceil(sealedText.length / CHUNK);
-  for (let i = 0; i < chunks; i++) await store().set(chunkKey(id, i), sealedText.slice(i * CHUNK, (i + 1) * CHUNK));
-  for (let i = chunks; i < (old?.chunks ?? 0); i++) await store().del(chunkKey(id, i));
-  const meta: Meta = { id, name: String(body.name ?? "Building").slice(0, 120), floor: String(body.floor ?? "1").slice(0, 20), updatedAt: new Date().toISOString(), chunks };
+  for (let i = parts; i < (old?.chunks ?? 0); i++) await store().del(chunkKey(id, i));
+  const meta: Meta = { id, name: String(body.name ?? "Building").slice(0, 120), floor: String(body.floor ?? "1").slice(0, 20), updatedAt: new Date().toISOString(), chunks: parts };
   await store().set(metaKey(id), meta);
   await store().set(listKey, [...(await list()).filter((m) => m.id !== id), meta]);
   await audit(req, "admin_twin_saved");

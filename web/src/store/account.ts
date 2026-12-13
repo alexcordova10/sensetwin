@@ -159,7 +159,9 @@ export async function pushAdminTwin(id: string) {
   if (useAccount.getState().account?.role !== "admin") return;
   const t = await loadTwin(id);
   if (!t) return;
-  await api("PUT", { id: t.id, name: t.name, floor: t.floor, file: JSON.stringify(t) }, "/api/admin-twin", "admin");
+  const file = JSON.stringify(t), size = 500_000, parts = Math.ceil(file.length / size);
+  for (let i = 0; i < parts; i++)
+    await api("PUT", { id: t.id, name: t.name, floor: t.floor, part: i, parts, data: file.slice(i * size, (i + 1) * size) }, "/api/admin-twin", "admin");
 }
 
 useAccount.getState().refresh();

@@ -92,7 +92,11 @@ describe("team admin account + demo buildings", () => {
   it("stores a large building encrypted in chunks; only the admin can read it", async () => {
     const jar = await adminJar();
     const file = JSON.stringify({ version: 1, plan: "x".repeat(1_500_000) });
-    expect((await twinPut(req("PUT", { id: "tj-floor-1", name: "TJHSST", floor: "1", file }, jar, undefined, "/api/admin-twin"))).status).toBe(200);
+    const size = 500_000, parts = Math.ceil(file.length / size);
+    for (let i = 0; i < parts; i++)
+      expect((await twinPut(req("PUT", { id: "tj-floor-1", name: "TJHSST", floor: "1", part: i, parts, data: file.slice(i * size, (i + 1) * size) }, jar, undefined, "/api/admin-twin"))).status).toBe(200);
+    // a piece that's too big is refused
+    expect((await twinPut(req("PUT", { id: "x", part: 0, parts: 1, data: "{" + "y".repeat(600_000) }, jar, undefined, "/api/admin-twin"))).status).toBe(413);
     expect((await store().keys("admintwin:chunk:*")).length).toBeGreaterThan(1);
     expect(JSON.stringify(await store().get("admintwin:chunk:tj-floor-1:0"))).not.toContain("xxxxxxxx");
     expect(await (await twinGet(req("GET", undefined, jar, undefined, "/api/admin-twin?id=tj-floor-1"))).text()).toBe(file);

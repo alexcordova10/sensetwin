@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SenseTwin Writer's Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1f2328; --muted:#5a6270; --line:#d6dbe1; --accent:#5b2148; --soft:#f6eef3; --teal:#2f7f7a; --tealsoft:#eaf5f3; --warn:#8a5a00; --warnsoft:#fff5df; }
+  @page { size: Letter; margin: 0.6in; }
+  html { font-size: 12pt; }
+  body { font-family: "Source Sans 3", system-ui, sans-serif; color: var(--ink); line-height: 1.45; margin: 0; background: #fff; }
+  h1, h2, h3 { font-family: "Fraunces", Georgia, serif; line-height: 1.15; color: var(--ink); }
+  h1 { font-size: 30pt; margin: 0 0 8pt; }
+  h2 { font-size: 20pt; margin: 0 0 10pt; padding-bottom: 4pt; border-bottom: 2px solid var(--accent); }
+  h3 { font-size: 14.5pt; margin: 12pt 0 5pt; }
+  h4 { font-size: 12.5pt; margin: 10pt 0 4pt; }
+  h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
+  .q > h3 + p, .q > h3 + p + p { break-before: avoid; }
+  .q { break-inside: auto; }
+  .qhead { break-inside: avoid; page-break-inside: avoid; }
+  p, li { font-size: 12pt; }
+  ul, ol { padding-left: 18pt; margin: 4pt 0 8pt; }
+  li { margin: 2pt 0; }
+  a { color: var(--accent); word-break: break-word; }
+  code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10.5pt; }
+  .section { break-before: page; }
+  .cover { height: 9.2in; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .kicker { font-size: 12pt; letter-spacing: .08em; text-transform: uppercase; color: var(--teal); font-weight: 700; }
+  .cover h1 { font-size: 44pt; margin-top: 10pt; }
+  .cover .bar { height: 8pt; display: flex; border-radius: 4pt; overflow: hidden; width: 3.2in; margin: 14pt 0; }
+  .cover .bar span { flex: 1; }
+  .meta { border-top: 1px solid var(--line); padding-top: 10pt; color: var(--muted); }
+  .meta p { margin: 3pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; font-size: 12pt; }
+  th, td { border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; padding: 5pt 6pt; }
+  th { background: #f3f5f7; font-weight: 700; }
+  tr { break-inside: avoid; }
+  td.small, .small { font-size: 12pt; color: var(--muted); }
+  .callout { border: 1.5px solid var(--teal); background: var(--tealsoft); border-radius: 6pt; padding: 8pt 11pt; margin: 8pt 0 10pt; break-inside: avoid; }
+  .callout .label { font-weight: 700; color: var(--teal); font-size: 11.5pt; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3pt; }
+  .callout p { margin: 4pt 0; }
+  .note { border-left: 4pt solid var(--warn); background: var(--warnsoft); padding: 7pt 11pt; margin: 8pt 0; break-inside: avoid; }
+  .key { border-left: 4pt solid var(--accent); background: var(--soft); padding: 7pt 11pt; margin: 8pt 0; break-inside: avoid; }
+  .q { margin-top: 18pt; padding-top: 10pt; border-top: 1px solid var(--line); }
+  .q h3 { margin-top: 0; font-size: 16pt; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt 14pt; }
+  .verify { color: var(--warn); font-weight: 600; font-size: 12pt; }
+  /* architecture diagram */
+  .arch { display: grid; grid-template-columns: 1fr 0.35in 1fr 0.35in 1fr; align-items: center; margin: 10pt 0; break-inside: avoid; }
+  .box { border: 1.5px solid var(--ink); border-radius: 6pt; padding: 7pt 9pt; background: #fff; }
+  .box h4 { margin: 0 0 4pt; font-family: "Fraunces", serif; }
+  .box ul { margin: 0; padding-left: 13pt; }
+  .box li { font-size: 12pt; margin: 1pt 0; }
+  .box.browser { border-color: var(--teal); background: var(--tealsoft); }
+  .box.server { border-color: var(--accent); background: var(--soft); }
+  .arrow { text-align: center; font-size: 18pt; color: var(--muted); }
+  .pipeline { margin-top: 8pt; border: 1.5px dashed var(--muted); border-radius: 6pt; padding: 7pt 9pt; }
+  .toc li { margin: 3pt 0; }
+  .wc { color: var(--muted); font-size: 12pt; }
+</style>
+</head>
+<body>
+
+<!-- 1. COVER -->
+<section class="cover">
+  <div>
+    <div class="kicker">Presidential AI Challenge (now "SI Challenge") · Team guide</div>
+    <h1>SenseTwin<br>Writer's Guide</h1>
+    <div class="bar"><span style="background:#e6f4ea"></span><span style="background:#b8e1c8"></span><span style="background:#80c9b2"></span><span style="background:#4fa9a9"></span><span style="background:#3b87a1"></span><span style="background:#3d6597"></span><span style="background:#3e4683"></span><span style="background:#2c2350"></span></div>
+    <p style="font-size:14pt; max-width:5.6in">Everything the team's narrative writer needs: the official rules, how to frame the problem, data you can cite, the full tech stack, how the AI works, and a sample response for every question judges ask.</p>
+  </div>
+  <div class="meta">
+    <p><strong>Live site:</strong> <a href="https://sensetwin.vercel.app">https://sensetwin.vercel.app</a></p>
+    <p><strong>Code:</strong> github.com/alexcordova10/sensetwin (private repository)</p>
+    <p><strong>Team:</strong> alexcordova10 (lead), doodlena, avnikhare3-hue</p>
+    <p><strong>Prepared:</strong> December 12, 2026 · Drafted with help from Claude Code. Rewrite everything in your own words (see "How to use this guide").</p>
+  </div>
+</section>
+
+<!-- 2. HOW TO USE + RULES -->
+<section class="section">
+  <h2>How to use this guide</h2>
+  <ol class="toc">
+    <li><strong>Read the rules</strong> below and confirm them against this year's official guidebook.</li>
+    <li><strong>Learn the framing</strong> ("Framing"): an under-addressed gap, not a crisis.</li>
+    <li><strong>Pick your data</strong> ("Data you can cite"). Every number has a source. Check each one before you use it.</li>
+    <li><strong>Understand the product</strong>: "The full tech stack" and "How the AI works".</li>
+    <li><strong>Draft each answer</strong> using the question-by-question section. The sample responses show the <em>level of detail</em> judges want. They are not text to paste.</li>
+    <li><strong>Credit everything</strong> and run the final checklist (last pages).</li>
+  </ol>
+
+  <div class="key">
+    <p><strong>The narrative must be team-authored.</strong> The official certification says the submission is original, and that all AI tools and all research are identified and credited. Use the sample responses to learn what a strong answer contains, then write your own in your own voice. Be open that Claude (in the app) and Claude Code (to help build the software and draft this guide) were used. Judges reward honesty about AI help.</p>
+  </div>
+
+  <h3>The official rules (and what we couldn't confirm yet)</h3>
+  <div class="note">
+    <p><strong>Check the current guidebook first.</strong> The only official question list we found online is the <em>Guidebook for Participation</em> dated <strong>August 26, 2025</strong> (2025–26 cycle). On <strong>September 29, 2026</strong> the program was renamed the <strong>Presidential SI Challenge</strong>. As of December 12, 2026, the official pages (orise.orau.gov/ai-challenge, ai.gov) don't yet show a 2026–27 guidebook, deadlines or track names. Get the current guidebook from ai.gov or our Supervising Adult and adjust this guide. If the program now says "SI", use the program's wording.</p>
+    <p><strong>Track name:</strong> "Trailblazer track" came from our internal brief and is <em>not</em> in the 2025 guidebook. SenseTwin fits <strong>Track II (Technical/implementation)</strong>, where you build an AI-powered solution. Confirm the current name.</p>
+  </div>
+
+  <h4>2025 guidebook requirements (Track II, high school)</h4>
+  <table>
+    <tr><th style="width:32%">Item</th><th>Rule</th></tr>
+    <tr><td>Submission file</td><td>One PDF, <strong>no more than 10 pages</strong>, no larger than <strong>50 MB</strong>, <strong>12-point font or larger</strong></td></tr>
+    <tr><td>Narrative</td><td>Team-authored, <strong>at least 500 words</strong>, clearly explains the project and <strong>cites the tools and primary sources</strong> used for the project <em>and</em> for preparing the narrative</td></tr>
+    <tr><td>Video (Track II)</td><td>A link to a <strong>single video, 4 minutes maximum</strong>. Shoot horizontally; keep it under about 300 MB; the subjects and content must be created by team members (someone else may film or edit)</td></tr>
+    <tr><td>Certification of Originality</td><td>Original content created for the Challenge; all AI tools identified and credited; all research and artifacts (maps, photos, etc.) identified and credited</td></tr>
+    <tr><td>Team</td><td>1–4 students in grades 9–12 plus one Supervising Adult, who handles registration, consent forms and submission</td></tr>
+  </table>
+</section>
+
+<!-- 3. FRAMING -->
+<section class="section">
+  <h2>Framing: an under-addressed issue, not a crisis</h2>
+  <p>Our story is calm and evidence-based. Sound sensitivity is common and well documented. The standards that exist are voluntary and mostly cover classrooms. The places students say are hardest (hallways at passing time, cafeterias, gyms) get much less attention. And families have no public way to see sensory conditions in a school before they walk in. That makes it a <strong>gap</strong> worth filling, not an emergency.</p>
+
+  <h3>The argument in four steps</h3>
+  <ol>
+    <li><strong>The need is common and documented.</strong> About 1 in 31 eight-year-olds at CDC monitoring sites are identified as autistic, and about 41% of autistic people currently experience decreased sound tolerance.</li>
+    <li><strong>Standards exist but are voluntary.</strong> ANSI/ASA S12.60 sets classroom limits (35 dBA background noise, 0.6 s echo for most classrooms), but it applies only where a code or district adopts it, and many classrooms that were measured don't meet it.</li>
+    <li><strong>Transitions get overlooked.</strong> Measured cafeteria lunches average around 80 dBA, and hallway breaks can exceed 80 dB, yet guidance and tools focus on classrooms.</li>
+    <li><strong>Nobody can see it.</strong> There's no public map of school sensory conditions and no easy way for a student to plan a calmer route. SenseTwin fills that gap with honest estimates, private building twins and calm routes.</li>
+  </ol>
+
+  <h3>Words to use and avoid</h3>
+  <table>
+    <tr><th style="width:50%">Avoid</th><th>Use instead</th></tr>
+    <tr><td>"crisis", "epidemic", "emergency"</td><td>"under-addressed", "overlooked", "a gap"</td></tr>
+    <tr><td>"suffering", "victims", "struggling kids"</td><td>"students with sound sensitivity", "sensory-sensitive students"</td></tr>
+    <tr><td>"worst schools", "dangerous", "failing schools"</td><td>"where fixes could help most"</td></tr>
+    <tr><td>"measures", "proves", "exact"; "cures", "diagnoses"</td><td>"estimates, not measurements", "a likely range"; "a planning aid"</td></tr>
+    <tr><td>"no one cares about this"; speaking for autistic students</td><td>"there's no easy way to see this today"; "many autistic students report…" with a citation</td></tr>
+  </table>
+</section>
+
+<!-- 4. DATA -->
+<section class="section">
+  <h2>Data you can cite</h2>
+  <p class="verify">Every row: verify against the original source before submitting. Quote numbers exactly as the source states them.</p>
+  <table>
+    <tr><th style="width:28%">Claim</th><th style="width:18%">Number</th><th>Source and notes</th></tr>
+    <tr><td>Autism prevalence</td><td>32.2 per 1,000 (about 1 in 31) 8-year-olds, 2022</td><td>CDC, MMWR Surveill Summ 2025;74(SS-2). <a href="https://www.cdc.gov/mmwr/volumes/74/ss/ss7402a1.htm">cdc.gov/mmwr/volumes/74/ss/ss7402a1.htm</a>. 16 ADDM sites; <em>not a national estimate</em>. Say "at CDC monitoring sites".</td></tr>
+    <tr><td>Autistic students in U.S. schools</td><td>13% of 7.5 million IDEA students (≈975,000)</td><td>NCES Condition of Education, Students With Disabilities (updated May 2024), school year 2022–23; 7.5 million = 15% of public school students. <a href="https://nces.ed.gov/programs/coe/indicator/cgg/students-with-disabilities">nces.ed.gov/programs/coe/indicator/cgg/students-with-disabilities</a>. The ≈975,000 is our multiplication; say so or use "about 1 million".</td></tr>
+    <tr><td>Decreased sound tolerance in autistic people</td><td>41.42% now (95% CI 37.23–45.84); 60.58% lifetime (50.37–69.76)</td><td>Williams, Suzman &amp; Woynaroski (2021), meta-analysis. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8349927">pmc.ncbi.nlm.nih.gov/articles/PMC8349927</a></td></tr>
+    <tr><td>Hearing-related issues in class</td><td>88% of autistic adolescents surveyed</td><td>Howe &amp; Stagg (2016). <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4969808">pmc.ncbi.nlm.nih.gov/articles/PMC4969808</a>. Medium confidence: small sample.</td></tr>
+    <tr><td>Classroom acoustics standard</td><td>35 dBA max background noise; 0.6 s max echo (rooms under 10,000 ft³)</td><td>ANSI/ASA S12.60, as quoted by Brill (2018), <em>Acoustics Today</em> 14(3). <a href="https://acousticstoday.org/wp-content/uploads/2018/09/Building-a-Sound-Future-for-Students-Considering-the-Acoustics-in-Occupied-Active-Classrooms-Laura-C.-Brill.pdf">acousticstoday.org (Brill 2018 PDF)</a></td></tr>
+    <tr><td>The standard is voluntary</td><td>Voluntary unless referenced by a code or regulation</td><td>Armstrong: <a href="https://www.armstrong.com/en-us/articles/classroom-acoustics-ansi-standard.html">armstrong.com (classroom acoustics ANSI standard)</a>. ANSI: use of American National Standards is voluntary.</td></tr>
+    <tr><td>Classrooms over the noise limit</td><td>29 of 36 unoccupied classrooms over 35 dBA</td><td>Nelson, Smaldino, Erler &amp; Garstecki (2007/2008), <em>J. Educational Audiology</em> 14. <a href="https://www.edaud.org/assets/docs/2-article-07-08.pdf">edaud.org (PDF)</a></td></tr>
+    <tr><td>Classrooms meeting guidelines</td><td>Only 2 of 32 met both noise and echo guidelines</td><td>Knecht et al. study, reported by Ohio State (1999). <a href="https://news.osu.edu/many-classrooms-have-bad-acoustics-that-inhibit-learning/">news.osu.edu</a>. Older study; say the year.</td></tr>
+    <tr><td>Cafeteria noise at lunch</td><td>79.7 dBA average (70–84)</td><td>Graziose et al. (2019), 20 U.S. elementary schools. <a href="https://europepmc.org/article/MED/30711485">europepmc.org/article/MED/30711485</a></td></tr>
+    <tr><td>Hallway noise at breaks</td><td>83.3 dB</td><td>Hadzi-Nikolova et al. (2013), <em>Archives of Acoustics</em> 38(2). <a href="https://www.czasopisma.pan.pl//Content/101526/PDF/15-paper.pdf">czasopisma.pan.pl (PDF)</a>. <strong>Non-U.S. schools</strong>: say so.</td></tr>
+    <tr><td>Classroom echo, and links to learning</td><td>216 classrooms; echo 0.47 s (0.29–0.84)</td><td>Brill &amp; Wang (2021), <em>Frontiers in Built Environment</em>, Iowa/Nebraska. Higher sound levels correlated with lower math achievement (correlation, not proof of cause). <a href="https://www.frontiersin.org/journals/built-environment/articles/10.3389/fbuil.2021.688395/full">frontiersin.org</a></td></tr>
+    <tr><td>Fixes work</td><td>Echo cut from 1.11 s to 0.39 s</td><td>Ghazanfar (2021) thesis: acoustic treatment in an intervention study with autistic students. <a href="https://etheses.whiterose.ac.uk/id/eprint/33256/">etheses.whiterose.ac.uk</a></td></tr>
+  </table>
+  <p class="small">More: our full evidence table (198 rows, every row marked "needs human check") is on the site's <strong>How it works</strong> page and in <code>data/evidence/evidence.csv</code>.</p>
+</section>
+
+<!-- 5. TECH STACK -->
+<section class="section">
+  <h2>The full tech stack</h2>
+  <div class="arch">
+    <div class="box browser"><h4>Your browser</h4><ul><li>School map</li><li>Building twin</li><li>Computer-vision worker (OpenCV.js)</li><li>Routing worker (A*)</li><li>Sound meter (Web Audio)</li><li>Floor plans stay here</li></ul></div>
+    <div class="arrow">⇄</div>
+    <div class="box server"><h4>Vercel Functions</h4><ul><li>Claude proxy (budget, caps)</li><li>Accounts (encrypted)</li><li>Admin settings</li><li>Team demo building</li></ul></div>
+    <div class="arrow">⇄</div>
+    <div class="box"><h4>Services</h4><ul><li>Claude API (Anthropic)</li><li>Upstash Redis (encrypted data, usage)</li></ul></div>
+  </div>
+  <div class="pipeline"><strong>Offline data pipeline (Python):</strong> public data (NCES, BTS noise map, Overture buildings) → per-school estimates with ranges → static map tiles and data files served with the site.</div>
+
+  <table>
+    <tr><th style="width:22%">Area</th><th>What we used, and what for</th></tr>
+    <tr><td>Front end</td><td>Vite 8, React 18, TypeScript, React Router 7, Zustand (state), Tailwind CSS v4, Radix UI (accessible controls), Recharts (charts)</td></tr>
+    <tr><td>Maps</td><td>MapLibre GL 6, PMTiles (one file of map tiles), OpenFreeMap base map, tiles built with tippecanoe</td></tr>
+    <tr><td>Computer vision</td><td>OpenCV.js 5 in a Web Worker: finds rooms, hallways and doorways on an evacuation map. Ported from a Python OpenCV tool, with golden "identical output" tests to prove both give the same result</td></tr>
+    <tr><td>Physics</td><td>Sabine/Eyring reverberation (echo), A-weighting, Monte Carlo with 500 seeded draws for ranges, smooth logistic scoring curves</td></tr>
+    <tr><td>Routing</td><td>A* search with a typed binary heap, penalty arrays, hallway-only rules, calm routes capped at +35% / +15 m over the shortest, alternatives, blocking a hallway</td></tr>
+    <tr><td>Audio</td><td>Web Audio API, fft.js (FFT), IEC 61672 A-weighting, Schroeder backward integration for the clap-test echo time. On the device only; audio is never stored</td></tr>
+    <tr><td>Generative AI</td><td>Claude API: Claude Sonnet 5.5 (floor plan labels, planning assistant with tool use) and Claude Haiku 5.5 (profile from your own words, school explanations). Structured JSON outputs, prompt caching; the assistant's tools run in the user's browser</td></tr>
+    <tr><td>Server</td><td>Vercel Functions (TypeScript), Upstash Redis, AES-256-GCM encryption, bcrypt password hashing, JWT HttpOnly session cookies, double-submit CSRF protection, rate limits and lockouts, monthly AI budget and daily caps</td></tr>
+    <tr><td>Accounts</td><td>Email + password, 13+. Profile, schedule, spots, readings and calibration sync encrypted. Floor plans never sync, except the team's TJ demo building on the admin account (encrypted, admin-only)</td></tr>
+    <tr><td>Data pipeline</td><td>Python 3.12, NumPy, OpenCV, rasterio/GDAL, DuckDB (spatial + httpfs) on Overture Maps, pyroomacoustics for validation. Data: NCES EDGE 2024–25, BTS National Transportation Noise Map 2022, Overture buildings, NoiseCapture</td></tr>
+    <tr><td>Testing &amp; CI</td><td>Vitest (about 100 unit tests), Playwright browser tests (desktop + phone), pytest, private routing audits on our TJ twin, GitHub Actions with a secret scan, Lighthouse accessibility 96–100</td></tr>
+    <tr><td>Hosting</td><td>Vercel (site and functions), GitHub (code)</td></tr>
+  </table>
+</section>
+
+<section style="margin-top:16pt">
+  <h2>Key terms in plain words</h2>
+  <table>
+    <tr><th style="width:24%">Term</th><th>Meaning</th></tr>
+    <tr><td>SenseTwin Score</td><td>0–100, <strong>higher = calmer</strong>. It's 100 minus a "sensory load" built from noise, echo and crowding. A fix <em>raises</em> the score.</td></tr>
+    <tr><td>Digital twin</td><td>A computer model of a real building: rooms, hallways and doors, with estimated noise, echo and crowding for class time, passing periods and lunch.</td></tr>
+    <tr><td>Monte Carlo</td><td>Running the calculation 500 times with inputs drawn from their likely ranges, so we report a range instead of one fake-precise number.</td></tr>
+    <tr><td>RT60 / echo</td><td>How long a sound takes to fade by 60 dB. Classrooms should be about 0.6 s or less; gyms can be several seconds.</td></tr>
+    <tr><td>dBA</td><td>Decibels weighted to match human hearing. +10 dBA sounds about twice as loud.</td></tr>
+    <tr><td>A* routing</td><td>A classic search algorithm that finds the best path on a map, here using hallway "cost" that includes noise and crowding.</td></tr>
+  </table>
+
+  <h3>What SenseTwin does (current product)</h3>
+  <ul>
+    <li><strong>School map:</strong> every U.S. public school (about 94,600) with a SenseTwin Score, a likely range and sources. Virginia (1,850 schools) is fully processed; other states are being processed.</li>
+    <li><strong>School profiles:</strong> what drives the score, inputs with source tags, "Explain this school", and ideas for where fixes could help most.</li>
+    <li><strong>My building:</strong> turn an evacuation map into a private twin; explore, plan calm routes, mark spots, take sound readings.</li>
+    <li><strong>My day:</strong> bell schedules (TJ Anchor/Blue/Red days or your own) → a calm route for every class change.</li>
+    <li><strong>Sound meter:</strong> live dBA on a phone with a walkthrough and calibration; readings save to a room and time of day.</li>
+    <li><strong>Profile, planning assistant, fix planner:</strong> personal weights, AI planning with our own tools, and free fixes first, then benefit per dollar.</li>
+    <li><strong>How it works and Privacy</strong> pages. Free accounts are needed for personal features. The demo school is TJHSST (Thomas Jefferson High School for Science and Technology).</li>
+  </ul>
+</section>
+
+<!-- 6. HOW THE AI WORKS -->
+<section class="section">
+  <h2>How the AI works (plain language)</h2>
+  <h3>Classical AI and computing</h3>
+  <ul>
+    <li><strong>Computer vision</strong> reads an evacuation map: it separates walls from open space, finds rooms and hallways, and detects doorways, all in the browser.</li>
+    <li><strong>Search / pathfinding (A*)</strong> finds calm routes that use only hallways, lobbies and doorways, never cutting through classrooms, gyms or the cafeteria.</li>
+    <li><strong>Simulation</strong> estimates noise, echo and crowding with room-acoustics physics, 500 times per estimate, to get honest ranges.</li>
+  </ul>
+  <h3>Generative AI (Claude)</h3>
+  <table>
+    <tr><th style="width:28%">Feature</th><th>What Claude does, and the guardrails</th></tr>
+    <tr><td>Floor plan label reader</td><td>Reads room names on the map image. A size sanity check catches impossible labels; the user reviews and edits labels in the editor. Optional: users can label by hand.</td></tr>
+    <tr><td>Sensory profile</td><td>Turns a student's own words ("packed hallways overwhelm me") into settings. Claude writes one sentence back and <strong>the user confirms</strong> before anything changes. Sliders work without AI.</td></tr>
+    <tr><td>Explain this school</td><td>Writes a short plain-language summary using <em>only</em> the school's data. Cached per school; a template summary appears if AI is off.</td></tr>
+    <tr><td>Planning assistant</td><td>Answers questions like "We have $15,000 for TJHSST, what first?" by calling SenseTwin's own tools (search, school data, fix planner, routes). <strong>Every number comes from a tool result</strong>; at most 10 tool calls per question.</td></tr>
+  </table>
+  <h3>Responsible-AI design choices</h3>
+  <ul>
+    <li><strong>Estimates, not measurements</strong>: a banner on every page; ranges, not single numbers.</li>
+    <li><strong>Source label on every number</strong>: public data, simulated, literature, assumption, from floor plan, or your reading.</li>
+    <li><strong>AI text is marked "AI-generated"</strong>, and every AI feature has a no-AI fallback.</li>
+    <li><strong>User confirmation</strong> before AI changes anything personal.</li>
+    <li><strong>Privacy</strong>: floor plans stay on the device; sound is analyzed and thrown away; the API key stays on the server, encrypted.</li>
+    <li><strong>Cost and abuse controls</strong>: a monthly budget, daily caps per visitor, and an admin page to turn features off.</li>
+    <li><strong>Respectful framing</strong>: "where fixes could help most", never "worst schools".</li>
+  </ul>
+</section>
+
+<!-- 7. QUESTIONS -->
+<section class="section">
+  <h2>Question by question (Track II)</h2>
+  <p>These are the Track II questions from the 2025 guidebook, word for word. For each one you'll find what judges look for, the facts to use, a sample response and pitfalls. Sample responses run about 150 words. Yours can be longer, but keep the whole narrative inside the 10-page PDF.</p>
+  <div class="note"><p>Sample responses are <strong>models</strong>. Write your own version in your own words. Keep the specific numbers, and check each one against the source or our validation report.</p></div>
+</section>
+
+<section class="q">
+  <div class="qhead"><h3>a. What community problem are you solving, and who benefits?</h3>
+  <p><strong>Judges look for:</strong> a specific, real problem; who's affected; evidence; a local connection.</p>
+  <p><strong>Key facts:</strong> 1 in 31 (CDC sites); ~41% decreased sound tolerance (Williams 2021); 35 dBA standard is voluntary; cafeterias ~80 dBA (Graziose 2019); no public tool exists. Beneficiaries: students with sound sensitivity, families, teachers, principals.</p></div>
+  <div class="callout"><div class="label">Sample response</div>
+  <p>Many students find the loudest parts of school aren't in class. They're in the hallway at the bell, the cafeteria at lunch and the echoing gym. This matters most for students with sound sensitivity: a 2021 meta-analysis found about 41% of autistic people currently experience decreased sound tolerance, and the CDC now identifies about 1 in 31 eight-year-olds at its monitoring sites as autistic. The U.S. classroom acoustics standard (35 dBA background noise) is voluntary, and measured school cafeterias average around 80 dBA. Yet there's no easy way for a student, family or principal to see sensory conditions in a building, or to plan around them. We built SenseTwin to fill that gap. It estimates a SenseTwin Score for every U.S. public school, lets a student build a private "digital twin" of their own school, and plans calm routes between classes. It helps students and families plan, and helps schools see where fixes could help most, starting with our own school, TJHSST.</p></div>
+  <p><strong>Pitfalls:</strong> crisis language; claiming we measure schools; speaking for autistic students without a source.</p>
+</section>
+
+<section class="q">
+  <div class="qhead"><h3>b. What AI methods, tools, or platforms did you use?</h3>
+  <p><strong>Judges look for:</strong> specific tools, why each was chosen, and both "classical" and generative AI.</p>
+  <p><strong>Key facts:</strong> OpenCV computer vision; A* search; Monte Carlo simulation; Claude Sonnet 5.5 and Haiku 5.5 via the Claude API; tool use; structured outputs; Claude Code for development.</p></div>
+  <div class="callout"><div class="label">Sample response</div>
+  <p>SenseTwin combines three kinds of AI. First, <strong>computer vision</strong>: we use OpenCV, running in the browser, to read a school evacuation map and find rooms, hallways and doorways. Second, <strong>search and simulation</strong>: an A* pathfinding algorithm plans routes through hallways only, and a physics simulation estimates noise, echo and crowding 500 times with different inputs, so every estimate comes with a range. Third, <strong>generative AI</strong>: through the Claude API, Claude Sonnet 5.5 reads room labels on floor plans and powers a planning assistant that calls our own tools, and Claude Haiku 5.5 turns a student's own description ("packed hallways overwhelm me") into profile settings they confirm. We built the site with React and TypeScript, host it on Vercel, and processed national data with Python, DuckDB and GDAL. We also used Claude Code as a coding assistant while building, and we credit it in our certification.</p></div>
+  <p><strong>Pitfalls:</strong> a list of tool names with no purpose; leaving out Claude Code; calling everything "machine learning". We don't train our own model, so don't claim we did.</p>
+</section>
+
+<section class="q">
+  <div class="qhead"><h3>c. How does the AI component work in your solution?</h3>
+  <p><strong>Judges look for:</strong> a clear walkthrough from input to output; where AI starts and stops; human control.</p>
+  <p><strong>Key facts:</strong> evacuation map → computer vision → (optional) Claude labels → user edits → twin → physics → routes. Assistant tools run in the browser; every number comes from tools; max 10 tool calls.</p></div>
+  <div class="callout"><div class="label">Sample response</div>
+  <p>A student uploads their school's evacuation map. Computer vision in the browser finds walls, rooms, hallways and doors in about three seconds, which gives a first "twin". If the student chooses, Claude reads the room names on the map. A size check rejects impossible labels (like a whole hallway called "classroom"), and the student can fix anything in an editor. Then our physics model estimates noise, echo and crowding for each room and hallway during class time, passing periods and lunch, and turns them into a SenseTwin Score from 0 to 100, where higher is calmer. A* search finds calm routes that only use hallways and are at most 35% longer than the shortest. For planning, the assistant doesn't invent numbers: Claude decides which of our tools to call (school data, fix planner, routes), the tools run in the user's browser, and Claude must answer from their results, with at most 10 tool calls per question.</p></div>
+  <p><strong>Pitfalls:</strong> implying Claude computes the scores (it doesn't); skipping the human-review step.</p>
+</section>
+
+<section class="q">
+  <div class="qhead"><h3>d. What challenges did you face during development, and how did you address them?</h3>
+  <p><strong>Judges look for:</strong> real problems, how you found them, what you changed, and what you learned. Honesty about mistakes scores well.</p></div>
+  <table>
+    <tr><th style="width:46%">Challenge</th><th>What we did</th></tr>
+    <tr><td>The map loaded blank (the map library's background worker failed)</td><td>Fixed it, and added a test that checks school dots actually render</td></tr>
+    <tr><td>Porting computer vision from Python to the browser had to match exactly</td><td>Found a hidden 8-connectivity setting; golden "identical output" tests</td></tr>
+    <tr><td>Shadows on the TJ photo hid a whole wing</td><td>Added lighting flattening</td></tr>
+    <tr><td>Claude labeled TJ's whole hallway system as a classroom (a room number sat nearby): only 28 of 99 rooms reachable</td><td>Size sanity check → 91 of 98 reachable</td></tr>
+    <tr><td>Fix planner overstated staggered passing periods (−11 points) by applying hallway crowding to the whole day</td><td>Counted it only during passing periods: about +3.7 SenseTwin Score points at TJ</td></tr>
+    <tr><td>Route search too slow (215 ms)</td><td>Typed heap + reusable buffers: ~27 ms, identical routes</td></tr>
+    <tr><td>Phone microphones aren't calibrated</td><td>Calibration step; readings labeled "uncalibrated"</td></tr>
+    <tr><td>Floor plans are a school-safety risk</td><td>Kept them on the user's device</td></tr>
+    <tr><td>"Sensory Load" (higher = worse) confused people</td><td>Renamed to SenseTwin Score (higher = calmer) after a teammate's feedback</td></tr>
+  </table>
+  <div class="callout"><div class="label">Sample response</div>
+  <p>Our hardest bugs taught us the most. When we first tried Claude on our school's floor plan, it read a room number printed in a hallway and labeled the entire hallway system as a classroom, so only 28 of 99 rooms could be reached. We added a size sanity check that rejects labels that don't fit a space's shape, and reachability rose to 91 of 98. Live testing caught another mistake: our fix planner credited staggered passing periods with an 11-point improvement because it applied the hallway benefit to the whole day. We corrected it to count only passing periods (about +3.7 points at TJ). We also had to make our computer vision give identical results in Python and the browser, which came down to one hidden pixel-connectivity setting. And we faced a design challenge: real floor plans are a school-safety risk, so they never leave the user's device.</p></div>
+  <p><strong>Pitfalls:</strong> challenges with no fix; hiding mistakes. The overstated benefit is a strength to share.</p>
+</section>
+
+<section class="q">
+  <div class="qhead"><h3>e. In what way is your solution creative or innovative in how it applies AI technologies?</h3>
+  <p><strong>Judges look for:</strong> what's new compared to existing tools; a clever combination; thoughtful limits.</p>
+  <p><strong>Key facts:</strong> two scales (every school + room by room); AI grounded in tools; private twins from evacuation maps; ranges on everything; calm routes plus "leave 2–3 minutes early" accommodation comparisons.</p></div>
+  <div class="callout"><div class="label">Sample response</div>
+  <p>Most noise tools measure one room at a time, and most school maps say nothing about sensory conditions. SenseTwin connects two scales: a national map that estimates every U.S. public school from public data, and a private room-by-room twin built from a school's own evacuation map. We use AI where it's strongest and keep it accountable. Computer vision turns a paper map into a model in seconds. Physics simulation gives every number a range instead of false precision. Claude works as a planner that must call our tools, so its answers are grounded in our data rather than its memory. The result is something a student can actually use: a calm route for every class change, a quiet spot near each class, and evidence ("leaving 2–3 minutes early would cut time in high-load hallways") to bring to a 504 or IEP conversation.</p></div>
+  <p><strong>Pitfalls:</strong> "first ever" claims you can't prove; buzzwords instead of specifics.</p>
+</section>
+
+<section class="q">
+  <div class="qhead"><h3>f. How did you test or verify the accuracy of any AI-generated content, outputs, or predictions? How accurate did you find the outputs to be?</h3>
+  <p><strong>Judges look for:</strong> concrete tests, real numbers, honest limits.</p></div>
+  <table>
+    <tr><th style="width:48%">Check</th><th>Result</th></tr>
+    <tr><td>Echo formulas vs pyroomacoustics library</td><td>Match (classroom Sabine 0.513 s vs 0.513 s)</td></tr>
+    <tr><td>Simulated classroom echo vs 216 measured U.S. classrooms</td><td>Inside the published range in 100% of draws</td></tr>
+    <tr><td>Two readings of the national noise map</td><td>Same noise band for 89.4% of 1,850 Virginia schools</td></tr>
+    <tr><td>Phone measurements (NoiseCapture) vs noise map</td><td>Only loose agreement (rank correlation 0.11): phones record all sound for minutes; the map models 24-hour traffic noise</td></tr>
+    <tr><td>Ranking stability</td><td>Median rank correlation 0.776 between random draws; 170 VA schools stable in the top fifth; 397 too uncertain to call</td></tr>
+    <tr><td>Routing audit on the TJ twin</td><td>1,200 of 1,200 trips hallway-only; 0 cut-throughs; 0 calm routes over the length cap</td></tr>
+    <tr><td>Sound meter</td><td>Known 1 kHz test tone reads exactly the expected 91 dBA; synthetic clap test measured 1.2 s for a 1.2 s target</td></tr>
+    <tr><td>Planning assistant</td><td>Tests check every number comes from tool results</td></tr>
+    <tr><td>AI floor plan labels</td><td>Size sanity rule + user review and editing</td></tr>
+    <tr><td><strong>Not yet validated</strong></td><td>Room-level estimates vs real measurements (planned at TJ, with permission)</td></tr>
+  </table>
+  <div class="callout"><div class="label">Sample response</div>
+  <p>We tested each part against something independent. Our echo calculations match the pyroomacoustics library exactly for a test classroom (0.513 s both ways), and our simulated classrooms fall inside the range measured in 216 real U.S. classrooms in every draw. On the national map, two different ways of reading the federal noise map agree for 89.4% of Virginia schools. One check was humbling: crowd-sourced phone measurements only loosely matched the noise map (rank correlation 0.11). We report that openly, because phones record all nearby sound for a few minutes while the map models 24-hour traffic noise. Our routing audit on TJ's twin kept 1,200 of 1,200 trips in hallways, and our sound meter reads a known test tone at exactly the expected level. What we haven't validated yet is room-by-room accuracy, so our next step is measuring rooms at TJ with permission.</p></div>
+  <p><strong>Pitfalls:</strong> claiming "accurate" without numbers; hiding the 0.11 result. Honesty here builds trust.</p>
+</section>
+
+<section class="q">
+  <div class="qhead"><h3>g. How did working on this project deepen the team's understanding of AI technologies and their appropriate and responsible use?</h3>
+  <p><strong>Judges look for:</strong> specific lessons about AI's limits, privacy, honesty and human oversight.</p></div>
+  <div class="callout"><div class="label">Sample response</div>
+  <p>We learned that AI is most useful when it has to show its work. Early on, Claude confidently mislabeled a hallway as a classroom, which taught us to add checks and let people review every AI label. For the planning assistant, we made a rule that every number must come from one of our tools, not from the model's memory, and we mark AI-written text as "AI-generated". We also learned that responsible AI is about more than accuracy. Floor plans can be a safety risk, so they stay on the user's device. Sensory needs are personal, so the AI only suggests profile settings and the student confirms them. And our scores are estimates, so every number shows its source and a range. Using Claude Code to help build the software also showed us the value of tests: we only trusted a change after the tests passed.</p></div>
+  <p><strong>Pitfalls:</strong> generic statements ("AI is powerful but has risks") without examples from our project.</p>
+</section>
+
+<section class="q">
+  <div class="qhead"><h3>h. What did you learn from working on this project?</h3>
+  <p><strong>Judges look for:</strong> growth: technical skills, research skills, teamwork, empathy for users.</p></div>
+  <div class="callout"><div class="label">Sample response</div>
+  <p>We learned acoustics we'd never seen in class: how echo time depends on a room's surfaces, why decibels add up the way they do, and why a phone microphone needs calibration. We learned to work with real public datasets covering about 94,600 schools, and how to turn uncertainty into honest ranges instead of single numbers. We learned to test: a blank map, a slow route search and an overstated fix benefit were all caught by tests or careful checking. Most of all, we learned to design for the people who'll use it. When a teammate said "higher score = worse" was confusing, we switched to a SenseTwin Score where higher means calmer. And we learned that the most helpful framing was calm and practical: this is an overlooked problem with practical fixes, many of them free.</p></div>
+  <p><strong>Pitfalls:</strong> repeating answer (g); list-only answers. Reflect.</p>
+</section>
+
+<section class="q">
+  <div class="qhead"><h3>i. Is there anything else you would like to share about your project?</h3>
+  <p><strong>Use it for:</strong> next steps, community connection, an invitation to try it.</p></div>
+  <div class="callout"><div class="label">Sample response</div>
+  <p>SenseTwin is live at sensetwin.vercel.app and free to use. Next, with our school's permission, we plan to collect sound readings in TJ's hallways, cafeteria and classrooms to check our room estimates against real measurements. We also want a facilities expert to check our fix costs, which are marked "ESTIMATE – verify", and someone to verify each row of our 198-row evidence table. We'd love for students with sound sensitivity to test it and tell us what helps. Our goal isn't to rank schools. It's to show where fixes could help most, many of them free, like staggered passing periods.</p></div>
+</section>
+
+<section class="q">
+  <h3>The two self-checks</h3>
+  <h4>"Is your written explanation clear, at least 500 words, and reflective of your journey?"</h4>
+  <ul>
+    <li>Aim for about 1,200–1,800 words. Use the questions as section headings so judges can find answers.</li>
+    <li>"Reflective" means telling what you tried, what went wrong, and what you changed (answers d, f, g, h).</li>
+    <li>Read it aloud; cut jargon or define it (see Key terms).</li>
+  </ul>
+  <h4>"Does your media (video, slides, app walkthrough) explain the project well and engage the viewer?"</h4>
+  <ul>
+    <li>Follow <code>docs/DEMO_SCRIPT.md</code> for the 4-minute video. Shoot horizontally, and narrate as if answering the questions ("Our solution is innovative because…").</li>
+    <li><strong>Use the synthetic sample floor plan, not TJ's real map, in any recorded or public video.</strong> Real floor plans are a safety risk if they spread.</li>
+    <li>Show the honesty features on screen: the "Estimates, not measurements" banner, source tags and ranges.</li>
+  </ul>
+</section>
+
+<!-- 8. CREDIT -->
+<section class="section">
+  <h2>Citing tools and crediting AI</h2>
+  <div class="grid2">
+    <div>
+      <h4>AI tools</h4>
+      <ul>
+        <li>Claude (Anthropic), via the Claude API, inside the app: floor plan labels, profile, explanations, planning assistant</li>
+        <li>Claude Code (Anthropic): helped build the software and draft this guide</li>
+      </ul>
+      <h4>Software</h4>
+      <ul>
+        <li>OpenCV / OpenCV.js, MapLibre GL, React, Vite</li>
+        <li>Vercel (hosting), Upstash (database)</li>
+        <li>DuckDB, GDAL, pyroomacoustics</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Data</h4>
+      <ul>
+        <li>NCES EDGE / CCD 2024–25 (U.S. Dept. of Education)</li>
+        <li>BTS / U.S. DOT National Transportation Noise Map 2022</li>
+        <li>Overture Maps Foundation buildings, incl. OpenStreetMap data (ODbL)</li>
+        <li>NoiseCapture / Noise-Planet (ODbL)</li>
+        <li>OpenFreeMap base map (© OpenMapTiles, © OpenStreetMap contributors)</li>
+        <li>Research sources in "Data you can cite"</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Certification of Originality (2025 guidebook wording)</h3>
+  <div class="key">
+    <ul>
+      <li>The project submission is original content created specifically for the Challenge.</li>
+      <li>All AI tools or technologies used are identified and credited.</li>
+      <li>All research and artifacts (e.g., maps, photos, etc.) are identified and credited.</li>
+    </ul>
+  </div>
+  <p class="small">Check the current guidebook for the exact wording this year.</p>
+
+  <h3>Page budget (10 pages maximum)</h3>
+  <table>
+    <tr><th style="width:60%">Part</th><th>Pages</th></tr>
+    <tr><td>Title, team, links (live site + video)</td><td>0.5</td></tr>
+    <tr><td>Narrative (≥500 words; aim for 1,200–1,800), organized by question</td><td>4–5</td></tr>
+    <tr><td>Screenshots: map, school profile, twin with a calm route, My day, assistant</td><td>2–3</td></tr>
+    <tr><td>Sources and tool credits</td><td>1</td></tr>
+    <tr><td>Certification of Originality</td><td>0.5</td></tr>
+  </table>
+</section>
+
+<!-- 9. CHECKLIST -->
+<section class="section">
+  <h2>Final submission checklist</h2>
+  <ul style="list-style: none; padding-left: 0">
+    <li>☐ Confirmed rules, track name and deadline in this year's official guidebook</li>
+    <li>☐ One PDF, ≤10 pages, ≤50 MB, all text 12 pt or larger</li>
+    <li>☐ Narrative is team-written, ≥500 words, and answers every question</li>
+    <li>☐ Every number checked against its source; non-U.S. or older studies labeled</li>
+    <li>☐ Calm framing: no "crisis" or "worst schools"; "estimates, not measurements"</li>
+    <li>☐ SenseTwin Score explained (higher = calmer)</li>
+    <li>☐ All AI tools credited (Claude API in the app, Claude Code for development and drafting)</li>
+    <li>☐ All data sources and research credited, with licenses (ODbL for OpenStreetMap and NoiseCapture)</li>
+    <li>☐ Video link works without a password; one video, ≤4 minutes, horizontal</li>
+    <li>☐ Video and screenshots use the synthetic sample plan, not TJ's real floor plan</li>
+    <li>☐ Live site link tested on a phone and a laptop</li>
+    <li>☐ Certification of Originality included</li>
+    <li>☐ Supervising Adult has consent and media release forms and submits on ai.gov</li>
+  </ul>
+
+</section>
+<section class="section">
+  <h2>References</h2>
+  <ul class="small">
+    <li>Presidential AI Challenge, Guidebook for Participation (Aug 26, 2025): <a href="https://www.whitehouse.gov/wp-content/uploads/2025/08/Presidential-AI-Challenge-Guidebook-for-Participation.pdf">whitehouse.gov/wp-content/uploads/2025/08/Presidential-AI-Challenge-Guidebook-for-Participation.pdf</a></li>
+    <li>Challenge site (ORISE): <a href="https://orise.orau.gov/ai-challenge/">orise.orau.gov/ai-challenge/</a></li>
+    <li>CDC MMWR 2025;74(SS-2): <a href="https://www.cdc.gov/mmwr/volumes/74/ss/ss7402a1.htm">cdc.gov/mmwr/volumes/74/ss/ss7402a1.htm</a></li>
+    <li>NCES, Students With Disabilities: <a href="https://nces.ed.gov/programs/coe/indicator/cgg/students-with-disabilities">nces.ed.gov/programs/coe/indicator/cgg/students-with-disabilities</a></li>
+    <li>Williams et al. (2021): <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8349927">pmc.ncbi.nlm.nih.gov/articles/PMC8349927</a></li>
+    <li>Howe &amp; Stagg (2016): <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4969808">pmc.ncbi.nlm.nih.gov/articles/PMC4969808</a></li>
+    <li>Brill (2018), Acoustics Today: <a href="https://acousticstoday.org/wp-content/uploads/2018/09/Building-a-Sound-Future-for-Students-Considering-the-Acoustics-in-Occupied-Active-Classrooms-Laura-C.-Brill.pdf">acousticstoday.org/wp-content/uploads/2018/09/Building-a-Sound-Future-for-Students-…-Brill.pdf</a></li>
+    <li>Armstrong, ANSI classroom acoustics standard: <a href="https://www.armstrong.com/en-us/articles/classroom-acoustics-ansi-standard.html">armstrong.com/en-us/articles/classroom-acoustics-ansi-standard.html</a></li>
+    <li>Nelson et al. (2007/2008): <a href="https://www.edaud.org/assets/docs/2-article-07-08.pdf">edaud.org/assets/docs/2-article-07-08.pdf</a></li>
+    <li>Ohio State News (1999), Knecht et al.: <a href="https://news.osu.edu/many-classrooms-have-bad-acoustics-that-inhibit-learning/">news.osu.edu/many-classrooms-have-bad-acoustics-that-inhibit-learning/</a></li>
+    <li>Graziose et al. (2019): <a href="https://europepmc.org/article/MED/30711485">europepmc.org/article/MED/30711485</a></li>
+    <li>Hadzi-Nikolova et al. (2013): <a href="https://www.czasopisma.pan.pl//Content/101526/PDF/15-paper.pdf">czasopisma.pan.pl/Content/101526/PDF/15-paper.pdf</a></li>
+    <li>Brill &amp; Wang (2021): <a href="https://www.frontiersin.org/journals/built-environment/articles/10.3389/fbuil.2021.688395/full">frontiersin.org/journals/built-environment/articles/10.3389/fbuil.2021.688395/full</a></li>
+    <li>Ghazanfar (2021): <a href="https://etheses.whiterose.ac.uk/id/eprint/33256/">etheses.whiterose.ac.uk/id/eprint/33256/</a></li>
+  </ul>
+</section>
+
+</body>
+</html>

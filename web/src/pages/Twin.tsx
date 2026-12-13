@@ -102,6 +102,10 @@ function Twin() {
       try {
         const t = await importJson(f);
         await openSaved(t.id);
+        if (useAccount.getState().account?.role === "admin") {
+          setMessage("Opened. Saving it to the team admin account…");
+          pushAdminTwin(t.id).then(() => setMessage("Opened and saved to the team admin account: it will load on any device where you sign in as admin.")).catch((e2) => setMessage(`Opened on this device. Admin account save failed: ${(e2 as Error).message}`));
+        }
       } catch (err) {
         setMessage(err instanceof Error ? err.message : "Couldn't open that file.");
       }
