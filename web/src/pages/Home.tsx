@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { MapSelection } from "../components/SchoolMap";
+import AddYourSchoolData from "../components/AddYourSchoolData";
 
 // The map library is big (~1 MB), so the search and text show first and the map loads right after.
 const SchoolMap = lazy(() => import("../components/SchoolMap"));
 import { LoadLegend, Panel, SourceTag } from "../components/ui";
+import { toScore } from "../lib/score";
 import { LEVELS, loadSearch, loadStates, searchSchools, STATE_NAMES, type SearchRow, type StatesSummary } from "../lib/schools";
 
 // Home = the national map. Search a school, or click a dot, to see its estimate and open its profile.
@@ -45,7 +47,7 @@ export default function Home() {
         <div>
           <h1 className="font-display text-[1.75rem] md:text-[2rem] leading-tight">How loud, echoey and crowded is a school?</h1>
           <p className="mt-3 text-muted">
-            Every U.S. public school gets a building-level Sensory Load estimate from public records and published research, with an
+            Every U.S. public school gets a building-level SenseTwin Score (100 = calmest) from public records and published research, with an
             honest range. For room-by-room detail and calm routes, add <Link to="/twin">your own building</Link>.
           </p>
         </div>
@@ -95,11 +97,11 @@ export default function Home() {
               {selected.row && <p className="text-sm text-muted">{selected.row.city} · {selected.row.district}</p>}
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="text-[2.25rem] font-bold leading-none tabular-nums">{Math.round(selected.score)}</span>
-              <span className="text-muted">/100 Sensory Load</span>
+              <span className="text-[2.25rem] font-bold leading-none tabular-nums">{Math.round(toScore(selected.score))}</span>
+              <span className="text-muted">/100 SenseTwin Score</span>
             </div>
             <p className="text-sm text-muted">
-              Likely {Math.round(selected.lo)}–{Math.round(selected.hi)}. {selected.pending ? "Processing pending for this state, so the range is wide." : "Estimated from public data, not measured."}
+              Likely {Math.round(toScore(selected.hi))}–{Math.round(toScore(selected.lo))}. Higher is calmer. {selected.pending ? "Processing pending for this state, so the range is wide." : "Estimated from public data, not measured."}
             </p>
             <div className="flex gap-2 flex-wrap"><SourceTag kind="simulated" /><SourceTag kind="public" /></div>
             <Link to={`/school/${selected.id}`} className="inline-flex items-center justify-center min-h-11 px-4 rounded-[var(--radius)] bg-accent text-white font-semibold no-underline hover:bg-accent-hover">
@@ -114,7 +116,7 @@ export default function Home() {
           <h2 className="font-semibold mb-3">Reading the map</h2>
           <LoadLegend />
           <ul className="mt-3 text-sm text-muted flex flex-col gap-1">
-            <li>Filled dot: estimated from public data. Darker = more sensory load expected.</li>
+            <li>Filled dot: estimated from public data. Darker = lower score (more noise, echo or crowding expected).</li>
             <li>Hollow ring: processing pending, wide range.</li>
           </ul>
         </Panel>
@@ -123,10 +125,11 @@ export default function Home() {
           <Panel>
             <h2 className="font-semibold mb-2">{STATE_NAMES[state]}</h2>
             <p className="text-sm">
-              {st.schools.toLocaleString()} public schools. {st.processed ? <>Typical Sensory Load {Math.round(st.median)} (most between {Math.round(st.p10)} and {Math.round(st.p90)}). {st.fixes_help_most} schools are consistently in the state's top fifth: where fixes could help most.</> : "Processing pending."}
+              {st.schools.toLocaleString()} public schools. {st.processed ? <>Typical SenseTwin Score {Math.round(toScore(st.median))} (most between {Math.round(toScore(st.p90))} and {Math.round(toScore(st.p10))}). {st.fixes_help_most} schools are consistently in the state's top fifth: where fixes could help most.</> : "Processing pending."}
             </p>
           </Panel>
         )}
+        <AddYourSchoolData />
       </aside>
     </div>
   );

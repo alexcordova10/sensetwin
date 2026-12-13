@@ -17,10 +17,14 @@ Build order and progress: see PLAN.md.
 
 ### Privacy & school security
 - Floor plans and twins: private to the uploader. Browser IndexedDB + optional JSON download only.
-  Never on the server, never in git, never shown to others.
+  Never on the server, never in git, never shown to others. Team decision (2026-12-12): the ONE exception is the
+  team's own demo building (TJHSST) on the team admin account: AES-256-GCM encrypted, admin-session only (api/admin-twin.ts).
 - Audio: analyzed in the browser, discarded; only numbers kept. UI says: don't record conversations, follow school rules.
-- Spots, schedules, profiles, readings: browser only, with "Export my data" and "Delete all my data".
-- No accounts for visitors. No analytics that track individuals.
+- Team decision (2026-12-12): free accounts (email + password, 13+) are required for personalization (My building,
+  My day, Profile, saving readings). Profile, schedule, spots, readings, calibration sync to the account, encrypted
+  (AES-256-GCM); passwords bcrypt; emails encrypted + looked up by salted hash. Floor plans never sync.
+  "Export my data", "Delete all my data" (also clears the account copy) and "Delete my account" must keep working.
+- No analytics that track individuals.
 
 ### Secrets
 - Claude API key lives only on the server: entered on /admin, AES-256-GCM encrypted in Vercel storage (Blob/KV via Marketplace),

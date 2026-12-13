@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import Page from "./Page";
 import { AiTag, Button, EmptyState, Estimate, Panel, SourceTag } from "../components/ui";
+import AddYourSchoolData from "../components/AddYourSchoolData";
 import { LEVELS, loadSchool, loadSearch, stateOf, type SchoolDetail, type SearchRow, STATE_NAMES } from "../lib/schools";
 import { callClaude } from "../lib/api";
 import type { SourceKind } from "../lib/sources";
 import { isDefault, personalScore } from "../lib/personal";
+import { toScore } from "../lib/score";
 import { useProfile } from "../store/profile";
 
 /*
@@ -20,19 +22,24 @@ export default function School() {
   const { id = "" } = useParams();
   const weights = useProfile((s) => s.profile.weights);
   const [detail, setDetail] = useState<SchoolDetail | null | undefined>(undefined);
-  const [row, setRow] = useState<SearchRow | null>(null);
+  const [row, setRow] = useState<SearchRow | null | undefined>(undefined); // undefined = still loading
 
   useEffect(() => {
     setDetail(undefined);
-    loadSchool(id).then(setDetail);
+    setRow(undefined);
+    loadSchool(id).then(setDetail).catch(() => setDetail(null));
     const st = stateOf(id);
-    if (st) loadSearch(st).then((rows) => setRow(rows.find((r) => r.id === id) ?? null));
+    if (st) loadSearch(st).then((rows) => setRow(rows.find((r) => r.id === id) ?? null)).catch(() => setRow(null));
+    else setRow(null);
   }, [id]);
 
-  if (detail === undefined && !row) return <Page title="Loading…" />;
+  // Still loading the school's detail file: show its name (if known) and wait. "Pending" is only shown once we
+  // KNOW there's no detail for this school, never just because the detail file is slower to arrive.
+  if (detail === undefined) return <Page title={row?.name ?? "Loading…"} lead={row ? "Loading this school's estimate…" : undefined} />;
 
   // State not processed yet: show what we know from the federal records, with the wide range.
-  if (!detail) {
+  if (detail === null) {
+    if (row === undefined) return <Page title="Loading…" />;
     if (!row) {
       return (
         <Page title="School not found">
@@ -43,9 +50,10 @@ export default function School() {
     return (
       <Page title={row.name} lead={`${row.city} · ${row.district} · ${LEVELS[row.level]} · ${row.enrollment.toLocaleString()} students`}>
         <Panel className="flex flex-col gap-4">
-          <Estimate label="Sensory Load (processing pending)" value={row.score[1]} low={row.score[0]} high={row.score[2]} unit="/100" min={0} max={100} source="assumption" />
+          <Estimate label="SenseTwin Score (processing pending)" value={toScore(row.score[1])} low={toScore(row.score[2])} high={toScore(row.score[0])} unit="/100" min={0} max={100} source="assumption" />
           <p className="text-muted">This state hasn't been processed yet, so we only know enrollment and location. The range is wide on purpose.</p>
         </Panel>
+        <div className="mt-6"><AddYourSchoolData schoolName={row.name} /></div>
       </Page>
     );
   }
@@ -60,13 +68,13 @@ export default function School() {
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <div className="flex flex-col gap-6">
           <Panel className="flex flex-col gap-4">
-            <Estimate label="Sensory Load (building level)" value={med} low={lo} high={hi} unit="/100" min={0} max={100} source="simulated" />
+            <Estimate label="SenseTwin Score (building level)" value={toScore(med)} low={toScore(hi)} high={toScore(lo)} unit="/100" min={0} max={100} source="simulated" />
             {!isDefault(weights) && (() => {
               const at = (q: 0 | 1 | 2) => personalScore({ outside_noise: d.components.outside_noise[q], crowding: d.components.crowding[q], school_size: d.components.school_size[q] }, weights);
-              return <Estimate label="For your profile" value={at(1)} low={Math.min(at(0), at(2))} high={Math.max(at(0), at(2))} unit="/100" min={0} max={100} source="simulated" />;
+              return <Estimate label="For your profile" value={toScore(at(1))} low={toScore(Math.max(at(0), at(2)))} high={toScore(Math.min(at(0), at(2)))} unit="/100" min={0} max={100} source="simulated" />;
             })()}
             <p className="text-sm text-muted">
-              Higher means more noise, crowding and echo expected for the building overall. Estimated from public data with a physics model and
+              Higher is calmer: 100 would mean no noise, echo or crowding problems expected for the building overall. Estimated from public data with a physics model and
               500 random draws over everything uncertain. It is not a measurement, and it doesn't know about individual rooms.
             </p>
             {d.fixes_help_most && (
@@ -78,7 +86,7 @@ export default function School() {
 
           <Panel>
             <h2 className="font-display text-xl mb-1">What drives it</h2>
-            <p className="text-sm text-muted mb-4">Points each factor adds to the median score (default profile).</p>
+            <p className="text-sm text-muted mb-4">Points each factor takes off a perfect 100 (median, default profile).</p>
             <ul className="flex flex-col gap-4">
               {(Object.keys(DRIVER_LABEL) as (keyof typeof DRIVER_LABEL)[]).map((k) => (
                 <li key={k}>
@@ -122,6 +130,7 @@ export default function School() {
         </div>
 
         <div className="flex flex-col gap-6">
+          <AddYourSchoolData schoolName={d.name} />
           <ExplainPanel detail={d} />
           <Panel>
             <h2 className="font-display text-xl mb-3">Where fixes could help</h2>
@@ -169,7 +178,9 @@ function ExplainPanel({ detail }: { detail: SchoolDetail }) {
   async function explain() {
     setState({ kind: "loading" });
     // Send only the numbers needed (no footprint geometry).
-    const { footprint: _f, ...school } = detail;
+    // The AI sees the SenseTwin Score (higher = calmer), the same number the page shows.
+    const { footprint: _f, score, ...rest } = detail;
+    const school = { ...rest, sensetwin_score: { low: toScore(score[2]), likely: toScore(score[1]), high: toScore(score[0]), meaning: "0-100, higher = calmer" } };
     const r = await callClaude<{ text: string }>("explain", { variant, school });
     if (r.kind === "ai") setState({ kind: "ai", text: r.data.text });
     else if (r.kind === "demo") setState({ kind: "plain", text: plainSummary(detail), reason: r.reason });
@@ -199,5 +210,5 @@ function ExplainPanel({ detail }: { detail: SchoolDetail }) {
 function plainSummary(d: SchoolDetail) {
   const [lo, med, hi] = d.score;
   const top = (Object.entries(d.drivers) as [keyof typeof DRIVER_LABEL, number][]).sort((a, b) => b[1] - a[1])[0][0];
-  return `${d.name} has an estimated building-level Sensory Load of ${Math.round(med)} out of 100 (likely ${Math.round(lo)}–${Math.round(hi)}). The biggest factor is ${DRIVER_LABEL[top].toLowerCase()}. It has about ${d.inputs.m2_per_student[1]} m² of building per student and ${d.enrollment.toLocaleString()} students. These are estimates from public data, not measurements.`;
+  return `${d.name} has an estimated building-level SenseTwin Score of ${Math.round(toScore(med))} out of 100, where higher is calmer (likely ${Math.round(toScore(hi))}–${Math.round(toScore(lo))}). The factor that lowers it most is ${DRIVER_LABEL[top].toLowerCase()}. It has about ${d.inputs.m2_per_student[1]} m² of building per student and ${d.enrollment.toLocaleString()} students. These are estimates from public data, not measurements.`;
 }

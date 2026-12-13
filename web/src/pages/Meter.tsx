@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import Page from "./Page";
 import { Button, Panel, SourceTag } from "../components/ui";
 import { startLiveMeter, type LiveMeter, type LiveStats } from "../lib/audio";
+import { useAccount } from "../store/account";
 import { loadCalibration, loadUserData, saveCalibration, saveUserData } from "../lib/userdata";
 import { listTwins, loadTwin, unpackNetwork } from "../lib/twinstore";
 import acoustics from "../data/acoustics.json";
@@ -137,6 +138,12 @@ export default function Meter() {
 }
 
 function SaveToRoom({ stats }: { stats: LiveStats }) {
+  const account = useAccount((a) => a.account);
+  if (!account) return <Panel><p className="text-sm"><Link to="/signin?mode=signup&next=/meter">Create a free account</Link> (or <Link to="/signin?next=/meter">sign in</Link>) to save readings to rooms in your building.</p></Panel>;
+  return <SaveToRoomInner stats={stats} />;
+}
+
+function SaveToRoomInner({ stats }: { stats: LiveStats }) {
   const [twins, setTwins] = useState<{ id: string; name: string; floor: string }[]>([]);
   const [twinId, setTwinId] = useState("");
   const [rooms, setRooms] = useState<TwinRoom[]>([]);

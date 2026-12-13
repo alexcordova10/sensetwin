@@ -1,6 +1,20 @@
 import { NavLink, Outlet, Link } from "react-router";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { useConfig } from "../store/config";
+import { useAccount } from "../store/account";
+
+// Header button: "Sign in" when signed out, the account (with a dot when syncing) when signed in.
+function AccountButton() {
+  const { account, loaded } = useAccount();
+  if (!loaded) return null;
+  return account ? (
+    <Link to="/account" className="ml-2 inline-flex items-center min-h-10 px-3 rounded-full border border-line no-underline text-ink text-sm" title={account.email}>
+      {account.role === "admin" ? "Team admin" : "Account"}
+    </Link>
+  ) : (
+    <Link to="/signin" className="ml-2 inline-flex items-center min-h-10 px-4 rounded-full bg-accent text-white no-underline text-sm font-semibold">Sign in</Link>
+  );
+}
 
 // Main sections. "More" on phones holds the rest so the bottom bar stays thumb-sized.
 const PRIMARY = [
@@ -15,6 +29,7 @@ const SECONDARY = [
   { to: "/meter", label: "Sound meter" },
   { to: "/about", label: "How it works" },
   { to: "/privacy", label: "Privacy" },
+  { to: "/account", label: "Account" },
 ];
 
 function Icon({ d }: { d: string }) {
@@ -62,6 +77,7 @@ export default function AppShell() {
                 </NavLink>
               ))}
             </nav>
+            <div className="ml-auto md:ml-0"><AccountButton /></div>
           </div>
         </header>
 

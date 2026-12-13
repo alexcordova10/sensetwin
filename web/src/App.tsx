@@ -21,6 +21,8 @@ const router = createBrowserRouter([
       { path: "/about", lazy: page(() => import("./pages/About")) },
       { path: "/privacy", lazy: page(() => import("./pages/Privacy")) },
       { path: "/meter", lazy: page(() => import("./pages/Meter")) },
+      { path: "/signin", lazy: page(() => import("./pages/SignIn")) },
+      { path: "/account", lazy: page(() => import("./pages/Account")) },
       { path: "/admin", lazy: page(() => import("./pages/Admin")) },
       { path: "/more", lazy: stub("More") },
       { path: "/design", lazy: page(() => import("./pages/Design")) },

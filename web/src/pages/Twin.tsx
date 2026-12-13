@@ -1,5 +1,7 @@
+import RequireAccount from "../components/RequireAccount";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useLocation } from "react-router";
+import { pushAdminTwin, useAccount } from "../store/account";
 import Page from "./Page";
 import PlanView, { TYPE_COLORS, type ViewSpace } from "../components/PlanView";
 import { AiTag, Button, EmptyState, Panel, SourceTag } from "../components/ui";
@@ -30,7 +32,15 @@ const STEP_LABEL: Record<StepKey, string> = { spaces: "Finding rooms", labels: "
 
 type EditMode = null | "carve" | "merge" | "door" | "corners";
 
-export default function Twin() {
+export default function TwinPage() {
+  return (
+    <RequireAccount title="My building">
+      <Twin />
+    </RequireAccount>
+  );
+}
+
+function Twin() {
   const aiOn = useConfig((c) => c.config?.features.floorplan ?? true);
   const [saved, setSaved] = useState<{ id: string; name: string; floor: string; updatedAt: string }[]>([]);
   const [image, setImage] = useState<ImageData | null>(null);
@@ -210,6 +220,10 @@ export default function Twin() {
     setMeta((m) => ({ ...m, id: t.id }));
     setSaved(await listTwins());
     setMessage("Saved on this device.");
+    if (useAccount.getState().account?.role === "admin") {
+      // team demo building: also saved (encrypted) to the admin account so it opens on any demo device
+      pushAdminTwin(t.id).then(() => setMessage("Saved on this device and to the team admin account.")).catch((e) => setMessage(`Saved on this device. Admin account save failed: ${(e as Error).message}`));
+    }
     return t;
   }
 

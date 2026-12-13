@@ -1,3 +1,4 @@
+import RequireAccount from "../components/RequireAccount";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import Page from "./Page";
@@ -7,10 +8,11 @@ import { BELL_PRESETS, DEFAULT_SCHEDULE, loadSchedule, loadUserData, saveSchedul
 import { call, initTwin, type Computed, type RouteResult } from "../lib/twin/client";
 import type { Period, Spot, TwinRoom } from "../lib/twin/model";
 import { useProfile } from "../store/profile";
+import { toScore } from "../lib/score";
 
 /*
   My day: your classes in order -> a calm route for every class change (lunch conditions when heading to the
-  cafeteria), with length, route score (average Sensory Load along the walk), % of the walk in high-load spots,
+  cafeteria), with length, route score (average SenseTwin Score along the walk, higher = calmer), % of the walk in high-load spots,
   the "leave 2-3 minutes early" comparison (an accommodation to ask about), and the nearest quiet spot.
   Everything is computed on this device from your saved building; nothing is uploaded.
 */
@@ -25,7 +27,15 @@ const toMin = (t: string) => {
   return h * 60 + m;
 };
 
-export default function MyDay() {
+export default function MyDayPage() {
+  return (
+    <RequireAccount title="My day">
+      <MyDay />
+    </RequireAccount>
+  );
+}
+
+function MyDay() {
   const weights = useProfile((s) => s.profile.weights);
   const navigate = useNavigate();
   const [twins, setTwins] = useState<{ id: string; name: string; floor: string }[] | null>(null);
@@ -166,7 +176,7 @@ export default function MyDay() {
                       <h3 className="font-semibold">{l.atLabel}: {l.from.name} → {l.to.name} <span className="text-sm font-normal text-muted">({l.period === 2 ? "lunch" : "passing period"})</span></h3>
                       {l.route ? (
                         <>
-                          <p className="text-sm">Route score <strong className="tabular-nums">{Math.round(l.route.avg)}/100</strong> · {Math.round(l.route.m)} m · {Math.round(l.route.highPct)}% of the walk in high-load spots <SourceTag kind="simulated" /></p>
+                          <p className="text-sm">Route score <strong className="tabular-nums">{Math.round(toScore(l.route.avg))}/100</strong> · {Math.round(l.route.m)} m · {Math.round(l.route.highPct)}% of the walk in high-load spots <SourceTag kind="simulated" /></p>
                           {l.early && l.route.highPct > 15 && (
                             <p className="text-sm text-muted">Leaving 2–3 minutes before the bell (empty halls) would cut high-load time {Math.round(l.route.highPct)}% → {Math.round(l.early.highPct)}%. This is an accommodation you can ask your school about.</p>
                           )}

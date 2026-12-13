@@ -6,6 +6,7 @@
 import { loadSchool, loadSearch, searchSchools, stateOf, type SchoolDetail } from "./schools";
 import { BUILDING_FIX_IDS, FIXES, TWIN_FIX_IDS, costRange, nationalParts, optimize, type Candidate } from "./fixes";
 import { personalScore } from "./personal";
+import { toScore } from "./score";
 import { call, initTwin, type Computed, type RouteResult } from "./twin/client";
 import { listTwins, loadTwin, unpackNetwork } from "./twinstore";
 import { loadUserData } from "./userdata";
@@ -46,8 +47,8 @@ function schoolBrief(d: SchoolDetail, w: Weights) {
   const at = (q: 0 | 1 | 2) => personalScore({ outside_noise: d.components.outside_noise[q], crowding: d.components.crowding[q], school_size: d.components.school_size[q] }, w);
   return {
     id: d.id, name: d.name, city: d.city, state: d.state, level: d.level, enrollment: d.enrollment,
-    sensory_load_0_100: { ...tri(d.score), source: "simulated (Monte Carlo from public data)" },
-    for_users_profile: { low: r1(Math.min(at(0), at(2))), likely: r1(at(1)), high: r1(Math.max(at(0), at(2))), source: "simulated" },
+    sensetwin_score_0_100: { low: r1(toScore(d.score[2])), likely: r1(toScore(d.score[1])), high: r1(toScore(d.score[0])), meaning: "higher = calmer", source: "simulated (Monte Carlo from public data)" },
+    for_users_profile: { low: r1(toScore(Math.max(at(0), at(2)))), likely: r1(toScore(at(1))), high: r1(toScore(Math.min(at(0), at(2)))), source: "simulated" },
     pending: d.pending,
   };
 }
@@ -74,7 +75,7 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
     case "search_schools": {
       const st = String(input.state ?? "VA").toUpperCase();
       const rows = await loadSearch(st).catch(() => []);
-      return { state: st, results: searchSchools(rows, String(input.query ?? ""), 8).map((r) => ({ id: r.id, name: r.name, city: r.city, level: r.level, enrollment: r.enrollment, sensory_load_0_100: { low: r.score[0], likely: r.score[1], high: r.score[2], source: "simulated" }, pending: r.pending })) };
+      return { state: st, results: searchSchools(rows, String(input.query ?? ""), 8).map((r) => ({ id: r.id, name: r.name, city: r.city, level: r.level, enrollment: r.enrollment, sensetwin_score_0_100: { low: toScore(r.score[2]), likely: toScore(r.score[1]), high: toScore(r.score[0]), meaning: "higher = calmer", source: "simulated" }, pending: r.pending })) };
     }
     case "get_school": {
       const id = String(input.school_id);
@@ -86,7 +87,7 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
         for (const r of t.rooms) types[r.type] = (types[r.type] ?? 0) + 1;
         return {
           id: MY_BUILDING, name: t.name,
-          building_score_0_100: { value: r1(plan.base.score), by_period: { class: r1(plan.base.perPeriod[0]), passing: r1(plan.base.perPeriod[1]), lunch: r1(plan.base.perPeriod[2]) }, source: "simulated (room physics from floor plan)" },
+          building_sensetwin_score_0_100: { value: r1(toScore(plan.base.score)), by_period: { class: r1(toScore(plan.base.perPeriod[0])), passing: r1(toScore(plan.base.perPeriod[1])), lunch: r1(toScore(plan.base.perPeriod[2])) }, meaning: "higher = calmer", source: "simulated (room physics from floor plan)" },
           room_types: types,
           rooms: t.rooms.filter((r) => r.reachable && r.type !== "hallway").slice(0, 80).map((r) => r.name),
           fixes: TWIN_FIX_IDS.map((f) => fixInfo(f, t.rooms)),
@@ -134,8 +135,8 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
         }
         const plan = await twinPlan(w, chosen);
         return {
-          building: t.name, fixes: chosen.map((f) => ({ ...fixInfo(f, t.rooms), points_lowered_alone: r1(plan.each[f] ?? 0) })),
-          building_score_before: r1(plan.base.score), building_score_after: r1(plan.combo.score), source: "simulated",
+          building: t.name, fixes: chosen.map((f) => ({ ...fixInfo(f, t.rooms), score_points_gained_alone: r1(plan.each[f] ?? 0) })),
+          building_score_before: r1(toScore(plan.base.score)), building_score_after: r1(toScore(plan.combo.score)), meaning: "SenseTwin Score, higher = calmer", source: "simulated",
           ...(name === "run_optimizer" ? { budget_usd: input.budget_usd, estimated_spend_mid_usd: Math.round(spent), method: "free fixes first, then most points per dollar (mid cost)" } : {}),
         };
       }
@@ -149,8 +150,8 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
         chosen = optimize(cands, Number(input.budget_usd ?? 0)).chosen.map((c) => c.id);
       }
       return {
-        school: d.name, fixes: chosen.map((f) => ({ ...fixInfo(f), points_lowered_alone: r1(base - schoolFixScore(d, [f], w)) })),
-        score_before: r1(base), score_after: r1(schoolFixScore(d, chosen, w)), source: "simulated (building level, median inputs)",
+        school: d.name, fixes: chosen.map((f) => ({ ...fixInfo(f), score_points_gained_alone: r1(base - schoolFixScore(d, [f], w)) })),
+        score_before: r1(toScore(base)), score_after: r1(toScore(schoolFixScore(d, chosen, w))), meaning: "SenseTwin Score, higher = calmer", source: "simulated (building level, median inputs)",
         note: "At building level only staggered passing and better windows can be modeled. For panels, ceiling tiles and lunch shifts the school needs a building twin.",
       };
     }
@@ -169,8 +170,8 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
       ctx.onVisual({ kind: "route", from: a.i, to: b.i, period: p, text });
       return {
         route: text, period: input.period,
-        calm: { metres: Math.round(r.calm.m), route_score_0_100: r1(r.calm.avg), peak: r1(r.calm.peak), percent_in_high_load: Math.round(r.calm.highPct), passes: r.calm.passed.slice(0, 12) },
-        shortest: { metres: Math.round(r.short.m), route_score_0_100: r1(r.short.avg), percent_in_high_load: Math.round(r.short.highPct) },
+        calm: { metres: Math.round(r.calm.m), route_score_0_100: r1(toScore(r.calm.avg)), lowest_spot_score: r1(toScore(r.calm.peak)), percent_in_high_load: Math.round(r.calm.highPct), passes: r.calm.passed.slice(0, 12) },
+        shortest: { metres: Math.round(r.short.m), route_score_0_100: r1(toScore(r.short.avg)), percent_in_high_load: Math.round(r.short.highPct) },
         source: "simulated", shown_on_map: true,
       };
     }
@@ -188,7 +189,7 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
           continue;
         }
         const r = await call<RouteResult>({ type: "route", from: a.i, to: b.i, via: null, K: 12, spots: t.spots, avoid: [], period: 1 });
-        legs.push(r.none ? { from: a.name, to: b.name, error: "no hallway route" } : { from: a.name, to: b.name, metres: Math.round(r.calm.m), route_score_0_100: r1(r.calm.avg), percent_in_high_load: Math.round(r.calm.highPct) });
+        legs.push(r.none ? { from: a.name, to: b.name, error: "no hallway route" } : { from: a.name, to: b.name, metres: Math.round(r.calm.m), route_score_0_100: r1(toScore(r.calm.avg)), percent_in_high_load: Math.round(r.calm.highPct) });
       }
       return { period: "passing", legs, source: "simulated", tip: "The My day page shows these with the bell schedule and quiet spots." };
     }

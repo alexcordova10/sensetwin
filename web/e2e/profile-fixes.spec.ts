@@ -1,3 +1,4 @@
+import { signUp } from "./account";
 import { test, expect } from "@playwright/test";
 import path from "node:path";
 
@@ -5,6 +6,7 @@ import path from "node:path";
 const PLAN = path.resolve(import.meta.dirname, "../../tests/fixtures/floorplan/test_plan_used.png");
 
 test("profile: demo example -> confirm -> school page shows 'For your profile'", async ({ page }) => {
+  await signUp(page);
   await page.goto("/profile");
   await page.getByLabel("What is hard for you at school?").fill("Bells are the worst");
   await page.getByRole("button", { name: "Suggest my settings" }).click();
@@ -23,6 +25,7 @@ test("profile: demo example -> confirm -> school page shows 'For your profile'",
 test("fix planner: free fixes first; budget plan lowers the building score", async ({ page }, info) => {
   test.skip(info.project.name === "phone", "desktop flow");
   test.setTimeout(120_000);
+  await signUp(page);
   await page.goto("/twin");
   await page.locator('input[type="file"]').setInputFiles(PLAN);
   await page.getByRole("button", { name: "Read my floor plan" }).click();
@@ -38,7 +41,7 @@ test("fix planner: free fixes first; budget plan lowers the building score", asy
   await expect(page.getByText(/with your fixes/)).toBeVisible({ timeout: 30_000 });
   const after = Number((await page.getByText(/with your fixes/).textContent())!.match(/fixes ([\d.]+)/)![1]);
   console.log("building score", before, "->", after);
-  expect(after).toBeLessThan(before);
+  expect(after).toBeGreaterThan(before); // SenseTwin Score: fixes raise it
   await expect(page.getByText(/ESTIMATE – verify/).first()).toBeVisible();
 
   // building level for a Virginia school

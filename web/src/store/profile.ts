@@ -16,7 +16,9 @@ export const useProfile = create<State>((setState) => ({
   loaded: false,
   setProfile: (p) => {
     setState({ profile: p });
-    return set("profile", p).catch(() => undefined);
+    return set("profile", p)
+      .then(() => import("./account").then((m) => m.personalDataChanged()))
+      .catch(() => undefined);
   },
   load: async () => {
     try {

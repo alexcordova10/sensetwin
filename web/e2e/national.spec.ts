@@ -8,11 +8,11 @@ test("map loads, search finds TJHSST, profile shows score, range and sources", a
   await expect(page.locator('[data-schools-rendered="true"]')).toBeAttached({ timeout: 20_000 });
   await page.getByRole("combobox", { name: "Find a school" }).fill("Thomas Jefferson Science");
   await page.getByRole("option").filter({ hasText: "Thomas Jefferson High for Science and Technology" }).click();
-  await expect(page.getByText("/100 Sensory Load")).toBeVisible();
+  await expect(page.getByText("/100 SenseTwin Score")).toBeVisible();
   await page.getByRole("link", { name: "Open school profile" }).click();
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Thomas Jefferson High for Science and Technology");
-  await expect(page.getByText("Sensory Load (building level)")).toBeVisible();
+  await expect(page.getByText("SenseTwin Score (building level)")).toBeVisible();
   await expect(page.getByText(/likely \d+–\d+ \/100/)).toBeVisible();
   await expect(page.getByText("public data").first()).toBeVisible();
   await expect(page.getByText("simulated").first()).toBeVisible();
@@ -23,7 +23,7 @@ test("a school in a pending state shows the wide range and says so", async ({ pa
   // 060000000000-style ids: pick the first California school from the search index
   const rows = await (await page.request.get("/data/search/CA.json")).json();
   await page.goto(`/school/${rows[0][0]}`);
-  await expect(page.getByText("Sensory Load (processing pending)")).toBeVisible();
+  await expect(page.getByText("SenseTwin Score (processing pending)")).toBeVisible();
   await expect(page.getByText(/hasn't been processed yet/)).toBeVisible();
 });
 

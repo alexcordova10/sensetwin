@@ -1,3 +1,4 @@
+import { signUp } from "./account";
 import { test, expect } from "@playwright/test";
 import path from "node:path";
 
@@ -8,6 +9,7 @@ const PLAN = path.resolve(import.meta.dirname, "../../tests/fixtures/floorplan/t
 test("import synthetic plan -> twin in budget -> edit -> save -> reopen", async ({ page }, info) => {
   test.skip(info.project.name === "phone", "desktop flow; phone layout is checked in the mobile pass");
   test.setTimeout(60_000);
+  await signUp(page);
   await page.goto("/twin");
   await page.locator('input[type="file"]').setInputFiles(PLAN);
   await page.getByRole("button", { name: "Read my floor plan" }).click();

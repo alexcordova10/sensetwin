@@ -1,3 +1,4 @@
+import { signUp } from "./account";
 import { test, expect, type Page } from "@playwright/test";
 import path from "node:path";
 
@@ -5,6 +6,7 @@ import path from "node:path";
 const PLAN = path.resolve(import.meta.dirname, "../../tests/fixtures/floorplan/test_plan_used.png");
 
 async function openTwin(page: Page) {
+  await signUp(page);
   await page.goto("/twin");
   await page.locator('input[type="file"]').setInputFiles(PLAN);
   await page.getByRole("button", { name: "Read my floor plan" }).click();
@@ -52,7 +54,7 @@ test("explore: room details show load, noise, echo with ranges and sources; pane
   const canvas = page.locator("canvas").first();
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: (160 / 1560) * box.width, y: (200 / 1125) * box.height } }); // classroom 101
-  await expect(page.getByText("Sensory Load", { exact: true })).toBeVisible();
+  await expect(page.getByText("SenseTwin Score", { exact: true })).toBeVisible();
   await expect(page.getByText(/Echo \(RT60\)/)).toBeVisible();
   await expect(page.getByText("classroom target 0.6 s")).toBeVisible();
   const echoBefore = await page.getByText(/likely [\d.]+–[\d.]+ s/).first().textContent();

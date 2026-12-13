@@ -8,6 +8,7 @@ import { BUILDING_FIX_IDS, FIXES, TWIN_FIX_IDS, costRange, fmtUSD, nationalParts
 import { loadSchool, loadSearch, searchSchools, STATE_NAMES, type SchoolDetail, type SearchRow } from "../lib/schools";
 import { personalScore } from "../lib/personal";
 import { useProfile } from "../store/profile";
+import { toScore } from "../lib/score";
 import type { TwinRoom } from "../lib/twin/model";
 
 /*
@@ -125,8 +126,8 @@ function TwinPlanner({ id, weights }: { id: string; weights: { noise: number; ec
     <div className="flex flex-col gap-4">
       <Panel>
         <h2 className="font-display text-xl">{name}</h2>
-        <p className="mt-1">Building score now <strong className="tabular-nums">{res.base.score.toFixed(1)}/100</strong>{chosen.length > 0 && res.key === [...chosen].sort().join(",") && <> → with your fixes <strong className="tabular-nums">{res.combo.score.toFixed(1)}/100</strong> (−{(res.base.score - res.combo.score).toFixed(1)} points)</>} <SourceTag kind="simulated" /></p>
-        <p className="text-sm text-muted">Average Sensory Load over rooms and hallway spots, across class time, passing period and lunch, weighted for your profile.</p>
+        <p className="mt-1">Building score now <strong className="tabular-nums">{toScore(res.base.score).toFixed(1)}/100</strong>{chosen.length > 0 && res.key === [...chosen].sort().join(",") && <> → with your fixes <strong className="tabular-nums">{toScore(res.combo.score).toFixed(1)}/100</strong> (+{(res.base.score - res.combo.score).toFixed(1)} points)</>} <SourceTag kind="simulated" /></p>
+        <p className="text-sm text-muted">Average SenseTwin Score (higher = calmer) over rooms and hallway spots, across class time, passing period and lunch, weighted for your profile.</p>
       </Panel>
       <Panel>
         <div className="flex flex-wrap items-end gap-3 mb-3">
@@ -144,7 +145,7 @@ function TwinPlanner({ id, weights }: { id: string; weights: { noise: number; ec
                 <div className="flex-1">
                   <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{f.name}</span><span className="tabular-nums text-sm">{c.cost[1] === 0 ? "free" : `${fmtUSD(c.cost[0])}–${fmtUSD(c.cost[1])}`} {c.cost[1] > 0 && <span className="text-xs text-accent">ESTIMATE – verify</span>}</span></div>
                   <p className="text-sm text-muted">{f.effect}</p>
-                  <p className="text-sm">{c.id === "quiet_room" ? "Benefit not modeled as a score change." : <>Lowers the building score by <strong className="tabular-nums">{c.benefit.toFixed(2)}</strong> points{c.cost[1] > 0 && c.benefit > 0 ? ` (${(c.benefit / (((c.cost[0] + c.cost[1]) / 2) / 1000)).toFixed(3)} points per $1k)` : ""}</>} <SourceTag kind="simulated" /></p>
+                  <p className="text-sm">{c.id === "quiet_room" ? "Benefit not modeled as a score change." : <>Raises the building score by <strong className="tabular-nums">{c.benefit.toFixed(2)}</strong> points{c.cost[1] > 0 && c.benefit > 0 ? ` (${(c.benefit / (((c.cost[0] + c.cost[1]) / 2) / 1000)).toFixed(3)} points per $1k)` : ""}</>} <SourceTag kind="simulated" /></p>
                 </div>
               </li>
             );
@@ -171,7 +172,7 @@ function SchoolPlanner({ id, weights }: { id: string; weights: { noise: number; 
     <div className="flex flex-col gap-4">
       <Panel>
         <h2 className="font-display text-xl">{d.name}</h2>
-        <p className="mt-1">Building-level score <strong className="tabular-nums">{base.toFixed(1)}/100</strong>{chosen.length > 0 && <> → <strong className="tabular-nums">{scoreWith(chosen).toFixed(1)}/100</strong></>} <SourceTag kind="simulated" /></p>
+        <p className="mt-1">Building-level score <strong className="tabular-nums">{toScore(base).toFixed(1)}/100</strong>{chosen.length > 0 && <> → <strong className="tabular-nums">{toScore(scoreWith(chosen)).toFixed(1)}/100</strong></>} <SourceTag kind="simulated" /></p>
         <p className="text-sm text-muted">At building level only staggered passing periods and better windows can be modeled. Room fixes (panels, ceiling tiles, lunch shifts) need the building twin.</p>
       </Panel>
       <Panel>
@@ -187,7 +188,7 @@ function SchoolPlanner({ id, weights }: { id: string; weights: { noise: number; 
                 <div className="flex-1">
                   <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{f.name}</span><span className="tabular-nums text-sm">{c[1] === 0 ? "free" : `${fmtUSD(c[0])}–${fmtUSD(c[1])}`} {c[1] > 0 && <span className="text-xs text-accent">ESTIMATE – verify</span>}</span></div>
                   <p className="text-sm text-muted">{f.effect}</p>
-                  <p className="text-sm">Lowers the score by <strong className="tabular-nums">{benefit.toFixed(2)}</strong> points <SourceTag kind="simulated" /></p>
+                  <p className="text-sm">Raises the score by <strong className="tabular-nums">{benefit.toFixed(2)}</strong> points <SourceTag kind="simulated" /></p>
                 </div>
               </li>
             );

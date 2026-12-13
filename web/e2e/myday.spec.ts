@@ -1,3 +1,4 @@
+import { signUp } from "./account";
 import { test, expect, type Page } from "@playwright/test";
 import path from "node:path";
 
@@ -30,6 +31,7 @@ async function clickPlan(page: Page, x: number, y: number) {
 test("clap test, spots, save + reload, My day, delete all", async ({ page }, info) => {
   test.skip(info.project.name === "phone", "desktop flow");
   test.setTimeout(180_000);
+  await signUp(page);
   await page.goto("/twin");
   await page.locator('input[type="file"]').setInputFiles(PLAN);
   await page.getByRole("button", { name: "Read my floor plan" }).click();

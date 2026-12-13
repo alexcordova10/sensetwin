@@ -1,3 +1,4 @@
+import RequireAccount from "../components/RequireAccount";
 import { useEffect, useState } from "react";
 import * as Slider from "@radix-ui/react-slider";
 import Page from "./Page";
@@ -22,7 +23,15 @@ const FLAG_LABEL: Record<string, string> = {
   smells: "smells", none_stated: "nothing specific",
 };
 
-export default function Profile() {
+export default function ProfilePage() {
+  return (
+    <RequireAccount title="Your sensory profile">
+      <Profile />
+    </RequireAccount>
+  );
+}
+
+function Profile() {
   const { profile, setProfile } = useProfile();
   const aiOn = useConfig((c) => c.config?.features.profile ?? true);
   const [text, setText] = useState(profile.description);

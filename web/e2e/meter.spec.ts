@@ -1,14 +1,32 @@
+import { signUp } from "./account";
 import { test, expect } from "@playwright/test";
 import path from "node:path";
 
 // Sound meter with Chromium's fake microphone (a steady test tone): live number appears, stop gives an average,
 // and the reading can be saved to a specific room + time of day in a building twin.
 const PLAN = path.resolve(import.meta.dirname, "../../tests/fixtures/floorplan/test_plan_used.png");
-test.use({ launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] }, permissions: ["microphone"] });
+test.use({ launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] }, permissions: ["microphone"] });
+
+// Replace the microphone with a steady 1 kHz test tone at half of full scale (sine RMS = 0.354 -> -9 dBFS,
+// A-weighting ~0 dB at 1 kHz), so the meter should read about -9 + 100 (default offset) = 91 dBA.
+const toneMic = () => {
+  navigator.mediaDevices.getUserMedia = async () => {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    osc.frequency.value = 1000;
+    const g = ctx.createGain();
+    g.gain.value = 0.5;
+    const dest = ctx.createMediaStreamDestination();
+    osc.connect(g).connect(dest);
+    osc.start();
+    return dest.stream;
+  };
+};
 
 test("sound meter: live dBA, stop, save to a room", async ({ page }, info) => {
   test.skip(info.project.name === "phone", "desktop flow");
   test.setTimeout(120_000);
+  await signUp(page);
   await page.goto("/twin");
   await page.locator('input[type="file"]').setInputFiles(PLAN);
   await page.getByRole("button", { name: "Read my floor plan" }).click();
@@ -16,14 +34,17 @@ test("sound meter: live dBA, stop, save to a room", async ({ page }, info) => {
   await page.getByRole("button", { name: "Save on this device" }).click();
   await expect(page.getByText("Saved on this device.")).toBeVisible();
 
+  await page.addInitScript(toneMic);
   await page.goto("/meter");
   await page.getByRole("button", { name: "Start the meter" }).click();
   const meter = page.getByTestId("meter");
   await expect(meter).toContainText(/Listening… [5-9] s/, { timeout: 15_000 });
   // Chrome's fake microphone beeps with silent gaps, so check the loudest moment so far, not "now"
-  const max = Number(await meter.locator("dt", { hasText: "Max" }).locator("xpath=following-sibling::dd").textContent());
-  console.log("fake mic max reading (dBA, default offset):", max);
-  expect(max).toBeGreaterThan(30);
+  const maxCell = meter.locator("dt", { hasText: "Max" }).locator("xpath=following-sibling::dd");
+  await expect.poll(async () => Number(await maxCell.textContent()) || 0, { timeout: 20_000 }).toBeGreaterThan(85);
+  const avg = Number(await meter.locator("dt", { hasText: "Average" }).locator("xpath=following-sibling::dd").textContent());
+  console.log("1 kHz test tone at -9 dBFS reads (dBA, default offset):", avg);
+  expect(Math.abs(avg - 91)).toBeLessThanOrEqual(1.5);
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(meter).toContainText("average over the reading");
 

@@ -1,7 +1,8 @@
 /*
-  Everything a person adds is stored ONLY in this browser (IndexedDB): their buildings, spots, sound readings
-  (numbers only, never audio), schedule, profile and calibration. "Export my data" downloads it all as one file;
-  "Delete all my data" erases it all. No accounts, nothing on our server.
+  Everything a person adds is stored in this browser (IndexedDB): their buildings, spots, sound readings
+  (numbers only, never audio), schedule, profile and calibration. When signed in, everything EXCEPT buildings
+  (floor plans) is also synced, encrypted, to their account (store/account.ts). "Export my data" downloads it
+  all as one file; "Delete all my data" erases it here and the account's copy.
 */
 import { clear, entries, get, set } from "idb-keyval";
 import acoustics from "../data/acoustics.json";
@@ -21,6 +22,7 @@ export async function loadUserData(twinId: string): Promise<TwinUserData> {
 }
 export async function saveUserData(twinId: string, d: TwinUserData) {
   await set(`user:${twinId}`, d);
+  changed();
 }
 
 // ---- bell schedule + classes ----
@@ -44,7 +46,7 @@ export async function loadSchedule(): Promise<MySchedule> {
     return DEFAULT_SCHEDULE;
   }
 }
-export const saveSchedule = (s: MySchedule) => set("schedule", s);
+export const saveSchedule = (s: MySchedule) => set("schedule", s).then(changed);
 
 export const loadCalibration = async () => {
   try {
@@ -53,7 +55,7 @@ export const loadCalibration = async () => {
     return 100;
   }
 };
-export const saveCalibration = (v: number) => set("calibration", v);
+export const saveCalibration = (v: number) => set("calibration", v).then(changed);
 
 // ---- export / delete ----
 export async function exportAll(): Promise<Blob> {
@@ -87,4 +89,9 @@ export async function storedSummary() {
     else if (key === "profile") out.profile = true;
   }
   return out;
+}
+
+// Tell the account (if signed in) to sync. Imported lazily so this file has no dependency on the account store.
+function changed() {
+  import("../store/account").then((m) => m.personalDataChanged()).catch(() => undefined);
 }

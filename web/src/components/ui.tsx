@@ -109,7 +109,7 @@ export function Estimate({
   );
 }
 
-// The sensory-load legend: light = calm, dark = overwhelming.
+// The map legend: light = calm (high SenseTwin Score), dark = more sensory load (low score).
 export function LoadLegend({ className = "" }: { className?: string }) {
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
@@ -119,8 +119,8 @@ export function LoadLegend({ className = "" }: { className?: string }) {
         ))}
       </div>
       <div className="flex justify-between text-sm text-muted">
-        <span>calmer</span>
-        <span>more overwhelming</span>
+        <span>calmer · score 100</span>
+        <span>score 0 · more sensory load</span>
       </div>
     </div>
   );

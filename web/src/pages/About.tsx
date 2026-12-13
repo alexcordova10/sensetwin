@@ -35,8 +35,8 @@ export default function About() {
         <Panel>
           <h2 className="font-display text-xl mb-2">Two scales</h2>
           <ul className="list-disc pl-5 flex flex-col gap-2">
-            <li><strong>The school map (building level).</strong> For every U.S. public school we combine public data: school records (NCES), the national transportation noise map (BTS), and open building footprints (Overture). From those we estimate how loud it may be inside from traffic, planes and trains, how much space each student has, and how big the school is. Each school gets a <strong>Sensory Load from 0 to 100</strong>: by default 35% outside noise, 45% crowding, 20% school size. Your profile can change those weights.</li>
-            <li><strong>Your building twin (room by room).</strong> You add your school's evacuation map on your device. SenseTwin finds rooms, hallways and doors, then estimates noise, echo and crowding in each space for class time, passing periods and lunch, using room acoustics (Sabine/Eyring reverberation) and published level ranges. Routes only use hallways, lobbies and doorways. A <strong>route score</strong> is the average Sensory Load along the walk.</li>
+            <li><strong>The school map (building level).</strong> For every U.S. public school we combine public data: school records (NCES), the national transportation noise map (BTS), and open building footprints (Overture). From those we estimate how loud it may be inside from traffic, planes and trains, how much space each student has, and how big the school is. Each school gets a <strong>SenseTwin Score from 0 to 100, where higher is calmer</strong>. It is 100 minus a sensory load built from outside noise (35% by default), crowding (45%) and school size (20%). Your profile can change those weights.</li>
+            <li><strong>Your building twin (room by room).</strong> You add your school's evacuation map on your device. SenseTwin finds rooms, hallways and doors, then estimates noise, echo and crowding in each space for class time, passing periods and lunch, using room acoustics (Sabine/Eyring reverberation) and published level ranges. Routes only use hallways, lobbies and doorways. A <strong>route score</strong> is the average SenseTwin Score along the walk.</li>
           </ul>
           <p className="mt-3">Every estimate is calculated 500 times with inputs drawn from their likely ranges (Monte Carlo), so you see a range, not one exact number.</p>
         </Panel>
@@ -114,7 +114,7 @@ function ValidationSection({ v }: { v: Validation }) {
       </div>
 
       <h3 className="font-semibold mt-5 mb-1">Which inputs matter most</h3>
-      <p className="text-sm text-muted mb-2">How much the school's score moves when one input goes from the low to the high end of its range, with everything else held at its middle value.</p>
+      <p className="text-sm text-muted mb-2">How much the school's sensory load moves when one input goes from the low to the high end of its range, with everything else held at its middle value. (Load points; the SenseTwin Score moves the same amount the other way.)</p>
       {v.E_sensitivity.length > 1 && (
         <div role="tablist" aria-label="Example school" className="flex gap-2 mb-2">
           {v.E_sensitivity.map((s, i) => <button key={s.school} role="tab" aria-selected={which === i} onClick={() => setWhich(i)} className={`px-3 min-h-10 rounded-full border text-sm ${which === i ? "bg-accent text-white border-accent" : "border-line"}`}>{s.school}</button>)}

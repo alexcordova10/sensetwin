@@ -17,6 +17,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     env: {
       LOCAL_API: "1",
+      SIGNUP_DAILY_LIMIT: "1000", // every browser test signs up from the same address
       SESSION_SECRET: "e2e-only-session-secret-0123456789abcdef0123456789",
       SETTINGS_ENCRYPTION_KEY: "ZTJlLW9ubHktZW5jcnlwdGlvbi1rZXktMzItYnl0ZXM=",
       ADMIN_PASSWORD_HASH: "$2b$04$rPZ2p0.nOcXMhcK712drqO3XpGyTt9zR2/zM4cQI8nZUmIGmC2rbG",
