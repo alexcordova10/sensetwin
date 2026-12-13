@@ -1,3 +1,4 @@
+import { useAccount } from "../store/account";
 import RequireAccount from "../components/RequireAccount";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -160,12 +161,13 @@ function SaveToRoomInner({ stats }: { stats: LiveStats }) {
   const [place, setPlace] = useState<Place | null>(null);
   const [period, setPeriod] = useState<Period>(0);
   const [saved, setSaved] = useState<string | null>(null);
+  const buildingsVersion = useAccount((a) => a.buildingsVersion);
   useEffect(() => {
     listTwins().then((t) => {
       setTwins(t);
-      if (t[0]) setTwinId(t[0].id);
+      if (t[0]) setTwinId((cur) => cur || t[0].id);
     }).catch(() => undefined);
-  }, []);
+  }, [buildingsVersion]);
   useEffect(() => {
     if (!twinId) return;
     setPlace(null);

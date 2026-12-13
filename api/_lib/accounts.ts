@@ -13,8 +13,7 @@ import { SESSION_COOKIE as ADMIN_COOKIE, CSRF_COOKIE as ADMIN_CSRF } from "./ses
   - A signed-in browser holds an HttpOnly session cookie (30 days) plus a readable CSRF cookie, the same
     protections as the admin sign-in.
   - Each account's personal data (profile, schedule, spots, sound readings, calibration) is one encrypted blob.
-    Floor plans are NOT part of it: they stay on the device. The only exception is the team admin account,
-    whose demo building (TJHSST) is stored encrypted and readable only with the admin session (admin-twin.ts).
+    Buildings (floor plans + twins) are saved separately, encrypted, readable only by their owner (twins.ts).
   - The team admin (signed in on /admin) also counts as an account with id "admin".
 */
 

@@ -34,8 +34,8 @@ test("import synthetic plan -> twin in budget -> edit -> save -> reopen", async 
   await expect(page.getByRole("combobox", { name: "Room type" })).toHaveValue("gym");
 
   await page.getByLabel("Building name").fill("Synthetic test school");
-  await page.getByRole("button", { name: "Save on this device" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved on this device");
+  await page.getByRole("button", { name: "Save to my account" }).click();
+  await expect(page.getByRole("status")).toContainText("Saved to your account", { timeout: 30_000 });
 
   await page.reload();
   await page.getByRole("button", { name: /Synthetic test school, floor 1/ }).click();

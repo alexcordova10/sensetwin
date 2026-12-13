@@ -27,5 +27,9 @@
         }
       ]
     }
+  ],
+  "fluid": true,
+  "regions": [
+    "iad1"
   ]
 }

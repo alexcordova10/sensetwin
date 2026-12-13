@@ -1,7 +1,7 @@
 import RequireAccount from "../components/RequireAccount";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useLocation } from "react-router";
-import { pushAdminTwin, useAccount } from "../store/account";
+import { deleteAccountTwin, pushAccountTwin, useAccount } from "../store/account";
 import Page from "./Page";
 import PlanView, { TYPE_COLORS, type ViewSpace } from "../components/PlanView";
 import { AiTag, Button, EmptyState, Panel, SourceTag } from "../components/ui";
@@ -81,6 +81,11 @@ function Twin() {
   const t0 = useRef(0);
 
   const location = useLocation();
+  const buildingsVersion = useAccount((a) => a.buildingsVersion);
+  const pullingBuildings = useAccount((a) => a.pullingBuildings);
+  useEffect(() => {
+    if (buildingsVersion) listTwins().then(setSaved).catch(() => undefined); // buildings arrived from your account
+  }, [buildingsVersion]);
   const [initialRoute, setInitialRoute] = useState<{ from: number; to: number; period: Period } | null>(null);
   useEffect(() => {
     listTwins().then(setSaved).catch(() => setSaved([]));
@@ -225,19 +230,19 @@ function Twin() {
     await saveTwin(t);
     setMeta((m) => ({ ...m, id: t.id }));
     setSaved(await listTwins());
-    setMessage("Saved on this device.");
+    setMessage("Saving to your account…");
     syncAdmin([t.id]);
     return t;
   }
 
-  // Team admin: also save buildings (encrypted) to the admin account so they open on any demo device.
-  function syncAdmin(ids: string[]) {
-    if (useAccount.getState().account?.role !== "admin" || !ids.length) return;
+  // Save buildings (encrypted) to your account, so they open on any device where you sign in.
+  function syncAdmin(ids: string[], doneText?: string) {
+    if (!useAccount.getState().account || !ids.length) return;
     (async () => {
       for (let k = 0; k < ids.length; k++)
-        await pushAdminTwin(ids[k], (d, n) => setMessage(`Saving to the team admin account… ${ids.length > 1 ? `building file ${k + 1} of ${ids.length}, ` : ""}${Math.round((100 * d) / n)}%`));
-      setMessage(`Saved on this device and to the team admin account${ids.length > 1 ? ` (${ids.length} floors)` : ""}.`);
-    })().catch((e) => setMessage(`Saved on this device. Couldn't reach the server to save to the admin account (${(e as Error).message}). Press Save again when you're online.`));
+        await pushAccountTwin(ids[k], (d, n) => setMessage(`Saving to your account… ${ids.length > 1 ? `floor ${k + 1} of ${ids.length}, ` : ""}${Math.round((100 * d) / n)}%`));
+      setMessage(doneText ?? `Saved to your account${ids.length > 1 ? ` (${ids.length} floors)` : ""}.`);
+    })().catch((e) => setMessage(/can save up to|storage is full/.test((e as Error).message) ? (e as Error).message : `Saved here for now. Couldn't reach the server to save to your account (${(e as Error).message}). Press Save again when you're online.`));
   }
 
   // Several floor plans at once: read each one fully (spaces, AI labels if available, final twin) and save it as
@@ -269,8 +274,8 @@ function Twin() {
     setSaved(await listTwins());
     if (ids.length) {
       await openSaved(ids[0]);
-      setMessage(`Read and saved ${ids.length} floor${ids.length > 1 ? "s" : ""} of ${meta.name}. Switch floors above the map.`);
-      syncAdmin(ids);
+      setMessage(`Read ${ids.length} floor${ids.length > 1 ? "s" : ""} of ${meta.name}. Saving to your account…`);
+      syncAdmin(ids, `Read and saved ${ids.length} floor${ids.length > 1 ? "s" : ""} of ${meta.name} to your account. Switch floors above the map.`);
     }
   }
 
@@ -367,7 +372,7 @@ function Twin() {
         <div className="grid gap-6 md:grid-cols-[1fr_20rem]">
           <Panel>
             <h2 className="font-display text-xl mb-2">Add your building's floor plans</h2>
-            <p className="text-muted mb-4">A clear, straight-on photo of the evacuation map for each floor. Pick one, or select several at once (one per floor). They stay on this device. Only the room labels are read by AI, if AI is available.</p>
+            <p className="text-muted mb-4">A clear, straight-on photo of the evacuation map for each floor. Pick one, or select several at once (one per floor). They're saved encrypted to your account: only you can see them. Only the room labels are read by AI, if AI is available.</p>
             <label className="inline-flex items-center justify-center min-h-11 px-4 rounded-[var(--radius)] bg-accent text-white font-semibold cursor-pointer hover:bg-accent-hover">
               Choose a photo or saved file
               <input type="file" accept="image/*,.json" multiple onChange={onFile} className="sr-only" />
@@ -384,18 +389,18 @@ function Twin() {
             )}
           </Panel>
           <Panel>
-            <h2 className="font-semibold mb-2">Saved on this device</h2>
+            <h2 className="font-semibold mb-2">Your buildings</h2>
             {saved.length ? (
               <ul className="flex flex-col gap-2">
                 {saved.map((s) => (
                   <li key={s.id} className="flex items-center gap-2">
                     <button className="text-left text-accent underline flex-1" onClick={() => openSaved(s.id)}>{s.name}, floor {s.floor}</button>
-                    <button className="text-sm text-muted" aria-label={`Delete ${s.name}`} onClick={async () => { if (confirm("Delete this building from this device?")) { await deleteTwin(s.id); setSaved(await listTwins()); } }}>Delete</button>
+                    <button className="text-sm text-muted" aria-label={`Delete ${s.name}`} onClick={async () => { if (confirm("Delete this floor from your account and this device?")) { await deleteTwin(s.id); deleteAccountTwin(s.id).catch(() => undefined); setSaved(await listTwins()); } }}>Delete</button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted">Nothing yet. Buildings you add are saved only in this browser.</p>
+              <p className="text-sm text-muted">{pullingBuildings ? "Loading your buildings from your account…" : "Nothing yet. Buildings you add are saved to your account (encrypted, only you can see them)."}</p>
             )}
           </Panel>
         </div>
@@ -409,7 +414,7 @@ function Twin() {
       <div className="flex flex-wrap items-end gap-3 -mt-4 mb-4">
         <label className="flex flex-col text-sm">Building name<input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} className="min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
         <label className="flex flex-col text-sm">Floor<input value={meta.floor} onChange={(e) => setMeta({ ...meta, floor: e.target.value })} className="w-20 min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
-        {twin && <Button onClick={save}>Save on this device</Button>}
+        {twin && <Button onClick={save}>Save to my account</Button>}
         {twin && <Button variant="quiet" onClick={async () => { const t = await save(); if (t) downloadJson(t); }}>Download file</Button>}
         <Button variant="quiet" onClick={() => { reset(); setImage(null); }}>Start over</Button>
       </div>

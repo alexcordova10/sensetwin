@@ -15,7 +15,7 @@ test("profile: demo example -> confirm -> school page shows 'For your profile'",
   await expect(page.getByTestId("profile-confirm")).toContainText("packed hallways are overwhelming");
   await page.getByRole("button", { name: "Yes, use this" }).click();
   await expect(page.getByText(/Crowding 90%/).first()).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Saved on this device." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Saved to your account." })).toBeVisible();
   await page.reload();
   await expect(page.getByText(/Crowding 90%/).first()).toBeVisible(); // saved on this device
   await page.goto("/school/510126002034");
@@ -30,8 +30,8 @@ test("fix planner: free fixes first; budget plan lowers the building score", asy
   await page.locator('input[type="file"]').setInputFiles(PLAN);
   await page.getByRole("button", { name: "Read my floor plan" }).click();
   await expect(page.getByTestId("twin-view")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Save on this device" }).click();
-  await expect(page.getByText("Saved on this device.")).toBeVisible();
+  await page.getByRole("button", { name: "Save to my account" }).click();
+  await expect(page.getByText(/Saved to your account/)).toBeVisible({ timeout: 30_000 });
   await page.goto("/optimizer");
   const list = page.getByTestId("fix-list");
   await expect(list).toBeVisible({ timeout: 30_000 });

@@ -31,8 +31,8 @@ test("sound meter: live dBA, stop, save to a room", async ({ page }, info) => {
   await page.locator('input[type="file"]').setInputFiles(PLAN);
   await page.getByRole("button", { name: "Read my floor plan" }).click();
   await expect(page.getByTestId("twin-view")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Save on this device" }).click();
-  await expect(page.getByText("Saved on this device.")).toBeVisible();
+  await page.getByRole("button", { name: "Save to my account" }).click();
+  await expect(page.getByText(/Saved to your account/)).toBeVisible({ timeout: 30_000 });
 
   await page.addInitScript(toneMic);
   await page.goto("/meter");

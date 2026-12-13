@@ -3,7 +3,8 @@ import Page from "./Page";
 import { Button, Panel } from "../components/ui";
 import { deleteAll, exportAll, storedSummary } from "../lib/userdata";
 import { useProfile, DEFAULT_PROFILE } from "../store/profile";
-import { useAccount } from "../store/account";
+import { deleteAccountTwin, useAccount } from "../store/account";
+import { listTwins } from "../lib/twinstore";
 
 /*
   Privacy: what stays on your device (almost everything), what leaves it (only the two opt-in AI features),
@@ -30,16 +31,20 @@ export default function Privacy() {
 
   async function doDelete() {
     const signedIn = Boolean(useAccount.getState().account);
-    if (!confirm(`Delete everything SenseTwin stored in this browser${signedIn ? " and the personal data saved to your account" : ""}? Buildings, spots, readings, schedule and profile will be erased. This can't be undone.`)) return;
+    if (!confirm(`Delete everything SenseTwin stored in this browser${signedIn ? " and the personal data saved to your account" : ""}? Buildings (floor plans), spots, readings, schedule and profile will be erased. This can't be undone.`)) return;
+    const buildings = signedIn ? await listTwins().catch(() => []) : [];
     await deleteAll();
     setProfile(DEFAULT_PROFILE);
-    if (signedIn) await useAccount.getState().push(); // saves the now-empty data, so the account doesn't restore it
+    if (signedIn) {
+      await useAccount.getState().push(); // saves the now-empty data, so the account doesn't restore it
+      for (const b of buildings) await deleteAccountTwin(b.id).catch(() => undefined);
+    }
     await refresh();
     setMsg(signedIn ? "Deleted from this browser and from your account's saved data. Nothing from SenseTwin is left in this browser." : "Deleted. Nothing from SenseTwin is left in this browser.");
   }
 
   return (
-    <Page title="Privacy" lead="No ads. No tracking. Floor plans stay on your device; your personal settings are saved encrypted to your account.">
+    <Page title="Privacy" lead="No ads. No tracking. Your buildings and settings are saved encrypted to your account, and only you can see them.">
       <div className="flex flex-col gap-6">
         <Panel>
           <h2 className="font-display text-xl mb-3">Your data on this device</h2>
@@ -63,9 +68,9 @@ export default function Privacy() {
         </Panel>
 
         <Panel>
-          <h2 className="font-display text-xl mb-3">What stays on your device</h2>
+          <h2 className="font-display text-xl mb-3">How your data is protected</h2>
           <ul className="list-disc pl-5 flex flex-col gap-1">
-            <li><strong>Floor plans and building twins.</strong> Detailed school layouts could help someone plan harm, so they are never stored on our server, never put in our code, and never shown to anyone else.</li>
+            <li><strong>Floor plans and building twins.</strong> Detailed school layouts could help someone plan harm, so they are encrypted before they're saved to your account, readable only when you're signed in, never shown to anyone else, and never put in our code.</li>
             <li><strong>Sound readings.</strong> Recordings are analyzed in your browser and thrown away immediately; only the numbers are kept. Please don't record conversations, and follow your school's rules.</li>
             <li><strong>Without an account</strong> nothing personal is saved: you can browse the school map and use the sound meter.</li>
           </ul>
@@ -75,7 +80,7 @@ export default function Privacy() {
           <h2 className="font-display text-xl mb-3">Your account</h2>
           <ul className="list-disc pl-5 flex flex-col gap-1">
             <li><strong>What's saved to it:</strong> your sensory profile, bell schedule and classes, spots, sound readings (numbers only) and phone calibration, so they follow you between devices. It's encrypted on our server (AES-256-GCM).</li>
-            <li><strong>What isn't:</strong> floor plans and building twins. They stay on the device where you added them. (The only exception is our team's own demo building, TJHSST, saved encrypted to the team admin account and never shown to other users.)</li>
+            <li><strong>Your buildings:</strong> floor plans and twins, encrypted the same way, so they open on any device where you sign in. Each account can save up to 8 floors.</li>
             <li><strong>Sign-in:</strong> your password is stored only as a one-way hash and your email encrypted. We never email you and never share or sell anything. You must be 13 or older.</li>
             <li><strong>Delete:</strong> “Delete my account” on the Account page erases the account and everything saved to it.</li>
           </ul>

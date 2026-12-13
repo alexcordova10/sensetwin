@@ -1,3 +1,4 @@
+import { useAccount } from "../store/account";
 import RequireAccount from "../components/RequireAccount";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -46,9 +47,12 @@ function MyDay() {
   const [legs, setLegs] = useState<Leg[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const buildingsVersion = useAccount((a) => a.buildingsVersion);
 
   useEffect(() => {
     listTwins().then(setTwins).catch(() => setTwins([]));
+  }, [buildingsVersion]); // re-list when buildings arrive from your account
+  useEffect(() => {
     loadSchedule().then((s) => {
       setSched(s);
       setLoaded(true);

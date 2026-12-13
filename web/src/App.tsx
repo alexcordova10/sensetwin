@@ -4,7 +4,11 @@ import Home from "./pages/Home";
 
 // Only the map (home page) loads up front. Every other page is its own file, downloaded the first time you open it,
 // so the first visit is faster (especially on phones).
-const page = (load: () => Promise<{ default: React.ComponentType }>) => () => load().then((m) => ({ Component: m.default }));
+const page = (load: () => Promise<{ default: React.ComponentType }>) => {
+  PAGES.push(load);
+  return () => load().then((m) => ({ Component: m.default }));
+};
+const PAGES: (() => Promise<unknown>)[] = [];
 const stub = (name: "More" | "NotFound") => () => import("./pages/Stubs").then((m) => ({ Component: m[name] }));
 
 const router = createBrowserRouter([
@@ -30,6 +34,10 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+// After the first page is up, quietly download the other pages' code so the first click on any of them is instant.
+const idle = (fn: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500));
+idle(() => PAGES.reduce((p, load) => p.then(() => load().catch(() => undefined)), Promise.resolve() as Promise<unknown>));
 
 export default function App() {
   return <RouterProvider router={router} />;

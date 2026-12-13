@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { handle, json, readJson, HttpError } from "./_lib/http.js";
+import { deleteAllBuildings } from "./twins.js";
 import {
   MAX_DATA_BYTES, clearedUserCookies, createUser, createUserSession, currentAccount, deleteUser, loginAllowed, loginFailed,
   loginSucceeded, readData, requireAccount, signupAllowed, verifyUser, writeData,
@@ -66,6 +67,7 @@ export const POST = handle(async (req) => {
     case "delete": {
       const a = await requireAccount(req);
       if (a.role === "admin") throw new HttpError(400, "The team admin account can't be deleted here.");
+      await deleteAllBuildings(a);
       await deleteUser(a.id);
       const res = json({ ok: true });
       for (const c of clearedUserCookies()) res.headers.append("set-cookie", c);

@@ -64,7 +64,7 @@ function Profile() {
   };
 
   return (
-    <Page title="Your sensory profile" lead="Tell us what's hard for you, in your own words or with sliders. Every score on the site is then weighted for you. Saved only on this device.">
+    <Page title="Your sensory profile" lead="Tell us what's hard for you, in your own words or with sliders. Every score on the site is then weighted for you. Saved to your account.">
       <div className="flex flex-col gap-6">
         <Panel className="flex flex-col gap-3">
           <h2 className="font-display text-xl">Describe it in your own words</h2>
@@ -122,7 +122,7 @@ function Profile() {
         </Panel>
 
         <Panel>
-          <h2 className="font-semibold mb-2">Your profile now {saved && <span role="status" className="text-sm font-normal text-muted">· Saved on this device.</span>}</h2>
+          <h2 className="font-semibold mb-2">Your profile now {saved && <span role="status" className="text-sm font-normal text-muted">· Saved to your account.</span>}</h2>
           <p>{profile.source === "default" ? "Everyone's default: noise, echo and crowding count equally." : profile.confirm || "Your own slider settings."}</p>
           <p className="text-sm text-muted mt-1">Noise {pct(profile.weights.noise)} · Echo {pct(profile.weights.echo)} · Crowding {pct(profile.weights.crowding)} {profile.source === "ai" && <AiTag />}</p>
           <p className="text-sm text-muted mt-2">On the school map there's no echo data for whole buildings, so your noise and crowding settings re-weight those scores. In your own building twin, all three count.</p>

@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
 import { MemoryStore, setStoreForTests, store } from "../../api/_lib/store";
 import { GET, PUT, POST } from "../../api/account";
-import { GET as twinGet, PUT as twinPut, POST as twinPost } from "../../api/admin-twin";
+import { GET as twinGet, PUT as twinPut, POST as twinPost } from "../../api/twins";
 import { POST as adminLogin } from "../../api/admin-login";
 
 process.env.SETTINGS_ENCRYPTION_KEY = randomBytes(32).toString("base64");
@@ -94,17 +94,43 @@ describe("team admin account + demo buildings", () => {
     const file = JSON.stringify({ version: 1, plan: "x".repeat(1_500_000) });
     const size = 500_000, parts = Math.ceil(file.length / size);
     for (let i = 0; i < parts; i++)
-      expect((await twinPut(req("PUT", { id: "tj-floor-1", name: "TJHSST", floor: "1", part: i, parts, data: file.slice(i * size, (i + 1) * size) }, jar, undefined, "/api/admin-twin"))).status).toBe(200);
+      expect((await twinPut(req("PUT", { id: "tj-floor-1", name: "TJHSST", floor: "1", part: i, parts, data: file.slice(i * size, (i + 1) * size) }, jar, undefined, "/api/twins"))).status).toBe(200);
     // a piece that's too big is refused
-    expect((await twinPut(req("PUT", { id: "x", part: 0, parts: 1, data: "{" + "y".repeat(600_000) }, jar, undefined, "/api/admin-twin"))).status).toBe(413);
+    expect((await twinPut(req("PUT", { id: "x", part: 0, parts: 1, data: "{" + "y".repeat(600_000) }, jar, undefined, "/api/twins"))).status).toBe(413);
     expect((await store().keys("admintwin:chunk:*")).length).toBeGreaterThan(1);
     expect(JSON.stringify(await store().get("admintwin:chunk:tj-floor-1:0"))).not.toContain("xxxxxxxx");
-    expect(await (await twinGet(req("GET", undefined, jar, undefined, "/api/admin-twin?id=tj-floor-1"))).text()).toBe(file);
-    // a student account can't read it
+    expect(await (await twinGet(req("GET", undefined, jar, undefined, "/api/twins?id=tj-floor-1"))).text()).toBe(file);
+    // another account can't read it (each account only sees its own buildings)
     const student = jarFrom(await signup());
-    expect((await twinGet(req("GET", undefined, student, undefined, "/api/admin-twin?id=tj-floor-1"))).status).toBe(401);
-    expect((await twinGet(req("GET", undefined, undefined, undefined, "/api/admin-twin"))).status).toBe(401);
-    expect((await twinPost(req("POST", { action: "delete", id: "tj-floor-1" }, jar, undefined, "/api/admin-twin"))).status).toBe(200);
+    expect((await twinGet(req("GET", undefined, student, undefined, "/api/twins?id=tj-floor-1"))).status).toBe(404);
+    expect((await twinGet(req("GET", undefined, undefined, undefined, "/api/twins"))).status).toBe(401);
+    expect((await twinPost(req("POST", { action: "delete", id: "tj-floor-1" }, jar, undefined, "/api/twins"))).status).toBe(200);
     expect(await store().keys("admintwin:chunk:*")).toHaveLength(0);
+  });
+});
+
+describe("buildings saved to a student account", () => {
+  const up = async (jar: Jar, id: string, file: string) => {
+    const size = 500_000, parts = Math.ceil(file.length / size);
+    let last: Response | undefined;
+    for (let i = 0; i < parts; i++) last = await twinPut(req("PUT", { id, name: "My school", floor: id.slice(-1), part: i, parts, data: file.slice(i * size, (i + 1) * size) }, jar, undefined, "/api/twins"));
+    return last!;
+  };
+  it("saves, lists and reads back only for the owner; other accounts see nothing", async () => {
+    const a = jarFrom(await signup("a@example.com")), b = jarFrom(await signup("b@example.com"));
+    const file = JSON.stringify({ version: 1, plan: "z".repeat(900_000) });
+    expect((await up(a, "school-floor-1", file)).status).toBe(200);
+    expect((await (await twinGet(req("GET", undefined, a, undefined, "/api/twins"))).json()).twins).toHaveLength(1);
+    expect(await (await twinGet(req("GET", undefined, a, undefined, "/api/twins?id=school-floor-1"))).text()).toBe(file);
+    expect((await (await twinGet(req("GET", undefined, b, undefined, "/api/twins"))).json()).twins).toHaveLength(0);
+    expect((await twinGet(req("GET", undefined, b, undefined, "/api/twins?id=school-floor-1"))).status).toBe(404);
+  });
+  it("limits floors per account, and deleting the account deletes its buildings", async () => {
+    const a = jarFrom(await signup("c@example.com"));
+    for (let i = 1; i <= 8; i++) expect((await up(a, `f-${i}`, '{"x":1}')).status).toBe(200);
+    expect((await up(a, "f-9", '{"x":1}')).status).toBe(413);
+    expect((await up(a, "f-1", '{"x":2}')).status).toBe(200); // replacing an existing floor is fine
+    await POST(req("POST", { action: "delete" }, a));
+    expect(await store().keys("acct:twin:*")).toHaveLength(0);
   });
 });

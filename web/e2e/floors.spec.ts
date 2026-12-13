@@ -19,7 +19,7 @@ test("read several floors at once and switch between them", async ({ page }, inf
   await expect(batch).toContainText("school floor1.png → floor 1");
   await batch.getByLabel("Building name").fill("Two-floor test school");
   await batch.getByRole("button", { name: "Read all floors" }).click();
-  await expect(page.getByText(/Read and saved 2 floors of Two-floor test school/)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText(/Read and saved 2 floors of Two-floor test school to your account/)).toBeVisible({ timeout: 120_000 });
   const tabs = page.getByRole("tablist", { name: "Floors" });
   await expect(tabs.getByRole("tab", { name: "Floor 1" })).toHaveAttribute("aria-selected", "true");
   await tabs.getByRole("tab", { name: "Floor 2" }).click();

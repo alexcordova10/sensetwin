@@ -37,7 +37,7 @@ test("clap test, spots, save + reload, My day, delete all", async ({ page }, inf
   await page.getByRole("button", { name: "Read my floor plan" }).click();
   await expect(page.getByTestId("twin-view")).toBeVisible({ timeout: 30_000 });
   await page.getByLabel("Building name").fill("Day test school");
-  await page.getByRole("button", { name: "Save on this device" }).click();
+  await page.getByRole("button", { name: "Save to my account" }).click();
 
   // Clap test in classroom 101
   await clickPlan(page, 160, 200);

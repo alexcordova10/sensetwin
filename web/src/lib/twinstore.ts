@@ -59,26 +59,41 @@ export const unpackU8 = async (s: string) => new Uint8Array(await gunz(s));
 
 const KEY = (id: string) => `twin:${id}`;
 
+// A small index of saved buildings (name, floor, date), so listing them never opens the multi-MB files.
+type Entry = { id: string; name: string; floor: string; updatedAt: string };
+const INDEX = "twin-index";
+async function readIndex(): Promise<Entry[]> {
+  const idx = await get<Entry[]>(INDEX);
+  if (idx) return idx;
+  // first run after an update: build the index once from the saved files
+  const out: Entry[] = [];
+  for (const k of await keys()) {
+    if (typeof k !== "string" || !k.startsWith("twin:")) continue;
+    const t = await get<SavedTwin>(k);
+    if (t) out.push({ id: t.id, name: t.name, floor: t.floor, updatedAt: t.updatedAt });
+  }
+  await set(INDEX, out);
+  return out;
+}
+
 export async function saveTwin(t: SavedTwin) {
-  await set(KEY(t.id), { ...t, updatedAt: new Date().toISOString() });
+  const saved = { ...t, updatedAt: new Date().toISOString() };
+  await set(KEY(t.id), saved);
+  const idx = (await readIndex()).filter((e) => e.id !== t.id);
+  await set(INDEX, [...idx, { id: saved.id, name: saved.name, floor: saved.floor, updatedAt: saved.updatedAt }]);
 }
 
 export async function loadTwin(id: string): Promise<SavedTwin | null> {
   return (await get<SavedTwin>(KEY(id))) ?? null;
 }
 
-export async function listTwins(): Promise<{ id: string; name: string; floor: string; updatedAt: string }[]> {
-  const out = [];
-  for (const k of await keys()) {
-    if (typeof k !== "string" || !k.startsWith("twin:")) continue;
-    const t = await get<SavedTwin>(k);
-    if (t) out.push({ id: t.id, name: t.name, floor: t.floor, updatedAt: t.updatedAt });
-  }
-  return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+export async function listTwins(): Promise<Entry[]> {
+  return [...(await readIndex())].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function deleteTwin(id: string) {
   await del(KEY(id));
+  await set(INDEX, (await readIndex()).filter((e) => e.id !== id));
 }
 
 export function downloadJson(t: SavedTwin) {

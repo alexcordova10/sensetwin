@@ -1,3 +1,4 @@
+import { useAccount } from "../store/account";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import Page from "./Page";
@@ -28,13 +29,14 @@ export default function Optimizer() {
   const [twins, setTwins] = useState<{ id: string; name: string; floor: string }[]>([]);
   const [target, setTarget] = useState<Target | null>(params.get("school") ? { kind: "school", id: params.get("school")! } : null);
 
+  const buildingsVersion = useAccount((a) => a.buildingsVersion);
   useEffect(() => {
     listTwins().then((t) => {
       setTwins(t);
-      if (!params.get("school") && t.length) setTarget({ kind: "twin", id: t[0].id });
+      if (!params.get("school") && t.length) setTarget((cur) => cur ?? { kind: "twin", id: t[0].id });
     }).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [buildingsVersion]);
 
   return (
     <Page title="Fix planner" lead="Pick fixes by how much they help per dollar. Free fixes, like staggered passing periods, come first. Costs are rough estimates to verify." wide>

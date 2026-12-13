@@ -28,9 +28,9 @@ SenseTwin works at two scales:
 
 ## Privacy and school safety
 
-- **Floor plans and twins never leave your browser** (IndexedDB, plus an optional file you download). They are never stored on our server, never committed to git, and never shown to anyone else. The only exception is if you choose the AI label reader: the image then passes once through our server to Claude and is not kept.
+- **Floor plans and twins are private to your account**: encrypted (AES-256-GCM) before they're saved, readable only when you're signed in, never shown to anyone else, never committed to git (up to 8 floors per account). If you choose the AI label reader, the image passes once through our server to Claude and is not kept.
 - **Sound** is analyzed in the browser and thrown away; only numbers are saved. Don't record conversations; follow your school's rules.
-- **Free accounts, no tracking analytics.** Personal features (your building, My day, profile, saving readings) need a free account (13+). Profile, schedule, spots, readings and calibration are saved encrypted (AES-256-GCM) to the account so they sync between devices; passwords are bcrypt-hashed and emails encrypted. Floor plans are never synced. The only exception is the team's demo building (TJHSST), stored encrypted on the team admin account and readable only by that account.
+- **Free accounts, no tracking analytics.** Personal features (your building, My day, profile, saving readings) need a free account (13+). Profile, schedule, spots, readings and calibration are saved encrypted (AES-256-GCM) to the account so they sync between devices; passwords are bcrypt-hashed and emails encrypted. Buildings (floor plans) are saved to the account encrypted the same way.
 - **The Claude API key lives only on the server**: entered on `/admin`, encrypted at rest (AES-256-GCM), never sent to the browser (only its last 4 characters are shown), never logged or committed.
 
 ## Run it yourself
