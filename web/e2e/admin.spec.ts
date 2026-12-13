@@ -24,6 +24,13 @@ test("admin: sign in, save key (never returned), toggle a feature, sign out", as
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
   await expect(page.locator("main")).toContainText("Demo mode");
+  // the team admin is also an account: header shows it right away, and personal pages open without signing up
+  await expect(page.getByRole("link", { name: "Team admin" })).toBeVisible();
+  await page.getByRole("link", { name: "Team admin" }).click();
+  await expect(page.getByRole("heading", { name: "TJHSST demo" })).toBeVisible();
+  await page.goto("/my-day");
+  await expect(page.getByText("Create a free account")).toHaveCount(0);
+  await page.goto("/admin");
 
   await page.getByLabel("Paste key").fill(FAKE_KEY);
   await page.getByRole("button", { name: "Save key" }).click();

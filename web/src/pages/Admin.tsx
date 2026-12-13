@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useAccount } from "../store/account";
 import * as Switch from "@radix-ui/react-switch";
 import Page from "./Page";
 import { Button, Panel } from "../components/ui";
@@ -96,6 +97,7 @@ export default function Admin() {
           className="ml-auto"
           onClick={async () => {
             await adminFetch("/api/admin-logout", {});
+            await useAccount.getState().refresh();
             setState("signed-out");
             setNotice({ tone: "ok", text: "Signed out." });
           }}
@@ -193,8 +195,10 @@ function SignIn({ notice, onSignedIn }: { notice: { tone: string; text: string }
     const r = await adminFetch("/api/admin-login", { password });
     setBusy(false);
     setPassword("");
-    if (r.ok) onSignedIn();
-    else setError(r.message);
+    if (r.ok) {
+      await useAccount.getState().refresh(); // the team admin is also an account: update the header, load TJ buildings
+      onSignedIn();
+    } else setError(r.message);
   }
   return (
     <Page title="Admin sign-in" lead="For the SenseTwin team only.">
