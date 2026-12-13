@@ -60,6 +60,7 @@ function Twin() {
   const [zoom, setZoom] = useState(1);
   const [showNet, setShowNet] = useState(true);
   const [meta, setMeta] = useState({ id: "", name: "My school", floor: "1" });
+  const [batch, setBatch] = useState<File[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [tab, setTab] = useState<"twin" | "edit">("twin");
   const [user, setUser] = useState<TwinUserData>({ spots: [], readings: {}, cellReadings: [] });
@@ -96,21 +97,37 @@ function Twin() {
   const step = (k: StepKey, s: StepState) => setSteps((prev) => ({ ...(prev ?? initSteps()), [k]: s }));
 
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    if (f.name.endsWith(".json")) {
-      try {
-        const t = await importJson(f);
-        await openSaved(t.id);
-        if (useAccount.getState().account?.role === "admin") {
-          setMessage("Opened. Saving it to the team admin account…");
-          pushAdminTwin(t.id).then(() => setMessage("Opened and saved to the team admin account: it will load on any device where you sign in as admin.")).catch((e2) => setMessage(`Opened on this device. Admin account save failed: ${(e2 as Error).message}`));
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!files.length) return;
+    const jsons = files.filter((f) => f.name.endsWith(".json"));
+    const images = files.filter((f) => !f.name.endsWith(".json")).sort((a, b) => (floorFromName(a.name) ?? 99) - (floorFromName(b.name) ?? 99) || a.name.localeCompare(b.name));
+    if (jsons.length) {
+      // building files (one per floor): import them all, open the first
+      const ids: string[] = [];
+      for (const f of jsons) {
+        try {
+          ids.push((await importJson(f)).id);
+        } catch (err) {
+          setMessage(`${f.name}: ${err instanceof Error ? err.message : "couldn't open that file."}`);
         }
-      } catch (err) {
-        setMessage(err instanceof Error ? err.message : "Couldn't open that file.");
       }
+      setSaved(await listTwins());
+      if (ids.length) {
+        await openSaved(ids[0]);
+        setMessage(`Opened ${ids.length} building file${ids.length > 1 ? "s" : ""}.`);
+        syncAdmin(ids);
+      }
+      if (!images.length) return;
+    }
+    if (images.length > 1) {
+      reset();
+      setImage(null);
+      setBatch(images);
       return;
     }
+    const f = images[0];
+    if (!f) return;
     const bmp = await createImageBitmap(f);
     const c = document.createElement("canvas");
     c.width = bmp.width;
@@ -204,31 +221,57 @@ function Twin() {
 
   async function save() {
     if (!twin || !spaces || !plan || !labels) return;
-    const c = document.createElement("canvas");
-    c.width = plan.width;
-    c.height = plan.height;
-    c.getContext("2d")!.putImageData(plan, 0, 0);
-    const n = twin.network;
-    const t: SavedTwin = {
-      version: 1, id: meta.id || crypto.randomUUID(), name: meta.name, floor: meta.floor,
-      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), W: spaces.W, H: spaces.H,
-      planJpeg: c.toDataURL("image/png"), regions: spaces.regions, scale: spaces.scale, spacesLab: await packI32(spaces.lab),
-      labels, corrections: corr, aiLabels,
-      twin: {
-        lab: await packI32(twin.lab), labels: twin.labels, provisional: twin.provisional, repairs: twin.repairs,
-        network: { ...n, grid: await packU16(n.grid), disp: await packU16(n.disp), width: await packU8(n.width) },
-      },
-      georef: null, timings,
-    };
+    const t = await packTwin({ id: meta.id || crypto.randomUUID(), name: meta.name, floor: meta.floor, plan, spaces, labels, corr, aiLabels, twin, timings });
     await saveTwin(t);
     setMeta((m) => ({ ...m, id: t.id }));
     setSaved(await listTwins());
     setMessage("Saved on this device.");
-    if (useAccount.getState().account?.role === "admin") {
-      // team demo building: also saved (encrypted) to the admin account so it opens on any demo device
-      pushAdminTwin(t.id).then(() => setMessage("Saved on this device and to the team admin account.")).catch((e) => setMessage(`Saved on this device. Admin account save failed: ${(e as Error).message}`));
-    }
+    syncAdmin([t.id]);
     return t;
+  }
+
+  // Team admin: also save buildings (encrypted) to the admin account so they open on any demo device.
+  function syncAdmin(ids: string[]) {
+    if (useAccount.getState().account?.role !== "admin" || !ids.length) return;
+    (async () => {
+      for (let k = 0; k < ids.length; k++)
+        await pushAdminTwin(ids[k], (d, n) => setMessage(`Saving to the team admin account… ${ids.length > 1 ? `building file ${k + 1} of ${ids.length}, ` : ""}${Math.round((100 * d) / n)}%`));
+      setMessage(`Saved on this device and to the team admin account${ids.length > 1 ? ` (${ids.length} floors)` : ""}.`);
+    })().catch((e) => setMessage(`Saved on this device. Couldn't reach the server to save to the admin account (${(e as Error).message}). Press Save again when you're online.`));
+  }
+
+  // Several floor plans at once: read each one fully (spaces, AI labels if available, final twin) and save it as
+  // the next floor of the same building. You can review and edit any floor afterwards.
+  async function readAllFloors(files: File[]) {
+    const ids: string[] = [];
+    const startFloor = Number(meta.floor) || 1;
+    for (let i = 0; i < files.length; i++) {
+      const floor = String(floorFromName(files[i].name) ?? startFloor + i);
+      setMessage(`Reading floor ${floor} (${i + 1} of ${files.length}): ${files[i].name}…`);
+      try {
+        const img = await fileToImageData(files[i]);
+        const seg = await segmentPlan(img);
+        const planImg = new ImageData(new Uint8ClampedArray(seg.plan), seg.W, seg.H);
+        let labs = seg.provisional, ai = false;
+        if (aiOn) {
+          const out = await readLabels(planImg, seg.lab, seg.regions, {});
+          if (out.kind === "ai") (labs = mergeClaudeLabels(seg.provisional, out.regions, seg.regions, seg.scale)), (ai = true);
+        }
+        const built = await buildTwinInWorker(labs, {}, !ai);
+        const t = await packTwin({ id: crypto.randomUUID(), name: meta.name, floor, plan: planImg, spaces: seg, labels: labs, corr: {}, aiLabels: ai, twin: built.twin, timings: { ...seg.timings, ...built.timings } });
+        await saveTwin(t);
+        ids.push(t.id);
+      } catch (err) {
+        setMessage(`Floor ${floor} (${files[i].name}) couldn't be read: ${err instanceof Error ? err.message : err}. The other floors continue.`);
+      }
+    }
+    setBatch(null);
+    setSaved(await listTwins());
+    if (ids.length) {
+      await openSaved(ids[0]);
+      setMessage(`Read and saved ${ids.length} floor${ids.length > 1 ? "s" : ""} of ${meta.name}. Switch floors above the map.`);
+      syncAdmin(ids);
+    }
   }
 
   async function openSaved(id: string) {
@@ -323,13 +366,22 @@ function Twin() {
       <Page title="My building" lead="Turn a photo of your school's evacuation map into a private digital twin: room-by-room noise, echo and crowding, and calm routes between classes.">
         <div className="grid gap-6 md:grid-cols-[1fr_20rem]">
           <Panel>
-            <h2 className="font-display text-xl mb-2">Add a floor plan</h2>
-            <p className="text-muted mb-4">A clear, straight-on photo of the evacuation map (one per floor). It stays on this device. Only the room labels are read by AI, if AI is available.</p>
+            <h2 className="font-display text-xl mb-2">Add your building's floor plans</h2>
+            <p className="text-muted mb-4">A clear, straight-on photo of the evacuation map for each floor. Pick one, or select several at once (one per floor). They stay on this device. Only the room labels are read by AI, if AI is available.</p>
             <label className="inline-flex items-center justify-center min-h-11 px-4 rounded-[var(--radius)] bg-accent text-white font-semibold cursor-pointer hover:bg-accent-hover">
               Choose a photo or saved file
-              <input type="file" accept="image/*,.json" onChange={onFile} className="sr-only" />
+              <input type="file" accept="image/*,.json" multiple onChange={onFile} className="sr-only" />
             </label>
             {message && <p role="status" className="mt-3 text-accent">{message}</p>}
+            {batch && (
+              <div className="mt-4 rounded-[var(--radius)] border border-line p-4 flex flex-col gap-3" data-testid="batch">
+                <p className="font-semibold">{batch.length} floor plans selected</p>
+                <ol className="text-sm list-decimal pl-5">{batch.map((f, i) => <li key={f.name + i}>{f.name} → floor {floorFromName(f.name) ?? (Number(meta.floor) || 1) + i}</li>)}</ol>
+                <label className="flex flex-col text-sm">Building name<input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} className="min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+                <p className="text-xs text-muted">Floor numbers come from the file names (e.g. “floor2.png”), otherwise the order shown. Tilted photos? Add those one at a time to straighten them first.</p>
+                <div className="flex gap-2"><Button onClick={() => readAllFloors(batch)}>Read all floors</Button><Button variant="quiet" onClick={() => setBatch(null)}>Cancel</Button></div>
+              </div>
+            )}
           </Panel>
           <Panel>
             <h2 className="font-semibold mb-2">Saved on this device</h2>
@@ -362,6 +414,16 @@ function Twin() {
         <Button variant="quiet" onClick={() => { reset(); setImage(null); }}>Start over</Button>
       </div>
       {message && <p role="status" className="mb-3 text-accent">{message}</p>}
+      {(() => {
+        const floors = saved.filter((s) => s.name === meta.name).sort((a, b) => a.floor.localeCompare(b.floor, undefined, { numeric: true }));
+        return floors.length > 1 ? (
+          <div role="tablist" aria-label="Floors" className="flex flex-wrap gap-2 mb-4">
+            {floors.map((s) => (
+              <button key={s.id} role="tab" aria-selected={s.id === meta.id} onClick={() => s.id !== meta.id && openSaved(s.id)} className={`px-4 min-h-10 rounded-full border ${s.id === meta.id ? "bg-accent text-white border-accent" : "border-line"}`}>Floor {s.floor}</button>
+            ))}
+          </div>
+        ) : null;
+      })()}
 
       {!spaces && image && (
         <Panel className="mb-4">
@@ -561,4 +623,40 @@ async function dataUrlToImageData(url: string, W: number, H: number): Promise<Im
   const ctx = c.getContext("2d")!;
   ctx.drawImage(img, 0, 0, W, H);
   return ctx.getImageData(0, 0, W, H);
+}
+
+// "TJ floor2.png" -> 2, "level-3.jpg" -> 3; null if the name has no floor number.
+function floorFromName(name: string): number | null {
+  const m = name.toLowerCase().match(/(?:floor|level|fl|lvl)[ _-]*(\d{1,2})/) ?? name.match(/(?:^|\D)(\d)(?:\D*\.\w+$)/);
+  return m ? Number(m[1]) : null;
+}
+
+async function fileToImageData(f: File): Promise<ImageData> {
+  const bmp = await createImageBitmap(f);
+  const c = document.createElement("canvas");
+  c.width = bmp.width;
+  c.height = bmp.height;
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(bmp, 0, 0);
+  return ctx.getImageData(0, 0, c.width, c.height);
+}
+
+// One saved building file (same format as "Download file").
+async function packTwin(a: { id: string; name: string; floor: string; plan: ImageData; spaces: { W: number; H: number; regions: SpacesResult["regions"]; scale: number; lab: Int32Array }; labels: LabelMap; corr: Corrections; aiLabels: boolean; twin: TwinT; timings: Record<string, number> }): Promise<SavedTwin> {
+  const c = document.createElement("canvas");
+  c.width = a.plan.width;
+  c.height = a.plan.height;
+  c.getContext("2d")!.putImageData(a.plan, 0, 0);
+  const n = a.twin.network;
+  const now = new Date().toISOString();
+  return {
+    version: 1, id: a.id, name: a.name, floor: a.floor, createdAt: now, updatedAt: now, W: a.spaces.W, H: a.spaces.H,
+    planJpeg: c.toDataURL("image/png"), regions: a.spaces.regions, scale: a.spaces.scale, spacesLab: await packI32(a.spaces.lab),
+    labels: a.labels, corrections: a.corr, aiLabels: a.aiLabels,
+    twin: {
+      lab: await packI32(a.twin.lab), labels: a.twin.labels, provisional: a.twin.provisional, repairs: a.twin.repairs,
+      network: { ...n, grid: await packU16(n.grid), disp: await packU16(n.disp), width: await packU8(n.width) },
+    },
+    georef: null, timings: a.timings,
+  };
 }

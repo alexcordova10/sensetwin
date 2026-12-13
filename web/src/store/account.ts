@@ -87,26 +87,26 @@ export const useAccount = create<State>((setState, getState) => ({
   refresh: async () => {
     try {
       const r = await api<{ account: Account | null; data: Synced | null }>("GET");
+      setState({ account: r.account, loaded: true }); // signed in right away; anything slower happens after
       if (r.account) {
         // first visit on this device: take the account's data; otherwise keep local and push it up
         if (r.data && !(await get("profile")) && !(await get("schedule"))) await apply(r.data);
-        if (r.account.role === "admin") await pullAdminTwins();
+        if (r.account.role === "admin") pullAdminTwins().catch(() => undefined); // several MB: in the background
       }
-      setState({ account: r.account, loaded: true });
     } catch {
       setState({ account: null, loaded: true }); // offline or no API: features that need an account say so
     }
   },
   signUp: async (email, password, age13) => {
     const r = await api<{ account: Account }>("POST", { action: "signup", email, password, age13 });
-    setState({ account: r.account });
-    await getState().push(); // anything already on this device becomes part of the new account
+    setState({ account: r.account, loaded: true });
+    getState().push(); // anything already on this device becomes part of the new account (in the background)
   },
   signIn: async (email, password) => {
     const r = await api<{ account: Account; data: Synced | null }>("POST", { action: "signin", email, password });
+    setState({ account: r.account, loaded: true });
     if (r.data) await apply(r.data);
-    setState({ account: r.account });
-    if (!r.data) await getState().push();
+    else getState().push();
   },
   signOut: async (alsoBuildings = false) => {
     const role = getState().account?.role;
@@ -155,13 +155,25 @@ export async function pullAdminTwins() {
   }
 }
 
-export async function pushAdminTwin(id: string) {
+// Uploads in ~0.5 MB pieces. A dropped connection on one piece is retried (up to 4 tries, waiting a bit longer
+// each time), so a flaky network doesn't fail the whole save.
+export async function pushAdminTwin(id: string, onProgress?: (done: number, total: number) => void) {
   if (useAccount.getState().account?.role !== "admin") return;
   const t = await loadTwin(id);
   if (!t) return;
   const file = JSON.stringify(t), size = 500_000, parts = Math.ceil(file.length / size);
-  for (let i = 0; i < parts; i++)
-    await api("PUT", { id: t.id, name: t.name, floor: t.floor, part: i, parts, data: file.slice(i * size, (i + 1) * size) }, "/api/admin-twin", "admin");
+  for (let i = 0; i < parts; i++) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await api("PUT", { id: t.id, name: t.name, floor: t.floor, part: i, parts, data: file.slice(i * size, (i + 1) * size) }, "/api/admin-twin", "admin");
+        break;
+      } catch (e) {
+        if (attempt >= 4 || /sign in|session|Security check/i.test((e as Error).message)) throw e;
+        await new Promise((r) => setTimeout(r, 800 * attempt));
+      }
+    }
+    onProgress?.(i + 1, parts);
+  }
 }
 
 useAccount.getState().refresh();
