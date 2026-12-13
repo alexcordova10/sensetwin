@@ -30,4 +30,11 @@ describe("fix planner physics (synthetic plan)", () => {
     const all = base - tm.buildingScore(DEFAULT_WEIGHTS, twinFixes([...TWIN_FIX_IDS], rooms)).score;
     expect(all).toBeGreaterThan(gain.staggered_passing);
   });
+  it("your own sound readings change the building score (a loud reading in a classroom raises its load)", () => {
+    const room = tm.d.rooms.find((r) => r.type === "classroom" && r.reachable)!;
+    const base = tm.buildingScore(DEFAULT_WEIGHTS, twinFixes([], tm.d.rooms)).score;
+    const loud = { [`${room.id}_0`]: { L: 85 }, [`${room.id}_1`]: { L: 85 }, [`${room.id}_2`]: { L: 85 } };
+    const withReading = tm.buildingScore(DEFAULT_WEIGHTS, twinFixes([], tm.d.rooms), loud).score;
+    expect(withReading).toBeGreaterThan(base);
+  });
 });

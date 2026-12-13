@@ -392,10 +392,10 @@ export class TwinModel {
 
   // Building score for the Fix planner: average Sensory Load over estimated rooms and hallway spots, averaged over
   // class time, passing period and lunch. (A fix's benefit = how many points it lowers this.)
-  buildingScore(w: Weights, fixes: Fixes): { score: number; perPeriod: number[] } {
+  buildingScore(w: Weights, fixes: Fixes, readings: Record<string, RoomReading> = {}, cellReadings: CellReading[] = []): { score: number; perPeriod: number[] } {
     const per: number[] = [];
     for (const p of [0, 1, 2] as Period[]) {
-      this.compute(p, w, fixes);
+      this.compute(p, w, fixes, readings, cellReadings);
       let sR = 0, nR = 0, sC = 0, nC = 0;
       for (const r of this.d.rooms) {
         const v = this.roomVals[r.i];

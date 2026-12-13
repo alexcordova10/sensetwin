@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router";
 import Page from "./Page";
 import { Button, EmptyState, Panel, SourceTag } from "../components/ui";
 import { listTwins, loadTwin, unpackNetwork } from "../lib/twinstore";
-import { BELL_PRESETS, DEFAULT_SCHEDULE, loadSchedule, loadUserData, saveSchedule, type BellPreset, type Block, type MySchedule } from "../lib/userdata";
+import { BELL_PRESETS, DEFAULT_SCHEDULE, loadSchedule, loadUserData, modelReadings, saveSchedule, type BellPreset, type Block, type MySchedule } from "../lib/userdata";
 import { call, initTwin, type Computed, type RouteResult } from "../lib/twin/client";
 import type { Period, Spot, TwinRoom } from "../lib/twin/model";
 import { useProfile } from "../store/profile";
@@ -91,9 +91,10 @@ function MyDay() {
     const seq = blocks.map((b) => ({ b, room: routable.find((r) => r.name === roomFor(b)) })).filter((x) => x.room);
     const out: Leg[] = [];
     const byPeriod = new Map<Period, Computed>();
+    const mr = await modelReadings(sched.twinId ?? twins?.[0]?.id ?? ""); // your own readings replace estimates
     const ensure = async (p: Period) => {
-      if (!byPeriod.has(p)) byPeriod.set(p, await call<Computed>({ type: "compute", period: p, weights, fixes: { panels: [], stagger: false, lunchSplit: false }, readings: {}, cellReadings: [] }));
-      else await call<Computed>({ type: "compute", period: p, weights, fixes: { panels: [], stagger: false, lunchSplit: false }, readings: {}, cellReadings: [] });
+      if (!byPeriod.has(p)) byPeriod.set(p, await call<Computed>({ type: "compute", period: p, weights, fixes: { panels: [], stagger: false, lunchSplit: false }, ...mr }));
+      else await call<Computed>({ type: "compute", period: p, weights, fixes: { panels: [], stagger: false, lunchSplit: false }, ...mr });
       return byPeriod.get(p)!;
     };
     for (let i = 0; i + 1 < seq.length; i++) {

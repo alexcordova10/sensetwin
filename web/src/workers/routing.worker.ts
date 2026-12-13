@@ -71,10 +71,12 @@ self.onmessage = (e: MessageEvent) => {
     } else if (m.type === "fixPlan") {
       // Fix planner: building score now, with each fix alone, and with the chosen combination.
       const rooms = tm.d.rooms;
-      const base = tm.buildingScore(m.weights, twinFixes([], rooms));
+      // the user's own sound readings replace the estimates here too
+      const rd = m.readings ?? {}, cr = m.cellReadings ?? [];
+      const base = tm.buildingScore(m.weights, twinFixes([], rooms), rd, cr);
       const each: Record<string, number> = {};
-      for (const id of m.ids as string[]) each[id] = base.score - tm.buildingScore(m.weights, twinFixes([id], rooms)).score;
-      const combo = (m.chosen as string[]).length ? tm.buildingScore(m.weights, twinFixes(m.chosen, rooms)) : base;
+      for (const id of m.ids as string[]) each[id] = base.score - tm.buildingScore(m.weights, twinFixes([id], rooms), rd, cr).score;
+      const combo = (m.chosen as string[]).length ? tm.buildingScore(m.weights, twinFixes(m.chosen, rooms), rd, cr) : base;
       tm.compute(cond.period, cond.weights, cond.fixes, cond.readings, cond.cellReadings); // restore
       post({ id: m.id, type: "fixPlan", base, each, combo });
     } else if (m.type === "watch") {

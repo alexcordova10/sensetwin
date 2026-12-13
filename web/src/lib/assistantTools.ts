@@ -9,7 +9,7 @@ import { personalScore } from "./personal";
 import { toScore } from "./score";
 import { call, initTwin, type Computed, type RouteResult } from "./twin/client";
 import { listTwins, loadTwin, unpackNetwork } from "./twinstore";
-import { loadUserData } from "./userdata";
+import { loadUserData, modelReadings } from "./userdata";
 import type { Period, Spot, TwinRoom, Weights } from "./twin/model";
 
 export const MY_BUILDING = "my_building";
@@ -21,7 +21,7 @@ export type Visual = { kind: "school"; id: string; name: string; lat: number; lo
 
 export type ToolContext = { weights: Weights; onVisual: (v: Visual) => void };
 
-let twin: { id: string; name: string; rooms: TwinRoom[]; spots: Spot[] } | null = null;
+let twin: { id: string; name: string; rooms: TwinRoom[]; spots: Spot[]; mr: Awaited<ReturnType<typeof modelReadings>> } | null = null;
 async function ensureTwin() {
   if (twin) return twin;
   const list = await listTwins().catch(() => []);
@@ -30,7 +30,7 @@ async function ensureTwin() {
   if (!t) return null;
   const net = await unpackNetwork(t);
   await initTwin({ grid: net.grid, disp: net.disp, width: net.width, w: net.w, h: net.h, f: net.f, scale: net.scale, rooms: net.rooms });
-  twin = { id: t.id, name: `${t.name}, floor ${t.floor}`, rooms: net.rooms, spots: (await loadUserData(t.id)).spots };
+  twin = { id: t.id, name: `${t.name}, floor ${t.floor}`, rooms: net.rooms, spots: (await loadUserData(t.id)).spots, mr: await modelReadings(t.id) };
   return twin;
 }
 export const forgetTwin = () => (twin = null);
@@ -64,7 +64,7 @@ const fixInfo = (id: string, rooms?: TwinRoom[]) => {
 };
 
 async function twinPlan(w: Weights, chosen: string[]) {
-  return call<{ base: { score: number; perPeriod: number[] }; each: Record<string, number>; combo: { score: number; perPeriod: number[] } }>({ type: "fixPlan", weights: w, ids: [...TWIN_FIX_IDS], chosen });
+  return call<{ base: { score: number; perPeriod: number[] }; each: Record<string, number>; combo: { score: number; perPeriod: number[] } }>({ type: "fixPlan", weights: w, ids: [...TWIN_FIX_IDS], chosen, ...(twin?.mr ?? {}) });
 }
 
 const periodOf = (p: string): Period => (p === "class" ? 0 : p === "lunch" ? 2 : 1);
@@ -162,7 +162,7 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
       if (!a || !b) return { error: `Couldn't find ${!a ? input.from : input.to} on the user's map.`, some_rooms: t.rooms.filter((r) => r.reachable).slice(0, 30).map((r) => r.name) };
       const via = input.via ? findRoom(t.rooms, String(input.via)) : undefined;
       const p = periodOf(String(input.period));
-      await call<Computed>({ type: "compute", period: p, weights: w, fixes: { panels: [], stagger: false, lunchSplit: false }, readings: {}, cellReadings: [] });
+      await call<Computed>({ type: "compute", period: p, weights: w, fixes: { panels: [], stagger: false, lunchSplit: false }, ...t.mr });
       const K = input.priority != null ? Math.round(Number(input.priority) * 20) : 12;
       const r = await call<RouteResult>({ type: "route", from: a.i, to: b.i, via: via?.i ?? null, K, spots: t.spots, avoid: (input.avoid as string[]) ?? [], period: p });
       if (r.none) return { error: "No hallway route connects these rooms on the user's map (a doorway may be missing)." };
@@ -181,7 +181,7 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
       const names = (input.schedule as string[]) ?? [];
       const rooms = names.map((n) => findRoom(t.rooms, n));
       const legs = [];
-      await call<Computed>({ type: "compute", period: 1, weights: w, fixes: { panels: [], stagger: false, lunchSplit: false }, readings: {}, cellReadings: [] });
+      await call<Computed>({ type: "compute", period: 1, weights: w, fixes: { panels: [], stagger: false, lunchSplit: false }, ...t.mr });
       for (let i = 0; i + 1 < rooms.length; i++) {
         const a = rooms[i], b = rooms[i + 1];
         if (!a || !b) {

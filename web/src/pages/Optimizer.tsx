@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import Page from "./Page";
 import { Button, EmptyState, Panel, SourceTag } from "../components/ui";
 import { listTwins, loadTwin, unpackNetwork } from "../lib/twinstore";
+import { modelReadings } from "../lib/userdata";
 import { call, initTwin } from "../lib/twin/client";
 import { BUILDING_FIX_IDS, FIXES, TWIN_FIX_IDS, costRange, fmtUSD, nationalParts, optimize, type Candidate } from "../lib/fixes";
 import { loadSchool, loadSearch, searchSchools, STATE_NAMES, type SchoolDetail, type SearchRow } from "../lib/schools";
@@ -111,7 +112,7 @@ function TwinPlanner({ id, weights }: { id: string; weights: { noise: number; ec
     if (!rooms) return;
     setBusy(true);
     const key = [...chosen].sort().join(",");
-    call<NonNullable<typeof res>>({ type: "fixPlan", weights, ids: [...TWIN_FIX_IDS], chosen }).then((r) => {
+    modelReadings(id).then((mr) => call<NonNullable<typeof res>>({ type: "fixPlan", weights, ids: [...TWIN_FIX_IDS], chosen, ...mr })).then((r) => {
       setRes({ ...r, key }); // remember which fixes this result is for, so a stale score is never shown
       setBusy(false);
     });

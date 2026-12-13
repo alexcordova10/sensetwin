@@ -95,3 +95,12 @@ export async function storedSummary() {
 function changed() {
   import("../store/account").then((m) => m.personalDataChanged()).catch(() => undefined);
 }
+
+// The user's own readings for one building, in the form the sensory model uses (they replace the estimates).
+export async function modelReadings(twinId: string) {
+  const u = await loadUserData(twinId);
+  return {
+    readings: Object.fromEntries(Object.entries(u.readings).map(([k, v]) => [k, { L: v.L, RT: v.RT }])),
+    cellReadings: u.cellReadings.map((c) => ({ x: c.x, y: c.y, period: c.period, L: c.L })),
+  };
+}
