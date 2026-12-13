@@ -1,9 +1,9 @@
+import RequireAccount from "../components/RequireAccount";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import Page from "./Page";
 import { Button, Panel, SourceTag } from "../components/ui";
 import { startLiveMeter, type LiveMeter, type LiveStats } from "../lib/audio";
-import { useAccount } from "../store/account";
 import { loadCalibration, loadUserData, saveCalibration, saveUserData } from "../lib/userdata";
 import { listTwins, loadTwin, unpackNetwork } from "../lib/twinstore";
 import acoustics from "../data/acoustics.json";
@@ -30,7 +30,15 @@ const SCALE_MIN = 30, SCALE_MAX = 100;
 const show = (v: number) => (v < 20 ? "< 20" : String(Math.round(v)));
 const pct = (v: number) => `${Math.max(0, Math.min(100, ((v - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100))}%`;
 
-export default function Meter() {
+export default function MeterPage() {
+  return (
+    <RequireAccount title="Sound meter">
+      <Meter />
+    </RequireAccount>
+  );
+}
+
+function Meter() {
   const [step, setStep] = useState<"intro" | "live" | "done">("intro");
   const [stats, setStats] = useState<LiveStats | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -138,18 +146,20 @@ export default function Meter() {
 }
 
 function SaveToRoom({ stats }: { stats: LiveStats }) {
-  const account = useAccount((a) => a.account);
-  if (!account) return <Panel><p className="text-sm"><Link to="/signin?mode=signup&next=/meter">Create a free account</Link> (or <Link to="/signin?next=/meter">sign in</Link>) to save readings to rooms in your building.</p></Panel>;
   return <SaveToRoomInner stats={stats} />;
 }
 
+type Place = { kind: "room"; room: TwinRoom } | { kind: "spot"; room: TwinRoom; x: number; y: number };
+
+// Where was this reading taken? Pick the floor, then tap the exact place on the plan: a room, or a spot in a hallway
+// (hallway readings only change the map within about 10 m of that spot). Or choose a room from the list.
 function SaveToRoomInner({ stats }: { stats: LiveStats }) {
   const [twins, setTwins] = useState<{ id: string; name: string; floor: string }[]>([]);
   const [twinId, setTwinId] = useState("");
-  const [rooms, setRooms] = useState<TwinRoom[]>([]);
-  const [roomId, setRoomId] = useState<number | "">("");
+  const [net, setNet] = useState<{ rooms: TwinRoom[]; disp: Uint16Array; w: number; f: number; W: number; H: number; plan: string } | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
   const [period, setPeriod] = useState<Period>(0);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   useEffect(() => {
     listTwins().then((t) => {
       setTwins(t);
@@ -158,26 +168,65 @@ function SaveToRoomInner({ stats }: { stats: LiveStats }) {
   }, []);
   useEffect(() => {
     if (!twinId) return;
-    loadTwin(twinId).then(async (t) => t && setRooms((await unpackNetwork(t)).rooms.filter((r) => r.reachable).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))));
+    setPlace(null);
+    setSaved(null);
+    loadTwin(twinId).then(async (t) => {
+      if (!t) return;
+      const n = await unpackNetwork(t);
+      setNet({ rooms: n.rooms, disp: n.disp, w: n.w, f: n.f, W: t.W, H: t.H, plan: t.planJpeg });
+    });
   }, [twinId]);
-  if (!twins.length) return <Panel><p className="text-sm">To use this reading in your building's map, <Link to="/twin">add your building</Link> first. Readings are saved only on this device.</p></Panel>;
-  async function save() {
-    if (roomId === "") return;
-    const u = await loadUserData(twinId);
-    u.readings[`${roomId}_${period}`] = { L: stats.leq, l10: stats.l10, at: new Date().toISOString(), seconds: Math.round(stats.seconds) };
-    await saveUserData(twinId, u);
-    setSaved(true);
+  if (!twins.length) return <Panel><p className="text-sm">To use this reading on your school's map, <Link to="/twin">add your building</Link> first.</p></Panel>;
+
+  const byI = new Map((net?.rooms ?? []).map((r) => [r.i, r]));
+  const listRooms = (net?.rooms ?? []).filter((r) => r.reachable && !["hallway", "lobby", "outdoor"].includes(r.type)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  function pick(e: React.MouseEvent<HTMLDivElement>) {
+    if (!net) return;
+    const b = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - b.left) / b.width) * net.W, y = ((e.clientY - b.top) / b.height) * net.H;
+    const g = net.disp[Math.floor(y / net.f) * net.w + Math.floor(x / net.f)];
+    const r = byI.get(g);
+    if (!r || r.type === "outdoor") return setPlace(null);
+    setPlace(r.type === "hallway" || r.type === "lobby" ? { kind: "spot", room: r, x, y } : { kind: "room", room: r });
+    setSaved(null);
   }
+  async function save() {
+    if (!place) return;
+    const u = await loadUserData(twinId);
+    const at = new Date().toISOString();
+    if (place.kind === "room") u.readings[`${place.room.id}_${period}`] = { L: stats.leq, l10: stats.l10, at, seconds: Math.round(stats.seconds) };
+    else u.cellReadings = [...u.cellReadings, { x: place.x, y: place.y, period, L: stats.leq, at }];
+    await saveUserData(twinId, u);
+    setSaved(place.kind === "room" ? `${place.room.name} at ${PERIOD_LABEL[period].toLowerCase()}` : `this spot in ${place.room.name} at ${PERIOD_LABEL[period].toLowerCase()} (within about 10 m)`);
+  }
+  const marker = place && net ? (place.kind === "spot" ? { x: place.x, y: place.y } : { x: place.room.cx, y: place.room.cy }) : null;
+  const t = twins.find((x) => x.id === twinId);
+  const floors = twins.filter((x) => x.name === t?.name).sort((a, b) => a.floor.localeCompare(b.floor, undefined, { numeric: true }));
+  const buildings = Array.from(new Set(twins.map((x) => x.name)));
   return (
-    <Panel className="flex flex-col gap-2">
-      <h2 className="font-semibold">Use this reading in my building</h2>
-      <div className="grid sm:grid-cols-3 gap-2 text-sm">
-        <label className="flex flex-col">Building<select value={twinId} onChange={(e) => setTwinId(e.target.value)} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">{twins.map((t) => <option key={t.id} value={t.id}>{t.name}, floor {t.floor}</option>)}</select></label>
-        <label className="flex flex-col">Room<select value={roomId} onChange={(e) => setRoomId(e.target.value === "" ? "" : Number(e.target.value))} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface"><option value="">Choose…</option>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+    <Panel className="flex flex-col gap-3" data-testid="save-reading">
+      <h2 className="font-semibold">Where did you take this reading?</h2>
+      <div className="flex flex-wrap gap-2 items-end text-sm">
+        {buildings.length > 1 && (
+          <label className="flex flex-col">Building<select value={t?.name} onChange={(e) => setTwinId(twins.find((x) => x.name === e.target.value)!.id)} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">{buildings.map((b) => <option key={b}>{b}</option>)}</select></label>
+        )}
+        {floors.length > 1 && (
+          <div role="tablist" aria-label="Floor" className="flex gap-1">
+            {floors.map((f) => <button key={f.id} role="tab" aria-selected={f.id === twinId} onClick={() => setTwinId(f.id)} className={`px-3 min-h-11 rounded-full border ${f.id === twinId ? "bg-accent text-white border-accent" : "border-line"}`}>Floor {f.floor}</button>)}
+          </div>
+        )}
+        <label className="flex flex-col">Or choose a room<select value={place?.kind === "room" ? place.room.i : ""} onChange={(e) => { const r = byI.get(Number(e.target.value)); setPlace(r ? { kind: "room", room: r } : null); setSaved(null); }} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface"><option value="">Choose…</option>{listRooms.map((r) => <option key={r.i} value={r.i}>{r.name}</option>)}</select></label>
         <label className="flex flex-col">Time of day<select value={period} onChange={(e) => setPeriod(Number(e.target.value) as Period)} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">{([0, 1, 2] as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}</select></label>
       </div>
-      <div><Button onClick={save} disabled={roomId === ""}>Save reading</Button></div>
-      {saved && <p role="status" className="text-sm">Saved on this device. The building map now uses {Math.round(stats.leq)} dBA for this room at this time of day.</p>}
+      {net && (
+        <div className="relative w-full overflow-hidden rounded-[var(--radius-sm)] border border-line cursor-crosshair" onClick={pick} data-testid="reading-plan" role="img" aria-label="Floor plan: tap where you took the reading">
+          <img src={net.plan} alt="" className="block w-full h-auto select-none pointer-events-none" draggable={false} />
+          {marker && <span className="absolute w-5 h-5 -ml-2.5 -mt-2.5 rounded-full bg-accent border-2 border-white shadow" style={{ left: `${(100 * marker.x) / net.W}%`, top: `${(100 * marker.y) / net.H}%` }} aria-hidden="true" />}
+        </div>
+      )}
+      <p className="text-sm" aria-live="polite">{place ? <>Selected: <strong>{place.kind === "spot" ? `a spot in ${place.room.name}` : place.room.name}</strong></> : "Tap the plan where you were standing, or choose a room."}</p>
+      <div><Button onClick={save} disabled={!place}>Save reading</Button></div>
+      {saved && <p role="status" className="text-sm">Saved to your account. The map now uses {Math.round(stats.leq)} dBA for {saved}.</p>}
     </Panel>
   );
 }
