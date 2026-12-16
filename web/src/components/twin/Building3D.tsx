@@ -116,7 +116,8 @@ type FloorState = {
   relief: THREE.Mesh; reliefMat: THREE.MeshLambertMaterial; hcell: Float32Array; // relief height per grid cell
   boxes: Map<number, { mat: THREE.MeshBasicMaterial; edgeMat: THREE.LineBasicMaterial }>;
   walk: Uint8Array;
-  flow: { dx: Float32Array; dy: Float32Array; cum: Float32Array; ks: Int32Array; Lref: Float32Array | null } | null;
+  // ok = cells a dot may be in (hallways + rooms that have a doorway); Lall = dBA everywhere (rooms: the room's level)
+  flow: { dx: Float32Array; dy: Float32Array; cum: Float32Array; ks: Int32Array; ok: Uint8Array; Lall: Float32Array; Lref: Float32Array | null } | null;
   pt: { h: Float32Array; x: Float32Array; y: Float32Array; age: Float32Array; life: Float32Array; head: Float32Array; geo: THREE.BufferGeometry; mat: THREE.ShaderMaterial; points: THREE.Points };
   rings: { mesh: THREE.InstancedMesh; list: { x: number; y: number; z: number; R: number; period: number; amp: number; color: THREE.Color }[] };
   overlay: THREE.Group; // routes, pins
@@ -283,7 +284,8 @@ export default function Building3D({ floors, links = [], onPick, onPlace, label 
           for (const ph of [0, 0.5]) {
             const u = ((t / r.period + ph) % 1 + 1) % 1;
             const a = Math.pow(1 - u, 1.6) * r.amp * dim;
-            m4.compose(v3.set(r.x, r.y, r.z), q, s3.setScalar(Math.max(0.01, r.R * u)));
+            // each wave spreads past the room's walls (to 1.7x its size) and lifts as it goes
+            m4.compose(v3.set(r.x, r.y + u * 2.5 * STRETCH, r.z), q, s3.setScalar(Math.max(0.01, r.R * 1.7 * u)));
             F.rings.mesh.setMatrixAt(n, m4);
             F.rings.mesh.setColorAt(n, c.copy(r.color).multiplyScalar(a));
             n++;
@@ -379,10 +381,14 @@ export default function Building3D({ floors, links = [], onPick, onPlace, label 
       T.fitKey = fitKey;
       const box = new THREE.Box3();
       for (const F of T.floors.values()) box.expandByObject(F.slab);
+      box.max.y += MAX_ROOM_H; // the top floor's rooms
       const s = box.getSize(new THREE.Vector3()), cen = box.getCenter(new THREE.Vector3());
       const R = Math.max(s.x, s.z, 20);
+      // far enough back that the whole stack (all floors, full height) fits in view
+      const radius = Math.max(20, box.getBoundingSphere(new THREE.Sphere()).radius);
+      const dist = (radius / Math.sin((T.camera.fov * Math.PI) / 360)) * 0.8;
       T.controls.target.copy(cen);
-      T.camera.position.set(cen.x + R * 0.25, cen.y + R * 0.6, cen.z + R * 0.72);
+      T.camera.position.copy(cen).add(new THREE.Vector3(0.25, 0.6, 0.72).normalize().multiplyScalar(dist));
       home.current = { target: cen.clone(), pos: T.camera.position.clone() };
       T.camera.far = R * 20;
       T.camera.updateProjectionMatrix();
@@ -507,6 +513,7 @@ function paintRelief(F: FloorState, d: Floor3D, S: Scale) {
   const pos = geo.getAttribute("position") as THREE.BufferAttribute, col = geo.getAttribute("color") as THREE.BufferAttribute;
   const { widthSegments: sw, heightSegments: sh } = geo.parameters;
   const c = new THREE.Color(), wall = new THREE.Color("#1d1b25"), grey = new THREE.Color("#6f6c7d");
+  const inside = new Uint8Array((sw + 1) * (sh + 1)); // vertex sits on a room / hallway (not wall or outside)
   for (let j = 0; j <= sh; j++)
     for (let i = 0; i <= sw; i++) {
       const v = j * (sw + 1) + i; // PlaneGeometry rows run from the top of the plan (j = 0) down
@@ -516,9 +523,19 @@ function paintRelief(F: FloorState, d: Floor3D, S: Scale) {
       let load = -1;
       if (cells && cells[k] >= 0) load = cells[k];
       else if (g && g !== DOOR) load = d.roomVals.get(g)?.SLI ?? -2;
+      inside[v] = load === -1 ? 0 : 1;
       const cc = load === -1 ? wall : load === -2 ? grey : loadColor(load, S, c);
       col.setXYZ(v, cc.r, cc.g, cc.b);
     }
+  // Only draw squares that touch the building: the empty page around it is left out, so it never hides the
+  // floor below (walls between rooms stay, as grooves, because those squares touch a room on one side).
+  const idx: number[] = [];
+  for (let j = 0; j < sh; j++)
+    for (let i = 0; i < sw; i++) {
+      const a = j * (sw + 1) + i, b = a + sw + 1, cc = b + 1, dd = a + 1;
+      if (inside[a] || inside[b] || inside[cc] || inside[dd]) idx.push(a, b, dd, b, cc, dd);
+    }
+  geo.setIndex(idx);
   pos.needsUpdate = col.needsUpdate = true;
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -593,7 +610,7 @@ function buildFloor(d: Floor3D, idx: number, key: string, scale: number): FloorS
   slab.rotation.x = -Math.PI / 2;
   slab.position.set(Wm / 2 - ox, 0, Hm / 2 - oz);
   slab.renderOrder = 0;
-  slabMat.opacity = 0.25; // a faint flat copy under the relief
+  slabMat.colorWrite = false; // not drawn (no plane between floors); kept only to frame the camera
   group.add(slab);
 
   // the relief: same colors, raised by load (heights + colors filled in by updateFloor)
@@ -714,8 +731,8 @@ function updateFloor(F: FloorState, d: Floor3D, S: Scale) {
     if (NO_BOX.has(r.type)) continue;
     const v = d.roomVals.get(r.i);
     if (!v) continue;
-    const amp = Math.max(0, Math.min(1, (v.L - 48) / 32));
-    if (amp < 0.05) continue;
+    // ring strength on the building's own loudness range (every room pulses; louder = faster, brighter)
+    const amp = Math.max(0.15, Math.min(1, (v.L - S.Llo) / Math.max(1, S.Lhi - S.Llo)));
     const rk = Math.min(gh - 1, Math.floor(r.cy / d.f)) * gw + Math.min(gw - 1, Math.floor(r.cx / d.f));
     F.rings.list.push({ x: r.cx * F.mpp - F.ox, y: F.hcell[rk] + 0.15, z: r.cy * F.mpp - F.oz, R: Math.min(30, Math.sqrt(r.area_m2 / Math.PI) * 0.95), period: 2.6 - 1.9 * amp, amp: 0.25 + 0.75 * amp, color: loudColor(v.L, S) });
   }
@@ -750,29 +767,72 @@ function updateFloor(F: FloorState, d: Floor3D, S: Scale) {
 
 // Which way sound drifts from each hallway cell: down the slope of the noise level (toward quieter cells),
 // and where new dots start (louder cells start more: weight grows 10x per +10 dB, like sound energy).
+/*
+  Where the sound dots go and where they start.
+  - Hallways: down the slope of the hallway noise level (toward quieter cells).
+  - Rooms: toward the room's doorways (shortest way inside the room), so sound visibly comes out of classrooms,
+    then into the hallway flow. Rooms without a doorway keep their sound (no dots).
+  - New dots start where it's loud: weight grows 10x per +10 dB (like sound energy), rooms and hallways alike.
+*/
 function buildFlow(F: FloorState, d: Floor3D): FloorState["flow"] {
-  const { gw, gh } = d, L = d.cellsL;
+  const { gw, gh, grid } = d, L = d.cellsL;
   if (!L) return null;
-  const N = gw * gh, dx = new Float32Array(N), dy = new Float32Array(N);
+  const N = gw * gh, dx = new Float32Array(N), dy = new Float32Array(N), Lall = new Float32Array(N), ok = new Uint8Array(N);
+  const soundRoom = new Set(d.rooms.filter((r) => !NO_BOX.has(r.type) && d.roomVals.has(r.i)).map((r) => r.i));
+  const isRoom = (k: number) => {
+    const g = grid[k];
+    return Boolean(g && g !== DOOR && !F.walk[k] && soundRoom.has(g));
+  };
+  // steps from each room cell to the nearest doorway (breadth-first search inside the room)
+  const roomCell = new Uint8Array(N);
+  for (let k = 0; k < N; k++) roomCell[k] = isRoom(k) ? 1 : 0;
+  const dist = new Int32Array(N).fill(-1), q = new Int32Array(N);
+  let hd = 0, tl = 0;
+  for (let k = 0; k < N; k++) if (grid[k] === DOOR) (dist[k] = 0), (q[tl++] = k);
+  while (hd < tl) {
+    const k = q[hd++], x = k % gw, y = (k / gw) | 0;
+    for (const [ex, ey] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + ex, yy = y + ey;
+      if (xx < 0 || yy < 0 || xx >= gw || yy >= gh) continue;
+      const kk = yy * gw + xx;
+      if (dist[kk] >= 0 || !roomCell[kk] || (grid[k] !== DOOR && grid[kk] !== grid[k])) continue;
+      dist[kk] = dist[k] + 1;
+      q[tl++] = kk;
+    }
+  }
   const ks: number[] = [], w: number[] = [];
-  const at = (k: number, kk: number) => (F.walk[kk] ? L[kk] : L[k]);
+  const atL = (k: number, kk: number) => (F.walk[kk] ? L[kk] : L[k]);
+  const atD = (k: number, kk: number) => (dist[kk] >= 0 && (roomCell[kk] || grid[kk] === DOOR) ? dist[kk] : dist[k]);
   for (let k = 0; k < N; k++) {
-    if (!F.walk[k]) continue;
-    const x = k % gw, y = (k / gw) | 0;
-    const gx = (at(k, x + 1 < gw ? k + 1 : k) - at(k, x > 0 ? k - 1 : k)) / 2;
-    const gy = (at(k, y + 1 < gh ? k + gw : k) - at(k, y > 0 ? k - gw : k)) / 2;
+    const x = k % gw, y = (k / gw) | 0, R = x + 1 < gw ? k + 1 : k, Lf = x > 0 ? k - 1 : k, D = y + 1 < gh ? k + gw : k, U = y > 0 ? k - gw : k;
+    let gx = 0, gy = 0;
+    if (F.walk[k]) {
+      gx = (atL(k, R) - atL(k, Lf)) / 2;
+      gy = (atL(k, D) - atL(k, U)) / 2;
+      Lall[k] = L[k];
+    } else if (roomCell[k] && dist[k] >= 0) {
+      gx = (atD(k, R) - atD(k, Lf)) / 2;
+      gy = (atD(k, D) - atD(k, U)) / 2;
+      Lall[k] = d.roomVals.get(grid[k])!.L;
+    } else continue;
     const m = Math.hypot(gx, gy);
     if (m > 0.01) (dx[k] = -gx / m), (dy[k] = -gy / m);
+    ok[k] = 1;
     ks.push(k);
-    w.push(Math.pow(10, (Math.min(L[k], 95) - 60) / 10));
+    w.push(Math.pow(10, (Math.min(Lall[k], 95) - 60) / 10));
   }
   if (!ks.length) return null;
+  // Rooms are much quieter than busy hallways, so by energy alone they'd almost never get a dot. For the picture,
+  // about a third of the dots start in rooms (shared by loudness among the rooms), the rest in hallways.
+  let wHall = 0, wRoom = 0;
+  ks.forEach((k, j) => (F.walk[k] ? (wHall += w[j]) : (wRoom += w[j])));
+  const share = wRoom > 0 && wHall > 0 ? 0.35 : wRoom > 0 ? 1 : 0;
   const cum = new Float32Array(w.length);
   let s = 0;
-  for (let j = 0; j < w.length; j++) cum[j] = s += w[j];
+  ks.forEach((k, j) => (cum[j] = s += F.walk[k] ? (w[j] / wHall) * (1 - share) : (w[j] / wRoom) * share));
   // start every dot fresh
   F.pt.age.fill(99);
-  return { dx, dy, cum, ks: Int32Array.from(ks), Lref: L };
+  return { dx, dy, cum, ks: Int32Array.from(ks), ok, Lall, Lref: L };
 }
 
 function spawn(F: FloorState, i: number) {
@@ -795,7 +855,7 @@ function spawn(F: FloorState, i: number) {
 // Move every dot one frame: down the noise slope (plus a little wander), fading in and out; dots that hit a wall
 // or get old start again somewhere loud.
 function stepParticles(F: FloorState, dt: number, dim: number, c: THREE.Color) {
-  const d = F.data, fl = F.flow!, L = d.cellsL!, f = d.f, gw = d.gw, gh = d.gh;
+  const d = F.data, fl = F.flow!, L = fl.Lall, f = d.f, gw = d.gw, gh = d.gh;
   const pos = F.pt.geo.getAttribute("position") as THREE.BufferAttribute, col = F.pt.geo.getAttribute("pcolor") as THREE.BufferAttribute;
   const size = F.pt.geo.getAttribute("size") as THREE.BufferAttribute, alpha = F.pt.geo.getAttribute("alpha") as THREE.BufferAttribute;
   const spd = 3.2 / F.mpp; // ~3 m/s on screen, in plan pixels
@@ -809,13 +869,14 @@ function stepParticles(F: FloorState, dt: number, dim: number, c: THREE.Color) {
     let k = cy * gw + cx;
     if (dt > 0) {
       P.head[i] += (Math.random() - 0.5) * 2.5 * dt;
-      P.x[i] += (fl.dx[k] * spd + Math.cos(P.head[i]) * spd * 0.35) * dt;
-      P.y[i] += (fl.dy[k] * spd + Math.sin(P.head[i]) * spd * 0.35) * dt;
+      const wander = F.walk[k] ? 0.35 : 0.15; // in rooms, head for the door
+      P.x[i] += (fl.dx[k] * spd + Math.cos(P.head[i]) * spd * wander) * dt;
+      P.y[i] += (fl.dy[k] * spd + Math.sin(P.head[i]) * spd * wander) * dt;
       P.age[i] += dt;
       cx = Math.floor(P.x[i] / f);
       cy = Math.floor(P.y[i] / f);
       k = cy * gw + cx;
-      if (cx < 0 || cy < 0 || cx >= gw || cy >= gh || !F.walk[k]) {
+      if (cx < 0 || cy < 0 || cx >= gw || cy >= gh || !fl.ok[k]) {
         P.age[i] = P.life[i]; // hit a wall
         alpha.setX(i, 0);
         continue;

@@ -261,9 +261,48 @@ export default function BuildingView({ ids, name, onOpenFloor, initial, onPlace 
         </div>
       </div>
 
+
+      {view === "3d" ? (
+        <div className="grid gap-4 lg:grid-cols-[1fr_22rem] items-start">
+          <Suspense fallback={<p className="text-muted" role="status">Loading 3D…</p>}>
+            <Building3D floors={floors3d} links={links} onPlace={onPlace && ((id, pl) => { onPlace(id, pl); setFloors((fs) => fs && fs.map((f) => (f.id === id ? { ...f, place: pl } : f))); })}
+              onPick={(id, k, x, y) => { const f = byFloor.get(id); if (f) click(f, k, x, y); }}
+              label={`3D model of all floors of ${name}, colored by SenseTwin Score at ${PERIOD_LABEL[period].toLowerCase()}, with animated sound flow. ${mode === "try" ? "Click a room to change it." : mode === "route" ? "Click rooms to plan a route between floors; click a hallway to block it." : "Click a room or hallway for details."} Details are also in the panel above.`} />
+          </Suspense>
+          {tryPanel}
+        </div>
+      ) : (
+        <>
+          {mode === "try" && tryPanel}
+          <div className={`grid gap-4 ${floors.length > 1 ? "xl:grid-cols-2" : ""}`}>
+            {floors.map((f) => {
+              const v = views.get(f.id)!;
+              const sel = mode === "explore" ? (info?.id === f.id ? info.i : null) : mode === "try" ? (tryRoom?.id === f.id ? tryRoom.i : null) : from?.id === f.id ? from.i : to?.id === f.id ? to.i : null;
+              return (
+                <Panel key={f.id} className="flex flex-col gap-2" data-testid={`floor-${f.floor}`}>
+                  <div className="flex justify-between items-baseline">
+                    <h2 className="font-display text-xl">Floor {f.floor}</h2>
+                    <button className="text-sm text-accent underline" onClick={() => onOpenFloor(f.id)}>Open floor {f.floor} on its own (edit, spots, readings)</button>
+                  </div>
+                  {/* show just the building (not the paper margins): crop to its outline, keeping clicks exact */}
+                  <div className="relative w-full overflow-hidden border border-line bg-surface" style={{ aspectRatio: `${f.box.x1 - f.box.x0} / ${f.box.y1 - f.box.y0}` }}>
+                    <div className="absolute" style={{ width: `${(100 * f.W) / (f.box.x1 - f.box.x0)}%`, left: `${(-100 * f.box.x0) / (f.box.x1 - f.box.x0)}%`, top: `${(-100 * f.box.y0) / (f.box.y1 - f.box.y0)}%` }}>
+                      <TwinCanvas plan={f.plan} W={f.W} H={f.H} lab={f.lab} roomI={v.roomI} roomSLI={v.roomSLI} grid={f.grid} cells={v.cells} gw={f.gw} f={f.f}
+                        paths={v.paths} spots={NO_SPOTS} markers={v.markers} lineScale={1.8} bare selected={sel} onCell={(k, x, y) => click(f, k, x, y)}
+                        label={`Floor ${f.floor} of ${name}, colored by SenseTwin Score at ${PERIOD_LABEL[period].toLowerCase()}. ${mode === "route" ? "Click rooms to plan a route between floors; click a hallway to block it." : mode === "try" ? "Click a room to change it." : "Click a room or hallway for details."}`} />
+                    </div>
+                  </div>
+                </Panel>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* route / explore details go under the model, full width */}
       {mode === "route" ? (
-        <Panel className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
-          <div className="flex flex-col gap-3">
+        <Panel className="flex flex-col gap-3">
+          <div className="grid gap-x-4 gap-y-2 items-end sm:grid-cols-2 xl:grid-cols-[1fr_1fr_auto_minmax(12rem,1fr)]">
             <datalist id="building-rooms">{allRooms.map((r) => <option key={`${r.id}-${r.i}`} value={r.label} />)}</datalist>
             {([["From", from, setFrom], ["To", to, setTo]] as const).map(([label, val, setter]) => (
               <label key={label} className="flex flex-col gap-1 text-sm">
@@ -282,8 +321,8 @@ export default function BuildingView({ ids, name, onOpenFloor, initial, onPlace 
                 <Slider.Thumb aria-label="Priority: shortest to calmest" className="block h-6 w-6 bg-accent border-2 border-surface shadow" />
               </Slider.Root>
             </div>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Avoid going near">
-              <span className="text-sm w-full">Avoid going near:</span>
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-3" role="group" aria-label="Avoid going near">
+              <span className="text-sm">Avoid going near:</span>
               {AVOID.map((a) => {
                 const on = avoid.includes(a.key);
                 return <button key={a.key} aria-pressed={on} onClick={() => setAvoid(on ? avoid.filter((x) => x !== a.key) : [...avoid, a.key])} className={`px-3 min-h-9 border text-sm ${on ? "bg-accent text-on-accent border-accent" : "border-line"}`}>{a.label}</button>;
@@ -293,7 +332,7 @@ export default function BuildingView({ ids, name, onOpenFloor, initial, onPlace 
               <input type="checkbox" checked={elevator} disabled={!hasElevator} onChange={(e) => setElevator(e.target.checked)} />
               I have elevator access {hasElevator ? "" : "(no elevators marked yet)"}
             </label>
-            <p className="text-xs text-muted">Click rooms on any floor to set From and To. Click a hallway to block it.</p>
+            <p className="text-xs text-muted sm:col-span-2 xl:col-span-4">Click rooms on any floor to set From and To. Click a hallway to block it.</p>
           </div>
 
           <div className="flex flex-col gap-2 min-w-0">
@@ -357,43 +396,6 @@ export default function BuildingView({ ids, name, onOpenFloor, initial, onPlace 
           )}
         </Panel>
       ) : null}
-
-      {view === "3d" ? (
-        <div className="grid gap-4 lg:grid-cols-[1fr_22rem] items-start">
-          <Suspense fallback={<p className="text-muted" role="status">Loading 3D…</p>}>
-            <Building3D floors={floors3d} links={links} onPlace={onPlace && ((id, pl) => { onPlace(id, pl); setFloors((fs) => fs && fs.map((f) => (f.id === id ? { ...f, place: pl } : f))); })}
-              onPick={(id, k, x, y) => { const f = byFloor.get(id); if (f) click(f, k, x, y); }}
-              label={`3D model of all floors of ${name}, colored by SenseTwin Score at ${PERIOD_LABEL[period].toLowerCase()}, with animated sound flow. ${mode === "try" ? "Click a room to change it." : mode === "route" ? "Click rooms to plan a route between floors; click a hallway to block it." : "Click a room or hallway for details."} Details are also in the panel above.`} />
-          </Suspense>
-          {tryPanel}
-        </div>
-      ) : (
-        <>
-          {mode === "try" && tryPanel}
-          <div className={`grid gap-4 ${floors.length > 1 ? "xl:grid-cols-2" : ""}`}>
-            {floors.map((f) => {
-              const v = views.get(f.id)!;
-              const sel = mode === "explore" ? (info?.id === f.id ? info.i : null) : mode === "try" ? (tryRoom?.id === f.id ? tryRoom.i : null) : from?.id === f.id ? from.i : to?.id === f.id ? to.i : null;
-              return (
-                <Panel key={f.id} className="flex flex-col gap-2" data-testid={`floor-${f.floor}`}>
-                  <div className="flex justify-between items-baseline">
-                    <h2 className="font-display text-xl">Floor {f.floor}</h2>
-                    <button className="text-sm text-accent underline" onClick={() => onOpenFloor(f.id)}>Open floor {f.floor} on its own (edit, spots, readings)</button>
-                  </div>
-                  {/* show just the building (not the paper margins): crop to its outline, keeping clicks exact */}
-                  <div className="relative w-full overflow-hidden border border-line bg-surface" style={{ aspectRatio: `${f.box.x1 - f.box.x0} / ${f.box.y1 - f.box.y0}` }}>
-                    <div className="absolute" style={{ width: `${(100 * f.W) / (f.box.x1 - f.box.x0)}%`, left: `${(-100 * f.box.x0) / (f.box.x1 - f.box.x0)}%`, top: `${(-100 * f.box.y0) / (f.box.y1 - f.box.y0)}%` }}>
-                      <TwinCanvas plan={f.plan} W={f.W} H={f.H} lab={f.lab} roomI={v.roomI} roomSLI={v.roomSLI} grid={f.grid} cells={v.cells} gw={f.gw} f={f.f}
-                        paths={v.paths} spots={NO_SPOTS} markers={v.markers} lineScale={1.8} bare selected={sel} onCell={(k, x, y) => click(f, k, x, y)}
-                        label={`Floor ${f.floor} of ${name}, colored by SenseTwin Score at ${PERIOD_LABEL[period].toLowerCase()}. ${mode === "route" ? "Click rooms to plan a route between floors; click a hallway to block it." : mode === "try" ? "Click a room to change it." : "Click a room or hallway for details."}`} />
-                    </div>
-                  </div>
-                </Panel>
-              );
-            })}
-          </div>
-        </>
-      )}
     </div>
   );
 }
