@@ -74,8 +74,8 @@ export default function About() {
             <li>Noise: U.S. DOT Bureau of Transportation Statistics, National Transportation Noise Map 2022 (public domain).</li>
             <li>Buildings: Overture Maps Foundation buildings (release 2026-11-18.0), including OpenStreetMap data, © OpenStreetMap contributors, ODbL 1.0.</li>
             <li>Validation: NoiseCapture / Noise-Planet (Université Gustave Eiffel), ODbL 1.0. Room acoustics cross-check: pyroomacoustics (MIT).</li>
-            <li>Base map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.</li>
-            <li>State outlines: U.S. Census Bureau, 2024 Cartographic Boundary Files (GeoPackage, 1:5,000,000), public domain.</li>
+            <li>Base map: OpenFreeMap (“liberty” style), © OpenMapTiles, © OpenStreetMap contributors.</li>
+            <li>Terrain: Natural Earth II shaded relief (public domain); elevation from Tilezen/Mapzen terrain tiles on AWS Open Data (SRTM, USGS 3DEP, GMTED, ETOPO1 and others).</li>
             <li>Floor plan computer vision: OpenCV.js 5.1.0 (official build from opencv.org), Apache License 2.0.</li>
             <li>AI features use Claude by Anthropic. AI-written text is marked “AI-generated”.</li>
           </ul>

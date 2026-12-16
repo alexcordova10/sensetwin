@@ -27,43 +27,51 @@ const colorFor = (w: Weights): maplibregl.ExpressionSpecification => ["step", sc
 */
 
 /*
-  Map colors (the same in light and dark mode, since the map is data): U.S. states green with dark-green borders,
-  ocean and lakes light blue, land outside the U.S. a pale sage so the states stand out.
-  State outlines: U.S. Census Bureau 2024 cartographic boundaries (GeoPackage, 1:5,000,000), converted by
-  pipeline/08_basemap.py to /data/basemap/states.geojson. Streets and labels from OpenFreeMap stay on top, so
-  zooming into a school still shows the neighborhood.
+  Terrain basemap (the same everywhere on the globe, and in light and dark mode, since the map is data):
+  - OpenFreeMap "liberty": land cover (woods, grass, sand, ice), water, roads, labels.
+  - Natural Earth II shaded relief (part of liberty) made stronger at country/continent zoom.
+  - Hillshade from open elevation data (Tilezen terrain tiles on AWS Open Data), so mountains and valleys
+    still show when zoomed in, where the Natural Earth image fades out.
+  - State/province borders (admin level 4) for every country: solid lines from zoom 3; county lines hidden.
+  - Ocean and lakes light blue.
 */
-const MAP_COLORS = { ocean: "#a8d4f0", waterway: "#8cc3e8", otherLand: "#e3ead9", state: "#b7dba0", park: "#a3cf8a", border: "#3f6b35" };
+const TERRAIN_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+const MAP_COLORS = { water: "#a8d4f0", stateBorder: "#5b5346", hillShadow: "#4a4036", hillHighlight: "#ffffff" };
 
 function paintBasemap(m: maplibregl.Map) {
-  const set = (layer: string, prop: Parameters<maplibregl.Map["setPaintProperty"]>[1], value: string | number) => {
-    if (m.getLayer(layer)) m.setPaintProperty(layer, prop, value);
-  };
-  set("background", "background-color", MAP_COLORS.otherLand);
-  set("water", "fill-color", MAP_COLORS.ocean);
-  set("waterway", "line-color", MAP_COLORS.waterway);
-  set("park", "fill-color", MAP_COLORS.park);
-  set("landcover_wood", "fill-color", MAP_COLORS.park);
-  set("landcover_wood", "fill-opacity", 0.35);
-  set("landuse_residential", "fill-opacity", 0.35);
-  if (m.getLayer("boundary_3")) m.setLayoutProperty("boundary_3", "visibility", "none"); // replaced by the Census borders
-  if (m.getSource("states")) return;
-  m.addSource("states", { type: "geojson", data: "/data/basemap/states.geojson", attribution: "States: U.S. Census Bureau" });
-  // green fill BELOW parks, water, roads and labels; borders above roads, below labels
-  const fillBefore = m.getLayer("park") ? "park" : m.getLayer("water") ? "water" : undefined;
-  m.addLayer({ id: "states-fill", type: "fill", source: "states", paint: { "fill-color": MAP_COLORS.state } }, fillBefore);
-  const lineBefore = m.getLayer("boundary_2") ? "boundary_2" : m.getStyle().layers.find((l) => l.type === "symbol")?.id;
+  const has = (id: string) => Boolean(m.getLayer(id));
+  if (has("water")) m.setPaintProperty("water", "fill-color", MAP_COLORS.water);
+  if (has("natural_earth")) m.setPaintProperty("natural_earth", "raster-opacity", ["interpolate", ["linear"], ["zoom"], 0, 0.9, 5, 0.7, 7, 0.25]);
+  if (has("boundary_3")) {
+    m.setFilter("boundary_3", ["all", ["==", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]]);
+    m.setLayerZoomRange("boundary_3", 2.5, 24);
+    m.setPaintProperty("boundary_3", "line-dasharray", [1, 0]); // solid
+    m.setPaintProperty("boundary_3", "line-color", MAP_COLORS.stateBorder);
+    m.setPaintProperty("boundary_3", "line-opacity", 0.75);
+    m.setPaintProperty("boundary_3", "line-width", ["interpolate", ["linear"], ["zoom"], 3, 0.6, 7, 1.3, 12, 2]);
+  }
+  if (m.getSource("terrain")) return;
+  m.addSource("terrain", {
+    type: "raster-dem",
+    tiles: [TERRAIN_TILES],
+    encoding: "terrarium",
+    tileSize: 256,
+    maxzoom: 13,
+    attribution: "Terrain: Tilezen/Mapzen elevation tiles (AWS Open Data; SRTM, USGS 3DEP, GMTED, ETOPO1 and others)",
+  });
+  // just above the land colors, below water, roads, borders and labels
+  const before = has("park") ? "park" : m.getStyle().layers.find((l) => l.type !== "background" && l.type !== "raster")?.id;
   m.addLayer({
-    id: "states-border",
-    type: "line",
-    source: "states",
-    paint: { "line-color": MAP_COLORS.border, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.6, 7, 1.4, 12, 2.2] },
-  }, lineBefore);
+    id: "hillshade",
+    type: "hillshade",
+    source: "terrain",
+    paint: { "hillshade-shadow-color": MAP_COLORS.hillShadow, "hillshade-highlight-color": MAP_COLORS.hillHighlight, "hillshade-exaggeration": ["interpolate", ["linear"], ["zoom"], 4, 0.25, 10, 0.45] },
+  }, before);
 }
 
 let protocolAdded = false;
-// OpenFreeMap: free, no key. "positron" is their quiet style; paintBasemap() recolors it (green states, blue water).
-const STYLE = "https://tiles.openfreemap.org/styles/positron";
+// OpenFreeMap: free, no key. "liberty" has land cover colors and shaded relief; paintBasemap() adds hillshade + borders.
+const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const FALLBACK_STYLE = "https://demotiles.maplibre.org/style.json";
 
 export type MapSelection = { id: string; name: string; score: number; lo: number; hi: number; pending: boolean };
