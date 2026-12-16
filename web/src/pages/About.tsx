@@ -163,14 +163,13 @@ function EvidenceTable({ rows }: { rows: Evidence[] }) {
       </div>
       <div className="overflow-x-auto max-h-[32rem] overflow-y-auto border border-line ">
         <table className="text-sm w-full" data-testid="evidence-table">
-          <thead className="sticky top-0 bg-surface"><tr className="text-left border-b border-line"><th className="p-2">What</th><th className="p-2">Value</th><th className="p-2">Source</th><th className="p-2">Confidence</th></tr></thead>
+          <thead className="sticky top-0 bg-surface"><tr className="text-left border-b border-line"><th className="p-2">What</th><th className="p-2">Value</th><th className="p-2">Source</th></tr></thead>
           <tbody>
             {shown.slice(0, 200).map((r) => (
               <tr key={r.id} className="border-b border-line align-top">
                 <td className="p-2">{r.quantity}<span className="block text-xs text-muted">{r.space_type.replaceAll("_", " ")}{r.metric ? ` · ${r.metric}` : ""}</span></td>
                 <td className="p-2 tabular-nums whitespace-nowrap">{r.value || (r.range_low && `${r.range_low}–${r.range_high}`)} {r.unit}{r.value && r.range_low ? <span className="block text-xs text-muted">{r.range_low}–{r.range_high}</span> : null}</td>
                 <td className="p-2">{r.source_url ? <a href={r.source_url} target="_blank" rel="noreferrer noopener" className="text-accent underline">{r.source_title}</a> : r.source_title}{r.notes && <span className="block text-xs text-muted">{r.notes}</span>}</td>
-                <td className="p-2">{r.confidence}<span className="block text-xs text-accent">{r.verified}</span></td>
               </tr>
             ))}
           </tbody>
