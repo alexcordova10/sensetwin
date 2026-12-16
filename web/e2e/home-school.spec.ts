@@ -11,7 +11,7 @@ test("location finds nearby schools; selected school gets a popup; default schoo
   await context.setGeolocation({ latitude: TJ.lat + 0.001, longitude: TJ.lon + 0.001 });
   await page.goto("/");
   await expect(page.locator('[data-schools-rendered="true"]')).toBeAttached({ timeout: 20_000 });
-  await expect(page.getByTestId("home-score-math")).toContainText("0.35 × outside noise + 0.45 × crowding + 0.20 × school size");
+  await expect(page.getByTestId("home-score-math")).toContainText("100 − (0.35 × outside noise + 0.45 × crowding + 0.20 × school size)");
 
   await page.getByRole("button", { name: "Use my location" }).click();
   const near = page.getByTestId("nearby");

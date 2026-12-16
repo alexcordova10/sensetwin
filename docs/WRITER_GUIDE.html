@@ -190,7 +190,7 @@
   <h2>Key terms in plain words</h2>
   <table>
     <tr><th style="width:24%">Term</th><th>Meaning</th></tr>
-    <tr><td>SenseTwin Score</td><td>0–100, <strong>lower = calmer</strong> (100 = most overwhelming). It is the "sensory load" built from noise, echo and crowding, shown as is. A fix <em>lowers</em> the score.</td></tr>
+    <tr><td>SenseTwin Score</td><td>0–100, <strong>higher = calmer</strong>. It's 100 minus a "sensory load" built from noise, echo and crowding. A fix <em>raises</em> the score.</td></tr>
     <tr><td>Route score</td><td>The SenseTwin Score <strong>integrated over walking time</strong>: each part of the walk counts for the seconds you spend there (crowded halls are slower, using Weidmann's 1993 speed–density relation), divided by total time. Switching to this moved TJ route scores by under half a point typically, up to ~3 in crowded passing periods.</td></tr>
     <tr><td>Digital twin</td><td>A computer model of a real building: rooms, hallways and doors, with estimated noise, echo and crowding for class time, passing periods and lunch.</td></tr>
     <tr><td>Monte Carlo</td><td>Running the calculation 500 times with inputs drawn from their likely ranges, so we report a range instead of one fake-precise number.</td></tr>
@@ -287,7 +287,7 @@
     <tr><td>Route search too slow (215 ms)</td><td>Typed heap + reusable buffers: ~27 ms, identical routes</td></tr>
     <tr><td>Phone microphones aren't calibrated</td><td>Calibration step; readings labeled "uncalibrated"</td></tr>
     <tr><td>Floor plans are a school-safety risk</td><td>Private to the uploader: encrypted (post-quantum) in their own account, never shown to anyone else, never in our code</td></tr>
-    <tr><td>"Sensory Load" (higher = worse) confused people</td><td>Renamed to SenseTwin Score (higher = calmer) after a teammate's feedback Later (2026-12-16) the team switched the shown number back to the raw load: 0 = calmest, 100 = most overwhelming, no "100 −".</td></tr>
+    <tr><td>"Sensory Load" (higher = worse) confused people</td><td>Renamed to SenseTwin Score (higher = calmer) after a teammate's feedback</td></tr>
   </table>
   <div class="callout"><div class="label">Sample response</div>
   <p>Our hardest bugs taught us the most. When we first tried Claude on our school's floor plan, it read a room number printed in a hallway and labeled the entire hallway system as a classroom, so only 28 of 99 rooms could be reached. We added a size sanity check that rejects labels that don't fit a space's shape, and reachability rose to 91 of 98. Live testing caught another mistake: our fix planner credited staggered passing periods with an 11-point improvement because it applied the hallway benefit to the whole day. We corrected it to count only passing periods (about +3.7 points at TJ). We also had to make our computer vision give identical results in Python and the browser, which came down to one hidden pixel-connectivity setting. And we faced a design challenge: real floor plans are a school-safety risk, so they never leave the user's device.</p></div>
@@ -422,7 +422,7 @@
     <li>☐ Narrative is team-written, ≥500 words, and answers every question</li>
     <li>☐ Every number checked against its source; non-U.S. or older studies labeled</li>
     <li>☐ Calm framing: no "crisis" or "worst schools"; "estimates, not measurements"</li>
-    <li>☐ SenseTwin Score explained (lower = calmer)</li>
+    <li>☐ SenseTwin Score explained (higher = calmer)</li>
     <li>☐ All AI tools credited (Claude API in the app, Claude Code for development and drafting)</li>
     <li>☐ All data sources and research credited, with licenses (ODbL for OpenStreetMap and NoiseCapture)</li>
     <li>☐ Video link works without a password; one video, ≤4 minutes, horizontal</li>

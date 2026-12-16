@@ -79,7 +79,7 @@ test("opens in 3D with sound flow; Try it changes the building live", async ({ p
   await page.getByRole("button", { name: "Busier hallways (1.5× people)" }).click();
   await expect(score).toContainText(/before your changes \d+\/100/);
   const [now, before] = (await score.textContent())!.match(/(\d+)\/100/g)!.map((x) => parseInt(x));
-  expect(now).toBeGreaterThanOrEqual(before); // busier = more overwhelming = higher score (0 = calmest)
+  expect(now).toBeLessThanOrEqual(before); // busier = more overwhelming = lower score (100 = calmest)
   await page.getByRole("button", { name: "Undo all changes" }).click();
   await expect(score).not.toContainText("before your changes");
   if (info.project.name !== "phone") await page.screenshot({ path: "test-results/twin-3d.png" });

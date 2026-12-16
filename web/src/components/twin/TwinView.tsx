@@ -307,7 +307,7 @@ export default function TwinView(p: Props) {
 function LoadKey() {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-      <span className="flex items-center gap-2">calmer <span className="flex h-2.5 w-28 overflow-hidden" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <span key={i} className="flex-1" style={{ background: `var(--load-${i})` }} />)}</span> more overwhelming</span>
+      <span className="flex items-center gap-2">more overwhelming <span className="flex h-2.5 w-28 overflow-hidden" aria-hidden="true">{[7, 6, 5, 4, 3, 2, 1, 0].map((i) => <span key={i} className="flex-1" style={{ background: `var(--load-${i})` }} />)}</span> calmer</span>
       <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-5 h-1.5 " style={{ background: ROUTE_COLORS.calm }} />calm route</span>
       <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-5 border-t-2 border-dashed" style={{ borderColor: ROUTE_COLORS.short }} />shortest</span>
     </div>
@@ -332,9 +332,9 @@ function DetailsPanel({ sel, vals, cell, comp, period, fixes, setFixes, children
         <p className="text-sm text-muted">{sel.type.replace("_", " ")} · {Math.round(sel.area_m2)} m² <SourceTag kind="floorplan" /> {sel.guessed_door && <SourceTag kind="guessed" />}</p>
       </div>
       {isHall && cellLoad != null ? (
-        <Estimate label="SenseTwin Score at this spot" value={toScore(cellLoad)} low={toScore(Math.max(0, cellLoad - (vals.SLI - vals.range.SLI[0])))} high={toScore(Math.min(100, cellLoad + (vals.range.SLI[1] - vals.SLI)))} unit="/100" min={0} max={100} source="simulated" />
+        <Estimate label="SenseTwin Score at this spot" value={toScore(cellLoad)} low={toScore(Math.min(100, cellLoad + (vals.range.SLI[1] - vals.SLI)))} high={toScore(Math.max(0, cellLoad - (vals.SLI - vals.range.SLI[0])))} unit="/100" min={0} max={100} source="simulated" />
       ) : (
-        <Estimate label="SenseTwin Score" value={toScore(vals.SLI)} low={toScore(vals.range.SLI[0])} high={toScore(vals.range.SLI[1])} unit="/100" min={0} max={100} source={vals.measured ? "reading" : "simulated"} />
+        <Estimate label="SenseTwin Score" value={toScore(vals.SLI)} low={toScore(vals.range.SLI[1])} high={toScore(vals.range.SLI[0])} unit="/100" min={0} max={100} source={vals.measured ? "reading" : "simulated"} />
       )}
       <Estimate label={`Noise (${PERIOD_LABEL[period].toLowerCase()})`} value={vals.L} low={vals.range.L[0]} high={vals.range.L[1]} unit="dBA" min={30} max={95} source={SRC[vals.sources.noise]} />
       <Estimate label="Echo (RT60)" value={vals.RT} low={vals.range.RT[0]} high={vals.range.RT[1]} unit="s" min={0} max={Math.max(3, vals.range.RT[1] * 1.1)} digits={2} source={SRC[vals.sources.echo]} target={{ value: 0.6, label: "classroom target 0.6 s" }} />
@@ -397,7 +397,7 @@ function RoutePanel(props: {
         <div className="flex flex-col gap-2" data-testid="route-result">
           <RouteRow label={props.K === 0 && !props.avoid.length ? "Your route" : "Calm route"} r={c} color={ROUTE_COLORS.calm} />
           <RouteRow label="Shortest route" r={s} color={ROUTE_COLORS.short} dashed />
-          <p className="text-sm text-muted">Calm route is {Math.round(c.m - s.m)} m longer and {Math.max(0, s.avg - c.avg).toFixed(0)} points calmer on average. Route score = SenseTwin Score averaged over the time you spend on each part of the walk (crowded halls are slower, so they count for longer). Lower is calmer.</p>
+          <p className="text-sm text-muted">Calm route is {Math.round(c.m - s.m)} m longer and {Math.max(0, s.avg - c.avg).toFixed(0)} points calmer on average. Route score = SenseTwin Score averaged over the time you spend on each part of the walk (crowded halls are slower, so they count for longer). Higher is calmer.</p>
           {route.onlyWay && <p className="text-sm bg-accent-soft p-2">There's no way around a hallway you blocked: it's the only hallway connecting these rooms, so the route still uses it.</p>}
           {c.passed.length > 0 && <p className="text-sm bg-accent-soft p-2">Last resort: this trip passes through {c.passed.join(", ")}: the map shows no hallway door for one of these rooms. If that's wrong, fix the doorway in “Edit plan”.</p>}
           {route.change && <p className={`text-sm p-2 ${route.change.changed ? "bg-accent-soft" : "text-muted"}`} role="status">{route.change.text}</p>}
@@ -427,7 +427,7 @@ function RouteRow({ label, r, color, dashed }: { label: string; r: { m: number; 
     <div className="grid grid-cols-[1fr_auto] gap-x-3 text-sm items-baseline">
       <span className="flex items-center gap-2"><span aria-hidden="true" className={`inline-block w-6 ${dashed ? "border-t-2 border-dashed" : "h-1.5 "}`} style={dashed ? { borderColor: color } : { background: color }} />{label}</span>
       <span className="tabular-nums font-semibold">{Math.round(toScore(r.avg))}/100</span>
-      <span className="text-muted col-span-2 tabular-nums">{Math.round(r.m)} m · about {fmtWalk(r.sec)} · worst spot {Math.round(toScore(r.peak))} · {Math.round(r.highPct)}% of the walking time in high-load spots <SourceTag kind="simulated" /></span>
+      <span className="text-muted col-span-2 tabular-nums">{Math.round(r.m)} m · about {fmtWalk(r.sec)} · lowest spot {Math.round(toScore(r.peak))} · {Math.round(r.highPct)}% of the walking time in high-load spots <SourceTag kind="simulated" /></span>
     </div>
   );
 }

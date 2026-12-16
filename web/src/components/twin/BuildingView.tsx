@@ -387,7 +387,7 @@ export default function BuildingView({ ids, name, onOpenFloor, initial, onPlace 
           {infoRoom && infoVals ? (
             <>
               <h2 className="font-display text-xl">{infoRoom.name} <span className="text-base text-muted">· floor {byFloor.get(info!.id)?.floor} · {infoRoom.type.replace("_", " ")}</span></h2>
-              <p>SenseTwin Score <strong className="tabular-nums">{Math.round(toScore(infoVals.SLI))}/100</strong> (likely {Math.round(toScore(infoVals.range.SLI[0]))}–{Math.round(toScore(infoVals.range.SLI[1]))}) at {PERIOD_LABEL[period].toLowerCase()} <SourceTag kind="simulated" /></p>
+              <p>SenseTwin Score <strong className="tabular-nums">{Math.round(toScore(infoVals.SLI))}/100</strong> (likely {Math.round(toScore(infoVals.range.SLI[1]))}–{Math.round(toScore(infoVals.range.SLI[0]))}) at {PERIOD_LABEL[period].toLowerCase()} <SourceTag kind="simulated" /></p>
               <p className="text-sm">Noise about <strong className="tabular-nums">{Math.round(infoVals.L)} dBA</strong> · echo <strong className="tabular-nums">{infoVals.RT.toFixed(2)} s</strong> · crowding <strong className="tabular-nums">{infoVals.den.toFixed(2)}</strong> people per m²</p>
               <button className="self-start text-sm text-accent underline" onClick={() => onOpenFloor(info!.id)}>Open floor {byFloor.get(info!.id)?.floor} on its own for sound readings, spots and fixes</button>
             </>

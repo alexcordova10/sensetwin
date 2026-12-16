@@ -109,7 +109,7 @@ export function Estimate({
   );
 }
 
-// Score value at each color boundary of the plasma scale, left (calm, 0) to right (most load, 100).
+// Score value at each color boundary of the plasma scale, left (most load, 0, yellow) to right (calmest, 100, deep blue).
 const SCORE_TICKS = [0, 12.5, 25, 37.5, 50, 62.5, 75, 87.5, 100];
 const tickLabel = (v: number) => String(Math.round(v));
 
@@ -119,7 +119,7 @@ function PlasmaScale({ height = "h-3", children }: { height?: string; children?:
   return (
     <div className="flex flex-col gap-1">
       <div className={`relative flex ${height}`}>
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        {[7, 6, 5, 4, 3, 2, 1, 0].map((i) => (
           <div key={i} className="flex-1" style={{ background: `var(--load-${i})` }} />
         ))}
         {children}
@@ -135,21 +135,21 @@ function PlasmaScale({ height = "h-3", children }: { height?: string; children?:
   );
 }
 
-// The map legend (plasma): deep purple = calm (low SenseTwin Score), bright yellow = more sensory load (high score).
+// The map legend (plasma): bright yellow on the left = most sensory load (score 0), deep blue on the right = calmest (score 100).
 export function LoadLegend({ className = "" }: { className?: string }) {
   return (
-    <div className={`flex flex-col gap-1 ${className}`} role="img" aria-label="Color scale: deep purple is a SenseTwin Score of 0 (calmest), bright yellow is 100 (most sensory load)">
+    <div className={`flex flex-col gap-1 ${className}`} role="img" aria-label="Color scale: bright yellow on the left is a SenseTwin Score of 0 (most sensory load), deep blue on the right is 100 (calmest)">
       <PlasmaScale />
       <div className="flex justify-between text-sm text-muted">
-        <span>calmer</span>
         <span>more sensory load</span>
+        <span>calmer</span>
       </div>
     </div>
   );
 }
 
 /*
-  The SenseTwin Score on the same color scale as the map: 0 (calm) on the left, 100 on the right.
+  The SenseTwin Score on the same color scale as the map: 0 (most load, yellow) on the left, 100 (calm, deep blue) on the right.
   White band = the likely range (80% of the 500 draws); black-and-white line = the middle estimate.
 */
 export function ScoreBar({ label, value, low, high, source }: { label: string; value: number; low: number; high: number; source: SourceKind }) {

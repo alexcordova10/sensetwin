@@ -132,7 +132,7 @@ function Wordmark() {
         <span className="font-mono font-bold tracking-tight">Twin</span>
       </span>
       <span className="mt-1 flex h-1 w-full overflow-hidden" aria-hidden="true">
-        {[1, 3, 5, 7].map((i) => (
+        {[7, 5, 3, 1].map((i) => (
           <span key={i} className="flex-1" style={{ background: `var(--load-${i})` }} />
         ))}
       </span>

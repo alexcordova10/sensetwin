@@ -488,7 +488,7 @@ export default function Building3D({ floors, links = [], onPick, onPlace, label 
         <div className="pointer-events-none absolute bottom-2 left-2 text-[11px] text-white/80 bg-black/50 px-2 py-1">Drag to turn · right-drag to move · scroll to zoom</div>
       </div>
       <p className="mt-1 text-xs text-muted" data-testid="color-scale">
-        Colors: purple = score {Math.round(shownScale.lo)} → yellow = {Math.round(shownScale.hi)}{fullScale ? " (full 0–100 scale)" : " (stretched to this building's range; hover for exact numbers)"}.
+        Colors: yellow = score {Math.round(toScore(shownScale.hi))} → deep blue = {Math.round(toScore(shownScale.lo))}{fullScale ? " (full 0–100 scale)" : " (stretched to this building's range; hover for exact numbers)"}.
         Dots: sound drifting from louder to quieter spots, colored {Math.round(shownScale.Llo)}–{Math.round(shownScale.Lhi)} dBA; rings: room loudness (faster, brighter = louder). Shows where sound goes, not its speed. <SourceTag kind="simulated" />
       </p>
     </div>

@@ -14,8 +14,8 @@ Build order and progress: see PLAN.md.
 - Never invent a value or a citation. Unverifiable values = ASSUMPTION with a reason and a wide range.
   Every evidence row is "needs human check" until a student verifies it.
 - Never say "worst schools". Say "where fixes could help most".
-- SenseTwin Score = the raw sensory load, 0–100, LOWER is calmer (team decision 2026-12-16; no "100 −").
-  One switch: web/src/lib/score.ts toScore. Plasma colors: 0 = deep purple, 100 = yellow.
+- SenseTwin Score = 100 − sensory load, 0–100, HIGHER is calmer (100 = calmest, 0 = most sensory load).
+  One switch: web/src/lib/score.ts toScore. Plasma colors follow the load: deep purple = calm (score 100), yellow = most load (score 0).
 
 ### Privacy & school security
 - Floor plans and twins: private to the uploader. Browser IndexedDB + optional JSON download only.

@@ -95,7 +95,7 @@ function popupContent(s: { id: string; name: string; score: number; lo: number; 
   const name = document.createElement("strong");
   name.textContent = s.name;
   const score = document.createElement("div");
-  score.textContent = `${Math.round(toScore(s.score))}/100 SenseTwin Score · likely ${Math.round(toScore(s.lo))}–${Math.round(toScore(s.hi))}`;
+  score.textContent = `${Math.round(toScore(s.score))}/100 SenseTwin Score · likely ${Math.round(toScore(s.hi))}–${Math.round(toScore(s.lo))}`;
   const link = document.createElement("button");
   link.type = "button";
   link.textContent = "Open school profile →";
