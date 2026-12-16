@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import Page from "./Page";
-import { AiTag, Button, EmptyState, Estimate, Panel, SourceTag } from "../components/ui";
+import { AiTag, Button, EmptyState, Estimate, Panel, ScoreBar, SourceTag } from "../components/ui";
 import AddYourSchoolData from "../components/AddYourSchoolData";
 import { LEVELS, loadSchool, loadSearch, stateOf, type SchoolDetail, type SearchRow, STATE_NAMES } from "../lib/schools";
 import { callClaude } from "../lib/api";
@@ -50,7 +50,7 @@ export default function School() {
     return (
       <Page title={row.name} lead={`${row.city} · ${row.district} · ${LEVELS[row.level]} · ${row.enrollment.toLocaleString()} students`}>
         <Panel className="flex flex-col gap-4">
-          <Estimate label="SenseTwin Score (processing pending)" value={toScore(row.score[1])} low={toScore(row.score[2])} high={toScore(row.score[0])} unit="/100" min={0} max={100} source="assumption" />
+          <ScoreBar label="SenseTwin Score (processing pending)" value={toScore(row.score[1])} low={toScore(row.score[2])} high={toScore(row.score[0])} source="assumption" />
           <p className="text-muted">This state hasn't been processed yet, so we only know enrollment and location. The range is wide on purpose.</p>
         </Panel>
         <div className="mt-6"><AddYourSchoolData schoolName={row.name} /></div>
@@ -68,10 +68,11 @@ export default function School() {
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <div className="flex flex-col gap-6">
           <Panel className="flex flex-col gap-4">
-            <Estimate label="SenseTwin Score (building level)" value={toScore(med)} low={toScore(hi)} high={toScore(lo)} unit="/100" min={0} max={100} source="simulated" />
+            <ScoreBar label="SenseTwin Score (building level)" value={toScore(med)} low={toScore(hi)} high={toScore(lo)} source="simulated" />
+            <ScoreMath components={d.components} score={toScore(med)} />
             {!isDefault(weights) && (() => {
               const at = (q: 0 | 1 | 2) => personalScore({ outside_noise: d.components.outside_noise[q], crowding: d.components.crowding[q], school_size: d.components.school_size[q] }, weights);
-              return <Estimate label="For your profile" value={toScore(at(1))} low={toScore(Math.max(at(0), at(2)))} high={toScore(Math.min(at(0), at(2)))} unit="/100" min={0} max={100} source="simulated" />;
+              return <ScoreBar label="For your profile" value={toScore(at(1))} low={toScore(Math.max(at(0), at(2)))} high={toScore(Math.min(at(0), at(2)))} source="simulated" />;
             })()}
             <p className="text-sm text-muted">
               Higher is calmer: 100 would mean no noise, echo or crowding problems expected for the building overall. Estimated from public data with a physics model and
@@ -212,3 +213,26 @@ function plainSummary(d: SchoolDetail) {
   const top = (Object.entries(d.drivers) as [keyof typeof DRIVER_LABEL, number][]).sort((a, b) => b[1] - a[1])[0][0];
   return `${d.name} has an estimated building-level SenseTwin Score of ${Math.round(toScore(med))} out of 100, where higher is calmer (likely ${Math.round(toScore(hi))}–${Math.round(toScore(lo))}). The factor that lowers it most is ${DRIVER_LABEL[top].toLowerCase()}. It has about ${d.inputs.m2_per_student[1]} m² of building per student and ${d.enrollment.toLocaleString()} students. These are estimates from public data, not measurements.`;
 }
+
+/*
+  The score, worked out in one line with this school's own numbers (simplified: the real score is the middle of
+  500 random draws, so the line is "about equal"). Weights are the default profile's, from config/national.yaml.
+  Each part is rated 0-100, where 100 = the worst case for that part.
+*/
+const WEIGHTS = { outside_noise: 0.35, crowding: 0.45, school_size: 0.2 } as const;
+function ScoreMath({ components, score }: { components: Record<keyof typeof WEIGHTS, [number, number, number]>; score: number }) {
+  const part = (k: keyof typeof WEIGHTS) => Math.round(components[k][1] * 100);
+  const n = part("outside_noise"), c = part("crowding"), z = part("school_size");
+  const off = WEIGHTS.outside_noise * n + WEIGHTS.crowding * c + WEIGHTS.school_size * z;
+  return (
+    <div className="border-l-4 border-line pl-3 flex flex-col gap-1 text-sm" data-testid="score-math">
+      <p className="font-semibold">How it's calculated (simplified)</p>
+      <p className="font-mono">Score = 100 − (0.35 × outside noise + 0.45 × crowding + 0.20 × school size)</p>
+      <p className="font-mono">
+        This school: 100 − (0.35 × {n} + 0.45 × {c} + 0.20 × {z}) = 100 − {off.toFixed(0)} ≈ {score.toFixed(0)}
+      </p>
+      <p className="text-muted">Each part is rated 0–100 from public data (100 = the worst case for that part): outside traffic and aircraft noise that gets through the walls, space per student, and number of students.</p>
+    </div>
+  );
+}
+

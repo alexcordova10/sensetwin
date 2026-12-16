@@ -46,12 +46,8 @@ export default function AppShell() {
     <Tooltip.Provider>
       <a href="#main" className="skip-link">Skip to content</a>
       <div className="min-h-dvh flex flex-col">
-        {/* Honesty banner: always visible, never dismissable. */}
-        <div className="bg-ink text-surface text-sm text-center px-4 py-1.5">
-          <strong className="font-semibold">Estimates, not measurements.</strong>{" "}
-          <span className="opacity-85 hidden sm:inline">Every number shows its source and a likely range.</span>
-          {config?.bannerText && <span className="block opacity-85">{config.bannerText}</span>}
-        </div>
+        {/* Optional team notice, set on /admin; hidden when empty. (Every number still shows its source and range.) */}
+        {config?.bannerText && <div className="bg-ink text-surface text-sm text-center px-4 py-1.5">{config.bannerText}</div>}
 
         <header className="border-b border-line bg-fog/95 backdrop-blur sticky top-0 z-30">
           <div className="mx-auto max-w-7xl flex items-center gap-6 px-4 md:px-6 h-16">

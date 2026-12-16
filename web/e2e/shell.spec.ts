@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
 
-// The layout shell: honesty banner, navigation, and empty states that say what to do next.
-test("home shows the honesty banner and the national map area", async ({ page }) => {
+// The layout shell: navigation, and empty states that say what to do next.
+test("home shows the national map area, with no fixed banner on top", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Estimates, not measurements.")).toBeVisible();
+  await expect(page.getByText("Estimates, not measurements.")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("How loud, echoey and crowded");
 });
 

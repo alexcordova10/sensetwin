@@ -10,7 +10,7 @@ Build order and progress: see PLAN.md.
 - Every number shown carries a source label: `public data`, `simulated`, `literature`, `assumption`,
   `from floor plan`, `doorway guessed`, `your reading (phone, uncalibrated)`.
 - Every estimate shows a range (seeded Monte Carlo, 500 draws, median + 80% range).
-  Banner: "Estimates, not measurements."
+  (Team decision 2026-12-16: the top "Estimates, not measurements." banner was removed; source labels + ranges stay.)
 - Never invent a value or a citation. Unverifiable values = ASSUMPTION with a reason and a wide range.
   Every evidence row is "needs human check" until a student verifies it.
 - Never say "worst schools". Say "where fixes could help most".
