@@ -1,1 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#2c2350"/><path d="M6 21c3-6 6-6 9 0s6 6 9 0" fill="none" stroke="#80c9b2" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="10" r="3" fill="#b8e1c8"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>SenseTwin</title>
+  <defs>
+    <linearGradient id="trim">
+      <stop stop-color="#ff2bd6"/>
+      <stop offset="1" stop-color="#9222ff"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#160024" stop-opacity="0"/>
+      <stop offset="1" stop-color="#160024" stop-opacity=".75"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#030008"/>
+  <g fill="none" stroke-width="4.5" stroke-linecap="round">
+    <path stroke="#ffdf00" d="M5 32v7"/>
+    <path stroke="#ff881b" d="M11 25v18"/>
+    <path stroke="#ff354e" d="M17 19v20"/>
+    <path stroke="#ff087f" d="M23 14v19"/>
+    <path stroke="#fa00c0" d="M32 9v20" stroke-width="7"/>
+    <path stroke="#da00f6" d="M41 14v19"/>
+    <path stroke="#9820ff" d="M47 19v20"/>
+    <path stroke="#4242ff" d="M53 25v18"/>
+    <path stroke="#00dfff" d="M59 32v7"/>
+    <path stroke="url(#shade)" d="M17 19v20M23 14v19M41 14v19M47 19v20"/>
+  </g>
+  <path d="M32 27V15c4-3 6 3 10 0v6c-4 3-6-3-10 0" fill="#030008" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M15 53V39h-2l5-6h4l10-8 10 8h4l5 6h-2v14" fill="#030008" stroke="url(#trim)" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="32" cy="36" r="4.5" fill="none" stroke="white" stroke-width="2"/>
+  <path stroke="white" stroke-width="1.5" stroke-linecap="round" fill="none" d="M32 33.5V36h2"/>
+  <path fill="white" d="M19 41h3v3h-3zM23 41h3v3h-3zM19 45h3v3h-3zM23 45h3v3h-3z
+                        M38 41h3v3h-3zM42 41h3v3h-3zM38 45h3v3h-3zM42 45h3v3h-3z"/>
+  <path fill="url(#trim)" d="M28 53v-5a4 4 0 0 1 8 0v5zM6 57Q32 45 58 57Q32 52 6 57"/>
+</svg>
