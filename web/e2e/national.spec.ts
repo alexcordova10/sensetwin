@@ -19,8 +19,8 @@ test("map loads, search finds TJHSST, profile shows score, range and sources", a
   await expect(page.getByText("What drives it")).toBeVisible();
   // simplified formula with this school's own numbers, and score values under the color scale
   const math = page.getByTestId("score-math");
-  await expect(math).toContainText("Score = 100 − (0.35 × outside noise + 0.45 × crowding + 0.20 × school size)");
-  await expect(math).toContainText(/This school: 100 − \(0\.35 × \d+ \+ 0\.45 × \d+ \+ 0\.20 × \d+\) = 100 − \d+ ≈ \d+/);
+  await expect(math).toContainText("Score = 0.35 × outside noise + 0.45 × crowding + 0.20 × school size");
+  await expect(math).toContainText(/This school: 0\.35 × \d+ \+ 0\.45 × \d+ \+ 0\.20 × \d+ ≈ \d+/);
 });
 
 test("schools outside Virginia have full profiles (every state is processed)", async ({ page }) => {

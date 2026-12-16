@@ -14,7 +14,7 @@ import { ROOM_TYPES } from "../lib/floorplan/labels";
 import { NONWALK } from "../lib/floorplan/network";
 import type { Corrections } from "../lib/floorplan/corrections";
 import type { LabelMap } from "../lib/floorplan/segment";
-import { dataUrlToImageData, deleteTwin, downloadJson, importJson, listTwins, loadTwin, packI32, packU16, packU8, saveTwin, unpackI32, unpackNetwork, type SavedTwin, type SchoolLink } from "../lib/twinstore";
+import { dataUrlToImageData, deleteTwin, downloadJson, importJson, listTwins, loadTwin, packI32, packU16, packU8, saveTwin, unpackI32, unpackNetwork, type SavedTwin, type SchoolLink, type FloorPlace } from "../lib/twinstore";
 import SchoolPicker from "../components/SchoolPicker";
 import { useConfig } from "../store/config";
 import TwinView from "../components/twin/TwinView";
@@ -271,12 +271,25 @@ function Twin() {
   async function save() {
     if (!twin || !spaces || !plan || !labels) return;
     const t = { ...(await packTwin({ id: meta.id || crypto.randomUUID(), name: meta.name, floor: meta.floor, school: meta.school, plan, spaces, labels, corr, aiLabels, twin, timings })), connectors };
+    const old = meta.id ? await loadTwin(meta.id) : null;
+    if (old?.place) t.place = old.place; // keep where it was placed in the 3D model
     await saveTwin(t);
     setMeta((m) => ({ ...m, id: t.id }));
     setSaved(await listTwins());
     setMessage("Saving to your account…");
     syncAdmin([t.id]);
     return t;
+  }
+
+  // A floor moved / turned by hand in the 3D model (null = back to automatic): save it with that floor.
+  async function placeFloor(id: string, place: FloorPlace | null) {
+    const t = await loadTwin(id);
+    if (!t) return;
+    const next = { ...t };
+    if (place) next.place = place;
+    else delete next.place;
+    await saveTwin(next);
+    syncAdmin([id]);
   }
 
   // Link this building (every saved floor with the same name) to a school, and save that to your account.
@@ -499,7 +512,7 @@ function Twin() {
           </div>
         ) : null;
       })()}
-      {showAll && <BuildingView ids={buildingFloors.map((s) => s.id)} name={meta.name} initial={floorsRoute} onOpenFloor={(id) => { setAllFloors(false); if (id !== meta.id) openSaved(id); }} />}
+      {showAll && <BuildingView ids={buildingFloors.map((s) => s.id)} name={meta.name} initial={floorsRoute} onOpenFloor={(id) => { setAllFloors(false); if (id !== meta.id) openSaved(id); }} onPlace={placeFloor} />}
 
       {!spaces && image && (
         <Panel className="mb-4">

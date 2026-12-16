@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as Slider from "@radix-ui/react-slider";
 import TwinCanvas, { ROUTE_COLORS } from "./TwinCanvas";
-import Twin3D, { localAffine } from "./Twin3D";
+import TryIt from "./TryIt";
+import type { Floor3D } from "./Building3D";
+// the 3D view (three.js) loads only when it is shown
+const Building3D = lazy(() => import("./Building3D"));
 import { Button, Estimate, Panel, SourceTag } from "../ui";
 import { call, initTwin, type Computed, type RouteResult } from "../../lib/twin/client";
 import { DOOR, PERIOD_LABEL, type Fixes, type Period, type RoomValues, type Spot, type TwinData, type TwinRoom } from "../../lib/twin/model";
@@ -55,7 +58,7 @@ export default function TwinView(p: Props) {
   const [comp, setComp] = useState<Computed | null>(null);
   const [mode, setMode] = useState<"explore" | "route" | "spots" | "stairs">(p.initialRoute ? "route" : "explore");
   const [pendingSpot, setPendingSpot] = useState<{ x: number; y: number } | null>(null);
-  const [view, setView] = useState<"2d" | "3d">("2d");
+  const [view, setView] = useState<"2d" | "3d">("3d"); // 3D (with sound flow) first
   const [selected, setSelected] = useState<number | null>(null);
   const [cell, setCell] = useState<number | null>(null);
   const [from, setFrom] = useState<number | null>(p.initialRoute?.from ?? null);
@@ -190,7 +193,16 @@ export default function TwinView(p: Props) {
   const sel = selected != null ? byI.get(selected) ?? null : null;
   const selVals = selected != null ? roomVals.get(selected) : undefined;
   const blocked = p.spots.filter((s) => s.kind === "avoid");
-  const affine = p.georef ?? localAffine(p.data.scale);
+  // this floor for the 3D view
+  const floor3d = useMemo<Floor3D | null>(() => {
+    if (!comp) return null;
+    const pin = (i: number | null, color: string) => { const r = i != null ? byI.get(i) : undefined; return r ? [{ x: r.cx, y: r.cy, color }] : []; };
+    return {
+      id: "floor", floor: "1", scale: p.data.scale, grid: p.data.grid, gw: p.data.w, gh: p.data.h, f: p.data.f, rooms,
+      roomVals: new Map([...roomVals].map(([i, v]) => [i, { SLI: v.SLI, L: v.L }])), cells: comp.cells, cellsL: comp.cellsL,
+      paths: { calm: route?.calm?.path, short: route?.short?.path }, pins: [...pin(from, "#0b7a4b"), ...pin(to, "#c2185b")], selected,
+    };
+  }, [comp, roomVals, route, from, to, selected, byI, rooms, p.data]);
 
   if (!ready || !comp) return <p className="text-muted" role="status">Preparing the twin (foot traffic, sound paths)…</p>;
 
@@ -233,9 +245,11 @@ export default function TwinView(p: Props) {
               label={`Floor plan colored by sensory load at ${PERIOD_LABEL[period].toLowerCase()}. ${mode === "route" ? "Click rooms to plan a route." : "Click a room or hallway for details."}`}
             />
           ) : (
-            <Twin3D rooms={rooms} roomSLI={roomSLI} affine={affine} live={Boolean(p.georef)} floorIndex={p.floorIndex} route={route?.calm?.path} gw={p.data.w} f={p.data.f} onRoom={(i) => { setSelected(i); setMode("explore"); }} />
+            <Suspense fallback={<p className="text-muted" role="status">Loading 3D…</p>}>
+              {floor3d && <Building3D floors={[floor3d]} onPick={(_, k, x, y) => onCell(k, x, y)} label={`3D model of this floor colored by sensory load at ${PERIOD_LABEL[period].toLowerCase()}, with animated sound flow. ${mode === "route" ? "Click rooms to plan a route." : "Click a room or hallway for details."} Details are also in the panel.`} />}
+            </Suspense>
           )}
-          <LoadKey />
+          {view === "2d" && <LoadKey />}
           <p className="mt-1 text-xs text-muted">Recolor {timing.compute ?? "–"} ms · route {timing.route ?? "–"} ms · computed on this device</p>
         </div>
 
@@ -270,11 +284,7 @@ export default function TwinView(p: Props) {
               )}
             </DetailsPanel>
           )}
-          <Panel>
-            <h2 className="font-semibold mb-2">Building-wide fixes</h2>
-            <label className="flex items-start gap-2 mb-2"><input type="checkbox" className="mt-1.5" checked={fixes.stagger} onChange={(e) => setFixes({ ...fixes, stagger: e.target.checked })} /><span>Staggered passing periods <span className="text-sm text-muted block">free · fewer students in halls at once (assumption: −40% hallway crowding, −2 dB)</span></span></label>
-            <label className="flex items-start gap-2"><input type="checkbox" className="mt-1.5" checked={fixes.lunchSplit} onChange={(e) => setFixes({ ...fixes, lunchSplit: e.target.checked })} /><span>Split lunch into two shifts <span className="text-sm text-muted block">free · half as many in the cafeteria (assumption: −3 dB)</span></span></label>
-          </Panel>
+          <TryIt room={mode === "explore" ? sel : null} fixes={fixes} setFixes={setFixes} load={comp.load} baseLoad={comp.baseLoad} />
           <Panel>
             <h2 className="font-semibold mb-2">Quiet spots now</h2>
             <ul className="text-sm flex flex-col gap-1">
@@ -315,27 +325,20 @@ function DetailsPanel({ sel, vals, cell, comp, period, fixes, setFixes, children
   }
   const isHall = sel.type === "hallway" || sel.type === "lobby";
   const cellLoad = cell != null && comp.cells[cell] >= 0 ? comp.cells[cell] : null;
-  const hasPanels = fixes.panels.includes(sel.i);
-  return (
+    return (
     <Panel className="flex flex-col gap-4">
       <div>
         <h2 className="font-display text-xl">{sel.name}</h2>
         <p className="text-sm text-muted">{sel.type.replace("_", " ")} · {Math.round(sel.area_m2)} m² <SourceTag kind="floorplan" /> {sel.guessed_door && <SourceTag kind="guessed" />}</p>
       </div>
       {isHall && cellLoad != null ? (
-        <Estimate label="SenseTwin Score at this spot" value={toScore(cellLoad)} low={toScore(Math.min(100, cellLoad + (vals.range.SLI[1] - vals.SLI)))} high={toScore(Math.max(0, cellLoad - (vals.SLI - vals.range.SLI[0])))} unit="/100" min={0} max={100} source="simulated" />
+        <Estimate label="SenseTwin Score at this spot" value={toScore(cellLoad)} low={toScore(Math.max(0, cellLoad - (vals.SLI - vals.range.SLI[0])))} high={toScore(Math.min(100, cellLoad + (vals.range.SLI[1] - vals.SLI)))} unit="/100" min={0} max={100} source="simulated" />
       ) : (
-        <Estimate label="SenseTwin Score" value={toScore(vals.SLI)} low={toScore(vals.range.SLI[1])} high={toScore(vals.range.SLI[0])} unit="/100" min={0} max={100} source={vals.measured ? "reading" : "simulated"} />
+        <Estimate label="SenseTwin Score" value={toScore(vals.SLI)} low={toScore(vals.range.SLI[0])} high={toScore(vals.range.SLI[1])} unit="/100" min={0} max={100} source={vals.measured ? "reading" : "simulated"} />
       )}
       <Estimate label={`Noise (${PERIOD_LABEL[period].toLowerCase()})`} value={vals.L} low={vals.range.L[0]} high={vals.range.L[1]} unit="dBA" min={30} max={95} source={SRC[vals.sources.noise]} />
       <Estimate label="Echo (RT60)" value={vals.RT} low={vals.range.RT[0]} high={vals.range.RT[1]} unit="s" min={0} max={Math.max(3, vals.range.RT[1] * 1.1)} digits={2} source={SRC[vals.sources.echo]} target={{ value: 0.6, label: "classroom target 0.6 s" }} />
       <p className="text-sm">Crowding: about <strong className="tabular-nums">{vals.den.toFixed(2)}</strong> people per m² <SourceTag kind={SRC[vals.sources.crowding]} /></p>
-      {!isHall && (
-        <label className="flex items-start gap-2 border-t border-line pt-3">
-          <input type="checkbox" className="mt-1.5" checked={hasPanels} onChange={(e) => setFixes({ ...fixes, panels: e.target.checked ? [...fixes.panels, sel.i] : fixes.panels.filter((x) => x !== sel.i) })} />
-          <span>Add acoustic wall panels here <span className="block text-sm text-muted">≈ 25% of floor area, NRC ~0.85. Echo and noise recompute live.</span></span>
-        </label>
-      )}
       {children}
     </Panel>
   );
@@ -394,7 +397,7 @@ function RoutePanel(props: {
         <div className="flex flex-col gap-2" data-testid="route-result">
           <RouteRow label={props.K === 0 && !props.avoid.length ? "Your route" : "Calm route"} r={c} color={ROUTE_COLORS.calm} />
           <RouteRow label="Shortest route" r={s} color={ROUTE_COLORS.short} dashed />
-          <p className="text-sm text-muted">Calm route is {Math.round(c.m - s.m)} m longer and {Math.max(0, s.avg - c.avg).toFixed(0)} points calmer on average. Route score = SenseTwin Score averaged over the time you spend on each part of the walk (crowded halls are slower, so they count for longer). Higher is calmer.</p>
+          <p className="text-sm text-muted">Calm route is {Math.round(c.m - s.m)} m longer and {Math.max(0, s.avg - c.avg).toFixed(0)} points calmer on average. Route score = SenseTwin Score averaged over the time you spend on each part of the walk (crowded halls are slower, so they count for longer). Lower is calmer.</p>
           {route.onlyWay && <p className="text-sm bg-accent-soft p-2">There's no way around a hallway you blocked: it's the only hallway connecting these rooms, so the route still uses it.</p>}
           {c.passed.length > 0 && <p className="text-sm bg-accent-soft p-2">Last resort: this trip passes through {c.passed.join(", ")}: the map shows no hallway door for one of these rooms. If that's wrong, fix the doorway in “Edit plan”.</p>}
           {route.change && <p className={`text-sm p-2 ${route.change.changed ? "bg-accent-soft" : "text-muted"}`} role="status">{route.change.text}</p>}
@@ -424,7 +427,7 @@ function RouteRow({ label, r, color, dashed }: { label: string; r: { m: number; 
     <div className="grid grid-cols-[1fr_auto] gap-x-3 text-sm items-baseline">
       <span className="flex items-center gap-2"><span aria-hidden="true" className={`inline-block w-6 ${dashed ? "border-t-2 border-dashed" : "h-1.5 "}`} style={dashed ? { borderColor: color } : { background: color }} />{label}</span>
       <span className="tabular-nums font-semibold">{Math.round(toScore(r.avg))}/100</span>
-      <span className="text-muted col-span-2 tabular-nums">{Math.round(r.m)} m · about {fmtWalk(r.sec)} · lowest spot {Math.round(toScore(r.peak))} · {Math.round(r.highPct)}% of the walking time in high-load spots <SourceTag kind="simulated" /></span>
+      <span className="text-muted col-span-2 tabular-nums">{Math.round(r.m)} m · about {fmtWalk(r.sec)} · worst spot {Math.round(toScore(r.peak))} · {Math.round(r.highPct)}% of the walking time in high-load spots <SourceTag kind="simulated" /></span>
     </div>
   );
 }

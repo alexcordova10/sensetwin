@@ -34,10 +34,13 @@ export type SavedTwin = {
   georef: Georef;
   timings: Record<string, number>;
   connectors?: Connector[]; // stairs / elevators; the same name on two floors connects them
+  // where this floor sits in the stacked 3D model, if the user placed it by hand (metres + degrees; see twin/align.ts)
+  place?: FloorPlace;
   school?: SchoolLink; // which public school this building is (optional, set on My building)
 };
 // A saved building can be linked to one NCES school, so the school page and map can offer it.
 export type SchoolLink = { id: string; name: string };
+export type FloorPlace = { ox: number; oz: number; rot: number };
 
 const SavedTwinSchema = z.object({ version: z.literal(1), id: z.string(), name: z.string(), W: z.number(), H: z.number(), planJpeg: z.string(), spacesLab: z.string(), twin: z.object({ lab: z.string() }).passthrough() }).passthrough();
 

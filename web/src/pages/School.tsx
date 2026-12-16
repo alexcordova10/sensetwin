@@ -50,7 +50,7 @@ export default function School() {
     return (
       <Page title={row.name} lead={`${row.city} · ${row.district} · ${LEVELS[row.level]} · ${row.enrollment.toLocaleString()} students`}>
         <Panel className="flex flex-col gap-4">
-          <ScoreBar label="SenseTwin Score (processing pending)" value={toScore(row.score[1])} low={toScore(row.score[2])} high={toScore(row.score[0])} source="assumption" />
+          <ScoreBar label="SenseTwin Score (processing pending)" value={toScore(row.score[1])} low={toScore(row.score[0])} high={toScore(row.score[2])} source="assumption" />
           <p className="text-muted">This state hasn't been processed yet, so the score uses enrollment and location only.</p>
         </Panel>
         <div className="mt-6"><AddYourSchoolData schoolName={row.name} /></div>
@@ -68,11 +68,11 @@ export default function School() {
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <div className="flex flex-col gap-6">
           <Panel className="flex flex-col gap-4">
-            <ScoreBar label="SenseTwin Score (building level)" value={toScore(med)} low={toScore(hi)} high={toScore(lo)} source="simulated" />
+            <ScoreBar label="SenseTwin Score (building level)" value={toScore(med)} low={toScore(lo)} high={toScore(hi)} source="simulated" />
             <ScoreMath components={d.components} score={toScore(med)} />
             {!isDefault(weights) && (() => {
               const at = (q: 0 | 1 | 2) => personalScore({ outside_noise: d.components.outside_noise[q], crowding: d.components.crowding[q], school_size: d.components.school_size[q] }, weights);
-              return <ScoreBar label="For your profile" value={toScore(at(1))} low={toScore(Math.max(at(0), at(2)))} high={toScore(Math.min(at(0), at(2)))} source="simulated" />;
+              return <ScoreBar label="For your profile" value={toScore(at(1))} low={toScore(Math.min(at(0), at(2)))} high={toScore(Math.max(at(0), at(2)))} source="simulated" />;
             })()}
             {d.fixes_help_most && (
               <p className="bg-accent-soft text-accent px-3 py-2 text-sm">
@@ -170,9 +170,9 @@ function ExplainPanel({ detail }: { detail: SchoolDetail }) {
   async function explain() {
     setState({ kind: "loading" });
     // Send only the numbers needed (no footprint geometry).
-    // The AI sees the SenseTwin Score (higher = calmer), the same number the page shows.
+    // The AI sees the SenseTwin Score (lower = calmer), the same number the page shows.
     const { footprint: _f, score, ...rest } = detail;
-    const school = { ...rest, sensetwin_score: { low: toScore(score[2]), likely: toScore(score[1]), high: toScore(score[0]), meaning: "0-100, higher = calmer" } };
+    const school = { ...rest, sensetwin_score: { low: toScore(score[0]), likely: toScore(score[1]), high: toScore(score[2]), meaning: "0-100, lower = calmer (100 = most sensory load)" } };
     const r = await callClaude<{ text: string }>("explain", { variant, school });
     if (r.kind === "ai") setState({ kind: "ai", text: r.data.text });
     else if (r.kind === "demo") setState({ kind: "plain", text: plainSummary(detail), reason: r.reason });
@@ -202,7 +202,7 @@ function ExplainPanel({ detail }: { detail: SchoolDetail }) {
 function plainSummary(d: SchoolDetail) {
   const [lo, med, hi] = d.score;
   const top = (Object.entries(d.drivers) as [keyof typeof DRIVER_LABEL, number][]).sort((a, b) => b[1] - a[1])[0][0];
-  return `${d.name} has an estimated building-level SenseTwin Score of ${Math.round(toScore(med))} out of 100, where higher is calmer (likely ${Math.round(toScore(hi))}–${Math.round(toScore(lo))}). The factor that lowers it most is ${DRIVER_LABEL[top].toLowerCase()}. It has about ${d.inputs.m2_per_student[1]} m² of building per student and ${d.enrollment.toLocaleString()} students.`;
+  return `${d.name} has an estimated building-level SenseTwin Score of ${Math.round(toScore(med))} out of 100, where lower is calmer (likely ${Math.round(toScore(lo))}–${Math.round(toScore(hi))}). The factor that lowers it most is ${DRIVER_LABEL[top].toLowerCase()}. It has about ${d.inputs.m2_per_student[1]} m² of building per student and ${d.enrollment.toLocaleString()} students.`;
 }
 
 /*
@@ -218,8 +218,8 @@ function ScoreMath({ components, score }: { components: Record<keyof typeof WEIG
   return (
     <div className="border-l-4 border-line pl-3 flex flex-col gap-2 text-sm" data-testid="score-math">
       <p className="font-semibold">How the score is calculated</p>
-      <p className="font-mono">Score = 100 − (0.35 × outside noise + 0.45 × crowding + 0.20 × school size)</p>
-      <p className="font-mono">This school: 100 − (0.35 × {n} + 0.45 × {c} + 0.20 × {z}) = 100 − {off.toFixed(0)} ≈ {score.toFixed(0)}</p>
+      <p className="font-mono">Score = 0.35 × outside noise + 0.45 × crowding + 0.20 × school size</p>
+      <p className="font-mono">This school: 0.35 × {n} + 0.45 × {c} + 0.20 × {z} ≈ {score.toFixed(0)}</p>
       <ol className="list-decimal pl-5 flex flex-col gap-0.5">
         <li><strong>Outside noise</strong>: traffic and aircraft noise at the school (BTS map), minus 20–35 dB blocked by the walls, compared with the 35 dBA classroom limit.</li>
         <li><strong>Crowding</strong>: building floor area per student, compared with a typical new school.</li>

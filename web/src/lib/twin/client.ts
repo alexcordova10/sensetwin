@@ -27,7 +27,9 @@ export function call<T>(msg: Record<string, unknown>, transfer: Transferable[] =
   });
 }
 
-export type Computed = { rooms: [number, RoomValues | null][]; cells: Float32Array; quiet: number[]; ms: number };
+// cells = load per grid cell (-1 = not a hallway spot), cellsL = dBA per hallway cell, load = average load now,
+// baseLoad = the same before any fixes / "Try it" changes (only when there are some)
+export type Computed = { rooms: [number, RoomValues | null][]; cells: Float32Array; cellsL: Float32Array; load: number; baseLoad?: number; quiet: number[]; ms: number };
 export type RouteResult = { none?: true; calm: Route; short: Route; alts: Route[]; change: { changed: boolean; diffPct: number; text: string } | null; ghost: number[] | null; onlyWay: boolean; ms: number };
 
 export const initTwin = (data: TwinData) => call<{ ms: number; cellM: number }>({ type: "init", data });

@@ -17,6 +17,7 @@ test("route, block a hallway, change time of day, 3D, watch it change", async ({
   test.skip(info.project.name === "phone", "desktop flow");
   test.setTimeout(120_000);
   await openTwin(page);
+  await page.getByRole("radio", { name: "2D" }).click(); // the route budget is measured without 3D drawing
   await page.getByRole("radio", { name: "Plan a route" }).click();
   const names = await page.locator("#room-list option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   await page.getByLabel("From").fill(names[0]);
@@ -40,7 +41,10 @@ test("route, block a hallway, change time of day, 3D, watch it change", async ({
   await expect(result).toContainText("Calm route");
 
   await page.getByRole("radio", { name: "3D" }).click();
-  await expect(page.locator('[data-rendered="true"]')).toBeAttached({ timeout: 20_000 });
+  await expect(page.getByTestId("building-3d")).toHaveAttribute("data-rendered", "true", { timeout: 20_000 });
+  await page.getByRole("radio", { name: "Passing period" }).click(); // reroute while 3D is drawing (logged, not budgeted)
+  await expect(page.getByText(/route \d+ ms/)).toBeVisible();
+  console.log("3D on:", await page.getByText(/route \d+ ms/).textContent());
   await page.getByRole("radio", { name: "2D" }).click();
 
   await page.getByRole("button", { name: "Watch it change" }).click();
@@ -51,6 +55,7 @@ test("explore: room details show load, noise, echo with ranges and sources; pane
   test.skip(info.project.name === "phone", "desktop flow");
   test.setTimeout(120_000);
   await openTwin(page);
+  await page.getByRole("radio", { name: "2D" }).click();
   const canvas = page.locator("canvas").first();
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: (160 / 1560) * box.width, y: (200 / 1125) * box.height } }); // classroom 101
@@ -58,6 +63,24 @@ test("explore: room details show load, noise, echo with ranges and sources; pane
   await expect(page.getByText(/Echo \(RT60\)/)).toBeVisible();
   await expect(page.getByText("classroom target 0.6 s")).toBeVisible();
   const echoBefore = await page.getByText(/likely [\d.]+–[\d.]+ s/).first().textContent();
-  await page.getByText("Add acoustic wall panels here").click();
+  await page.getByRole("button", { name: "Add acoustic wall panels" }).click();
   await expect(page.getByText(/likely [\d.]+–[\d.]+ s/).first()).not.toHaveText(echoBefore!);
+});
+
+test("opens in 3D with sound flow; Try it changes the building live", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await openTwin(page);
+  const b3 = page.getByTestId("building-3d");
+  await expect(b3).toHaveAttribute("data-rendered", "true", { timeout: 20_000 });
+  await expect(page.getByRole("radio", { name: "3D" })).toHaveAttribute("aria-checked", "true");
+  await expect(b3.getByLabel("Sound flow")).toBeChecked();
+  const score = page.getByTestId("try-it-score");
+  await expect(score).toContainText(/Building score now \d+\/100/);
+  await page.getByRole("button", { name: "Busier hallways (1.5× people)" }).click();
+  await expect(score).toContainText(/before your changes \d+\/100/);
+  const [now, before] = (await score.textContent())!.match(/(\d+)\/100/g)!.map((x) => parseInt(x));
+  expect(now).toBeGreaterThanOrEqual(before); // busier = more overwhelming = higher score (0 = calmest)
+  await page.getByRole("button", { name: "Undo all changes" }).click();
+  await expect(score).not.toContainText("before your changes");
+  if (info.project.name !== "phone") await page.screenshot({ path: "test-results/twin-3d.png" });
 });

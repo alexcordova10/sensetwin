@@ -23,6 +23,8 @@ function clapWav(rt60 = 1.2, sr = 48000, seconds = 4): Buffer {
 }
 
 async function clickPlan(page: Page, x: number, y: number) {
+  const two = page.getByTestId("twin-view").getByRole("radio", { name: "2D" });
+  if ((await two.getAttribute("aria-checked")) !== "true") await two.click(); // the plan opens in 3D
   const c = page.locator("canvas").first();
   const b = (await c.boundingBox())!;
   await c.click({ position: { x: (x / 1560) * b.width, y: (y / 1125) * b.height } });

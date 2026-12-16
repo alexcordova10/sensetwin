@@ -30,6 +30,7 @@ test("route between floors through a staircase marked on both", async ({ page },
     await page.getByRole("tab", { name: fl, exact: true }).click();
     await expect(page.getByLabel("Floor", { exact: true })).toHaveValue(fl.slice(-1), { timeout: 30_000 }); // that floor has loaded
     await expect(page.getByTestId("twin-view")).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("twin-view").getByRole("radio", { name: "2D" }).click();
     await page.getByRole("radio", { name: "Stairs & elevators" }).click();
     await clickAt(page, page.getByTestId("twin-view").locator("canvas").first(), 600, 365); // central hallway
     await page.getByTestId("stairs-panel").getByLabel("Name").fill("Main stair");
@@ -38,6 +39,13 @@ test("route between floors through a staircase marked on both", async ({ page },
   }
 
   await page.getByRole("tab", { name: "All floors" }).click();
+  // opens on the stacked 3D model: every floor, each can be made see-through or hidden; sound flow on
+  const b3 = page.getByTestId("building-3d");
+  await expect(b3).toHaveAttribute("data-rendered", "true", { timeout: 30_000 });
+  await b3.getByRole("radiogroup", { name: "Floor 2" }).getByRole("radio", { name: "See-through" }).click();
+  await expect(b3.getByRole("radiogroup", { name: "Floor 2" }).getByRole("radio", { name: "See-through" })).toHaveAttribute("aria-checked", "true");
+  await expect(b3.getByLabel("Sound flow")).toBeChecked();
+  await page.getByTestId("building-view").getByRole("radio", { name: "2D" }).click();
   const f1 = page.getByTestId("floor-1").locator("canvas"), f2 = page.getByTestId("floor-2").locator("canvas");
   await expect(f1).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);

@@ -9,7 +9,7 @@ import { LoadLegend, Panel, SourceTag } from "../components/ui";
 import { toScore } from "../lib/score";
 import { LEVELS, loadSearch, loadStates, searchSchools, stateOf, STATE_NAMES, type SearchRow, type StatesSummary } from "../lib/schools";
 import { loadHomeSchool, saveHomeSchool, type HomeSchool } from "../lib/userdata";
-import { twinsForSchool, type Entry } from "../lib/twinstore";
+import { listTwins, twinsForSchool, type Entry } from "../lib/twinstore";
 
 // Home = the national map. Search a school, or click a dot, to see its estimate and open its profile.
 export default function Home() {
@@ -32,6 +32,18 @@ export default function Home() {
     loadHomeSchool().then(async (h) => {
       if (!h) return;
       setHome(h);
+      // Your school has your building: open straight on it (once per visit, so "Schools" still shows this map).
+      // Plans saved before linking existed count as your school's too.
+      if (!sessionStorage.getItem("st-opened-building")) {
+        const linked = await twinsForSchool(h.id).catch(() => []);
+        const mine = linked.length ? linked : (await listTwins().catch(() => [])).filter((t) => !t.school);
+        if (mine.length) {
+          sessionStorage.setItem("st-opened-building", "1");
+          const first = [...mine].sort((x, y) => parseFloat(x.floor) - parseFloat(y.floor))[0];
+          navigate("/twin", { replace: true, state: { open: first.id } });
+          return;
+        }
+      }
       const st = stateOf(h.id);
       if (!st) return;
       setState(st);
@@ -110,7 +122,7 @@ export default function Home() {
         <div>
           <h1 className="font-display text-[1.75rem] md:text-[2rem] leading-tight">How loud, echoey and crowded is a school?</h1>
           <p className="mt-3 text-muted">
-            A 0–100 score for every U.S. public school (100 = calmest), from public data.
+            A 0–100 score for every U.S. public school (0 = calmest, 100 = most overwhelming), from public data.
           </p>
         </div>
 
@@ -183,7 +195,7 @@ export default function Home() {
               <span className="text-muted">/100 SenseTwin Score</span>
             </div>
             <p className="text-sm text-muted">
-              Range {Math.round(toScore(selected.hi))}–{Math.round(toScore(selected.lo))}. Higher is calmer.
+              Range {Math.round(toScore(selected.lo))}–{Math.round(toScore(selected.hi))}. Lower is calmer.
             </p>
             <div className="flex gap-2 flex-wrap"><SourceTag kind="simulated" /><SourceTag kind="public" /></div>
             <Link to={`/school/${selected.id}`} className="inline-flex items-center justify-center min-h-11 px-4 bg-accent text-on-accent font-semibold no-underline hover:bg-accent-hover">
@@ -218,7 +230,7 @@ export default function Home() {
           </ul>
           <div className="mt-3 text-sm flex flex-col gap-1" data-testid="home-score-math">
             <p className="font-semibold">How the score is calculated</p>
-            <p className="font-mono text-[0.8rem]">100 − (0.35 × outside noise + 0.45 × crowding + 0.20 × school size)</p>
+            <p className="font-mono text-[0.8rem]">0.35 × outside noise + 0.45 × crowding + 0.20 × school size</p>
             <p className="text-muted">Each part is 0–100 (100 = worst): traffic and aircraft noise through the walls, floor area per student, and enrollment. Uncertain inputs are drawn 500 times; the score is the middle result.</p>
           </div>
         </Panel>
@@ -227,7 +239,7 @@ export default function Home() {
           <Panel>
             <h2 className="font-semibold mb-2">{STATE_NAMES[state]}</h2>
             <p className="text-sm">
-              {st.schools.toLocaleString()} schools. {st.processed ? <>Typical score {Math.round(toScore(st.median))} (most {Math.round(toScore(st.p90))}–{Math.round(toScore(st.p10))}). {st.fixes_help_most} are where fixes could help most.</> : "Processing pending."}
+              {st.schools.toLocaleString()} schools. {st.processed ? <>Typical score {Math.round(toScore(st.median))} (most {Math.round(toScore(st.p10))}–{Math.round(toScore(st.p90))}). {st.fixes_help_most} are where fixes could help most.</> : "Processing pending."}
             </p>
           </Panel>
         )}

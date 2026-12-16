@@ -4,17 +4,18 @@
   Carlo draws are computed once per twin), recomputes the building when conditions change, and answers routes.
   Messages in:
     init     { data: TwinData }
-    compute  { period, weights, fixes, readings, cellReadings }   -> room values + per-cell load (Float32Array)
+    compute  { period, weights, fixes, readings, cellReadings }   -> room values + per-cell load and dBA + average load
     route    { from, to, via, K, spots, avoid, period, prevKey? } -> calm + shortest + alternatives + change note
     quiet    {}                                                    -> quietest reachable rooms
     watch    { weights }                                           -> the trip that changes most across period/profile
   Whole building (all floors, for the combined view and routes between floors):
     floorsInit    { floors: [{ id, floor, data, connectors }] }
-    floorsCompute { period, weights, readings: { [floorId]: { readings, cellReadings } } } -> per floor values + cells
+    floorsCompute { period, weights, readings: { [floorId]: { readings, cellReadings } }, fixes?: { [floorId]: Fixes } }
+                  -> per floor values + cells (load) + cellsL (dBA) + load / baseLoad (before "Try it" changes)
     floorsRoute   { from: { id, i }, to: { id, i }, K, period, elevator, avoid, spots: { [floorId]: Spot[] } } -> calm, short, options
     floorsBlockRadius { floorId, cell }                                  -> how wide "block this hallway" should be there
 */
-import { DEFAULT_WEIGHTS, PERIOD_LABEL, TwinModel, type Fixes, type Period, type Spot, type TwinData, type Weights, type RoomReading, type CellReading } from "../lib/twin/model";
+import { DEFAULT_WEIGHTS, PERIOD_LABEL, TwinModel, hasChanges, NO_FIXES, type Fixes, type Period, type Spot, type TwinData, type Weights, type RoomReading, type CellReading } from "../lib/twin/model";
 import { explainChange, Router, type AvoidGroup, type ChangeContext, type Route } from "../lib/twin/routing";
 import { twinFixes } from "../lib/fixes";
 import { connectorCell, planBetweenFloors, type Connector, type Floor, type FloorTrip } from "../lib/twin/floors";
@@ -62,10 +63,17 @@ self.onmessage = (e: MessageEvent) => {
       const transfer: Transferable[] = [];
       for (const F of floors.values()) {
         const rd = (m.readings ?? {})[F.id] ?? {};
-        F.tm.compute(m.period, m.weights, undefined, rd.readings ?? {}, rd.cellReadings ?? []);
-        const cells = F.tm.cellSLI.slice();
-        transfer.push(cells.buffer);
-        out.push({ id: F.id, rooms: F.tm.d.rooms.map((r) => [r.i, F.tm.roomVals[r.i]] as const), cells });
+        const fx = ((m.fixes ?? {})[F.id] ?? undefined) as Fixes | undefined;
+        // with "Try it" changes, first the building as it is (for "before your changes"), then with them
+        let baseLoad: number | undefined;
+        if (hasChanges(fx)) {
+          F.tm.compute(m.period, m.weights, NO_FIXES, rd.readings ?? {}, rd.cellReadings ?? []);
+          baseLoad = F.tm.currentLoad();
+        }
+        F.tm.compute(m.period, m.weights, fx, rd.readings ?? {}, rd.cellReadings ?? []);
+        const cells = F.tm.cellSLI.slice(), cellsL = F.tm.cellL.slice();
+        transfer.push(cells.buffer, cellsL.buffer);
+        out.push({ id: F.id, rooms: F.tm.d.rooms.map((r) => [r.i, F.tm.roomVals[r.i]] as const), cells, cellsL, load: F.tm.currentLoad(), baseLoad });
       }
       post({ id: m.id, type: "floorsComputed", floors: out }, transfer);
     } else if (m.type === "floorsRoute") {
@@ -95,10 +103,15 @@ self.onmessage = (e: MessageEvent) => {
     } else if (m.type === "compute") {
       const t0 = performance.now();
       cond = { period: m.period, weights: m.weights, fixes: m.fixes, readings: m.readings, cellReadings: m.cellReadings };
+      let baseLoad: number | undefined;
+      if (hasChanges(m.fixes)) {
+        tm.compute(m.period, m.weights, NO_FIXES, m.readings as Record<string, RoomReading>, m.cellReadings as CellReading[]);
+        baseLoad = tm.currentLoad();
+      }
       tm.compute(m.period, m.weights, m.fixes as Fixes, m.readings as Record<string, RoomReading>, m.cellReadings as CellReading[]);
-      const cells = tm.cellSLI.slice();
+      const cells = tm.cellSLI.slice(), cellsL = tm.cellL.slice();
       const rooms = tm.d.rooms.map((r) => [r.i, tm!.roomVals[r.i]] as const);
-      post({ id: m.id, type: "computed", rooms, cells, quiet: tm.quietRooms(5).map((r) => r.i), ms: Math.round(performance.now() - t0) }, [cells.buffer]);
+      post({ id: m.id, type: "computed", rooms, cells, cellsL, load: tm.currentLoad(), baseLoad, quiet: tm.quietRooms(5).map((r) => r.i), ms: Math.round(performance.now() - t0) }, [cells.buffer, cellsL.buffer]);
     } else if (m.type === "route") {
       const t0 = performance.now();
       const from = tm.byI[m.from], to = tm.byI[m.to], via = m.via ? tm.byI[m.via] : null;

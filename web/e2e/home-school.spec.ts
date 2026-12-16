@@ -11,7 +11,7 @@ test("location finds nearby schools; selected school gets a popup; default schoo
   await context.setGeolocation({ latitude: TJ.lat + 0.001, longitude: TJ.lon + 0.001 });
   await page.goto("/");
   await expect(page.locator('[data-schools-rendered="true"]')).toBeAttached({ timeout: 20_000 });
-  await expect(page.getByTestId("home-score-math")).toContainText("100 − (0.35 × outside noise + 0.45 × crowding + 0.20 × school size)");
+  await expect(page.getByTestId("home-score-math")).toContainText("0.35 × outside noise + 0.45 × crowding + 0.20 × school size");
 
   await page.getByRole("button", { name: "Use my location" }).click();
   const near = page.getByTestId("nearby");
@@ -44,7 +44,21 @@ test("a building uploaded from a school page is linked to that school", async ({
   await expect(page.getByText(/Saved to your account/)).toBeVisible({ timeout: 30_000 });
 
   await page.goto(`/school/${TJ.id}`);
+  // the school already has your plan: no upload prompt, the main button opens it
   await expect(page.getByTestId("my-buildings-for-school")).toContainText("floor 1");
-  await page.getByTestId("my-buildings-for-school").getByRole("link", { name: "floor 1" }).click();
+  await expect(page.getByRole("link", { name: "Add your building" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Open your building" }).click();
   await expect(page.getByTestId("twin-view")).toBeVisible({ timeout: 20_000 });
+});
+
+// The selected school gets a visible ring on the map (the highlight layers exist and match exactly that school).
+test("picking a school from search draws a ring around it", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('[data-schools-rendered="true"]')).toBeAttached({ timeout: 20_000 });
+  await page.getByPlaceholder("Name, city or district").fill("Thomas Jefferson High for Science");
+  await page.locator("main li button").first().click();
+  await expect(page.locator(".maplibregl-popup")).toContainText(TJ.name, { timeout: 20_000 });
+  await expect(page.locator("[data-selected-drawn]")).not.toHaveAttribute("data-selected-drawn", "0", { timeout: 20_000 });
+  await expect(page.locator("[data-selected-drawn]")).toHaveAttribute("data-selected-drawn", /^[1-9]/);
+  await page.screenshot({ path: "test-results/home-ring.png" });
 });

@@ -26,8 +26,14 @@ export const DOOR = 65535;
 
 export type TwinRoom = { i: number; id: number; name: string; type: string; area_m2: number; perim_m: number; cx: number; cy: number; reachable?: boolean; guessed_door?: boolean; via?: boolean; polygon?: [number, number][] };
 export type TwinData = { grid: Uint16Array; disp: Uint16Array; width: Uint8Array; w: number; h: number; f: number; scale: number; rooms: TwinRoom[] };
-export type Fixes = { panels: number[]; stagger: boolean; lunchSplit: boolean; ceilingTiles?: boolean };
+export type Fixes = {
+  panels: number[]; stagger: boolean; lunchSplit: boolean; ceilingTiles?: boolean;
+  // "Try it" changes that make things worse (to watch the twin react): rooms made louder / fuller, busier hallways
+  louder?: number[]; fuller?: number[]; busyHalls?: boolean;
+};
 export const NO_FIXES: Fixes = { panels: [], stagger: false, lunchSplit: false, ceilingTiles: false };
+// Has anything been changed (a fix or a "Try it" change)?
+export const hasChanges = (f?: Fixes) => Boolean(f && (f.panels.length || f.stagger || f.lunchSplit || f.ceilingTiles || f.louder?.length || f.fuller?.length || f.busyHalls));
 export type Spot = { id: string; x: number; y: number; kind: "quiet" | "loud" | "locker" | "note" | "avoid"; period: -1 | Period; time?: string; label: string; r?: number };
 export type RoomReading = { L?: number; RT?: number }; // user's own phone reading for a room + period
 export type CellReading = { x: number; y: number; period: Period; L: number };
@@ -79,6 +85,7 @@ export class TwinModel {
   readonly traffic: { passing: Float32Array; lunch: Float32Array; medP: number; medL: number };
   readonly sources: { i: number; group: string; dist: Uint16Array }[];
   private draws = new Map<number, Draw[]>();
+  private extraDist = new Map<number, Uint16Array>();
   private rtTypical = new Map<string, number>();
   // per-cell outputs for the current conditions
   cellL: Float32Array; cellRT: Float32Array; cellDen: Float32Array; cellSLI: Float32Array; cellRank: Float32Array;
@@ -159,6 +166,16 @@ export class TwinModel {
     if (fixes.stagger && HALLWAY_TYPES.has(r.type) && p === 1) {
       occ *= 0.6;
       dL -= 2;
+    }
+    // Try it: twice the people (about +3 dB: doubling the talkers doubles the sound energy), or a louder activity
+    if (fixes.fuller?.includes(r.i)) {
+      occ *= 2;
+      dL += 3;
+    }
+    if (fixes.louder?.includes(r.i)) dL += 10;
+    if (fixes.busyHalls && HALLWAY_TYPES.has(r.type)) {
+      occ *= 1.5;
+      dL += 2;
     }
     const extra = fixes.panels.includes(r.i) ? 0.25 * A * dr.panel : 0; // wall panels ≈ 25% of floor area
     // better ceiling tiles in classrooms/labs: ceiling absorption at the top of the acoustic-tile range
@@ -321,7 +338,10 @@ export class TwinModel {
     const { grid, width, f } = this.d;
     for (const r of this.d.rooms) this.roomVals[r.i] = this.roomValues(r, p, w, fixes, readings[`${r.id}_${p}`]);
     const src: { d: Uint16Array; L: number; crowd: boolean }[] = [];
-    for (const s of this.sources) {
+    // rooms made louder in "Try it" leak into the hallways too (their walking distances are found once, then kept)
+    const extraSrc = (fixes.louder ?? []).filter((i) => this.byI[i] && !HALLWAY_TYPES.has(this.byI[i].type) && !this.sources.some((s) => s.i === i));
+    for (const i of extraSrc) if (!this.extraDist.has(i)) this.extraDist.set(i, this.bfsFrom(i));
+    for (const s of [...this.sources, ...extraSrc.map((i) => ({ i, group: "louder", dist: this.extraDist.get(i)! }))]) {
       const v = this.roomVals[s.i];
       if (v && v.L >= 60) src.push({ d: s.dist, L: v.L, crowd: (s.group === "cafeteria" && p === 2) || (s.group === "gym" && p === 1) });
     }
@@ -396,15 +416,20 @@ export class TwinModel {
     const per: number[] = [];
     for (const p of [0, 1, 2] as Period[]) {
       this.compute(p, w, fixes, readings, cellReadings);
-      let sR = 0, nR = 0, sC = 0, nC = 0;
-      for (const r of this.d.rooms) {
-        const v = this.roomVals[r.i];
-        if (v && !HALLWAY_TYPES.has(r.type)) (sR += v.SLI), nR++;
-      }
-      for (let k = 0; k < this.N; k++) if (this.cellSLI[k] >= 0) (sC += this.cellSLI[k]), nC++;
-      per.push(((nR ? sR / nR : 0) + (nC ? sC / nC : 0)) / (nR && nC ? 2 : 1));
+      per.push(this.currentLoad());
     }
     return { score: per.reduce((a, b) => a + b, 0) / 3, perPeriod: per };
+  }
+
+  // Average Sensory Load for the conditions of the last compute(): rooms and hallway spots count half each.
+  currentLoad(): number {
+    let sR = 0, nR = 0, sC = 0, nC = 0;
+    for (const r of this.d.rooms) {
+      const v = this.roomVals[r.i];
+      if (v && !HALLWAY_TYPES.has(r.type)) (sR += v.SLI), nR++;
+    }
+    for (let k = 0; k < this.N; k++) if (this.cellSLI[k] >= 0) (sC += this.cellSLI[k]), nC++;
+    return ((nR ? sR / nR : 0) + (nC ? sC / nC : 0)) / (nR && nC ? 2 : 1);
   }
 
   // Quiet spots: lowest-load reachable rooms where a student could reasonably go.

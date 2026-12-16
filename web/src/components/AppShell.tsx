@@ -54,11 +54,6 @@ export default function AppShell() {
             <Link to="/" className="flex items-baseline gap-2 no-underline text-ink" aria-label="SenseTwin home">
               <Wordmark />
             </Link>
-            {config?.demo && (
-              <span className="font-mono text-[0.75rem] px-2 py-1 bg-accent-soft text-accent" title="AI features show saved example answers right now.">
-                demo mode
-              </span>
-            )}
             <nav aria-label="Main" className="hidden md:flex items-center gap-1 ml-auto">
               {[...PRIMARY, ...SECONDARY.slice(0, 3)].map((n) => (
                 <NavLink

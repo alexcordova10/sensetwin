@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import * as Slider from "@radix-ui/react-slider";
 import TwinCanvas, { type Marker, type Paths } from "./TwinCanvas";
+import TryIt from "./TryIt";
+import type { Floor3D, Place, StairLink } from "./Building3D";
+const Building3D = lazy(() => import("./Building3D")); // three.js loads only when shown
 import { Button, Panel, SourceTag } from "../ui";
 import { call } from "../../lib/twin/client";
 import { dataUrlToImageData, loadTwin, unpackNetwork } from "../../lib/twinstore";
@@ -8,7 +11,7 @@ import { loadUserData, modelReadings, saveUserData } from "../../lib/userdata";
 import { fmtWalk, toScore } from "../../lib/score";
 import { level, type Connector, type FloorTrip } from "../../lib/twin/floors";
 import type { AvoidGroup } from "../../lib/twin/routing";
-import { PERIOD_LABEL, type Period, type RoomValues, type Spot, type TwinData, type TwinRoom } from "../../lib/twin/model";
+import { hasChanges, NO_FIXES, PERIOD_LABEL, type Fixes, type Period, type RoomValues, type Spot, type TwinData, type TwinRoom } from "../../lib/twin/model";
 import { useProfile } from "../../store/profile";
 
 /*
@@ -23,10 +26,10 @@ import { useProfile } from "../../store/profile";
 
 type FloorView = {
   id: string; floor: string; plan: ImageData; W: number; H: number; lab: Int32Array; box: { x0: number; y0: number; x1: number; y1: number };
-  grid: Uint16Array; gw: number; f: number; rooms: TwinRoom[]; connectors: Connector[];
+  grid: Uint16Array; gw: number; gh: number; f: number; scale: number; rooms: TwinRoom[]; connectors: Connector[]; place: Place | null;
 };
 type End = { id: string; i: number };
-type Computed = { id: string; rooms: [number, RoomValues | null][]; cells: Float32Array };
+type Computed = { id: string; rooms: [number, RoomValues | null][]; cells: Float32Array; cellsL: Float32Array; load: number; baseLoad?: number };
 type Trip = { calm: FloorTrip; short: FloorTrip; options: FloorTrip[] };
 const NO_SPOTS: never[] = [];
 const AVOID: { key: AvoidGroup; label: string }[] = [
@@ -35,13 +38,13 @@ const AVOID: { key: AvoidGroup; label: string }[] = [
 
 export type FloorsRouteRequest = { from: End; to: End; period: Period };
 
-export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids: string[]; name: string; onOpenFloor: (id: string) => void; initial?: FloorsRouteRequest | null }) {
+export default function BuildingView({ ids, name, onOpenFloor, initial, onPlace }: { ids: string[]; name: string; onOpenFloor: (id: string) => void; initial?: FloorsRouteRequest | null; onPlace?: (id: string, place: Place | null) => void }) {
   const weights = useProfile((s) => s.profile.weights);
   const [floors, setFloors] = useState<FloorView[] | null>(null);
   const [comp, setComp] = useState<Map<string, Computed>>(new Map());
   const [stairCells, setStairCells] = useState<Map<string, (Connector & { cell: number })[]>>(new Map());
   const [period, setPeriod] = useState<Period>(initial?.period ?? 1);
-  const [mode, setMode] = useState<"explore" | "route">("route");
+  const [mode, setMode] = useState<"explore" | "route" | "try">("route");
   const [from, setFrom] = useState<End | null>(initial?.from ?? null);
   const [to, setTo] = useState<End | null>(initial?.to ?? null);
   const [K, setK] = useState(12);
@@ -52,6 +55,11 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
   const [busy, setBusy] = useState(false);
   const [spots, setSpots] = useState<Record<string, Spot[]>>({}); // your spots per floor (incl. blocked hallways)
   const [info, setInfo] = useState<{ id: string; i: number; hall: boolean } | null>(null); // Explore selection
+  const [view, setView] = useState<"3d" | "2d">("3d"); // the stacked 3D model with sound flow first
+  // "Try it" changes: room changes are per floor; whole-building ones (busier halls, stagger, lunch) apply to every floor
+  const [fixes, setFixes] = useState<Record<string, Fixes>>({});
+  const [whole, setWhole] = useState<Fixes>({ ...NO_FIXES });
+  const [tryRoom, setTryRoom] = useState<End | null>(null);
 
   // load every floor (and your spots on it) and hand them all to the routing worker
   useEffect(() => {
@@ -63,7 +71,7 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
         if (!t) continue;
         const n = await unpackNetwork(t);
         out.push({
-          id, floor: t.floor, plan: await dataUrlToImageData(t.planJpeg, t.W, t.H), W: t.W, H: t.H, lab: n.lab, box: buildingBox(n.lab, t.W, t.H), grid: n.grid, gw: n.w, f: n.f, rooms: n.rooms, connectors: t.connectors ?? [],
+          id, floor: t.floor, plan: await dataUrlToImageData(t.planJpeg, t.W, t.H), W: t.W, H: t.H, lab: n.lab, box: buildingBox(n.lab, t.W, t.H), grid: n.grid, gw: n.w, gh: n.h, f: n.f, scale: n.scale, rooms: n.rooms, connectors: t.connectors ?? [], place: t.place ?? null,
           data: { grid: n.grid, disp: n.disp, width: n.width, w: n.w, h: n.h, f: n.f, scale: n.scale, rooms: n.rooms },
         });
         if (!alive) return;
@@ -91,10 +99,12 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
     (async () => {
       const readings: Record<string, Awaited<ReturnType<typeof modelReadings>>> = {};
       for (const f of floors) readings[f.id] = await modelReadings(f.id);
-      const r = await call<{ floors: Computed[] }>({ type: "floorsCompute", period, weights, readings });
+      const fx: Record<string, Fixes> = {};
+      for (const f of floors) fx[f.id] = { ...(fixes[f.id] ?? NO_FIXES), busyHalls: whole.busyHalls, stagger: whole.stagger, lunchSplit: whole.lunchSplit };
+      const r = await call<{ floors: Computed[] }>({ type: "floorsCompute", period, weights, readings, fixes: fx });
       setComp(new Map(r.floors.map((c) => [c.id, c])));
     })();
-  }, [floors, period, weights]);
+  }, [floors, period, weights, fixes, whole]);
 
   // the route, whenever both ends are chosen (or a setting changes)
   useEffect(() => {
@@ -161,6 +171,10 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
   function click(f: FloorView, k: number, x: number, y: number) {
     const g = f.grid[k];
     const r = f.rooms.find((rr) => rr.i === g);
+    if (mode === "try") {
+      if (r && !["hallway", "lobby", "outdoor", "unknown"].includes(r.type)) setTryRoom({ id: f.id, i: r.i });
+      return;
+    }
     const isHall = !r || r.type === "hallway" || r.type === "lobby";
     if (mode === "explore") return setInfo(r ? { id: f.id, i: r.i, hall: isHall } : null);
     if (isHall) {
@@ -180,11 +194,52 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
     } else setTo(e);
   }
 
+  // every floor for the stacked 3D model (rebuilt only when its colors or the route change)
+  const floors3d = useMemo<Floor3D[]>(() => (floors ?? []).map((f) => {
+    const c = comp.get(f.id), v = views.get(f.id);
+    return {
+      id: f.id, floor: f.floor, scale: f.scale, grid: f.grid, gw: f.gw, gh: f.gh, f: f.f, rooms: f.rooms,
+      roomVals: new Map((c?.rooms ?? []).filter(([, x]) => x).map(([i, x]) => [i, { SLI: x!.SLI, L: x!.L }])),
+      cells: c?.cells ?? null, cellsL: c?.cellsL ?? null,
+      paths: v ? { calm: v.paths.calm, short: v.paths.short } : undefined,
+      pins: (v?.markers ?? []).filter((m) => m.big).map((m) => ({ x: m.x, y: m.y, color: m.color })),
+      selected: mode === "try" && tryRoom?.id === f.id ? tryRoom.i : mode === "explore" && info?.id === f.id ? info.i : null,
+      connectors: f.connectors, place: f.place,
+    };
+  }), [floors, comp, views, mode, tryRoom, info]);
+  // the staircase the route takes, drawn between the two floors
+  const links = useMemo<StairLink[]>(() => {
+    const calmT = trip && trip !== "none" ? trip.calm : null;
+    if (!calmT || calmT.legs.length < 2 || !floors) return [];
+    const at = (floorId: string, k: number | undefined) => {
+      const f = floors.find((x) => x.id === floorId);
+      return f && k != null ? { id: floorId, x: ((k % f.gw) + 0.5) * f.f, y: (Math.floor(k / f.gw) + 0.5) * f.f } : null;
+    };
+    const a = at(calmT.legs[0].floorId, calmT.legs[0].route.path.at(-1)), b = at(calmT.legs[1].floorId, calmT.legs[1].route.path[0]);
+    return a && b ? [{ a, b }] : [];
+  }, [trip, floors]);
+
   if (!floors) return <p className="text-muted" role="status">Loading every floor of {name}…</p>;
   const climb = shown && shown.legs.length > 1 ? shown.via : null;
   const up = shown && shown.legs.length > 1 ? level(shown.legs[1].floor) > level(shown.legs[0].floor) : false;
   const infoRoom = info ? byFloor.get(info.id)?.rooms.find((r) => r.i === info.i) : undefined;
   const infoVals = info ? (comp.get(info.id)?.rooms.find(([i]) => i === info.i)?.[1] ?? null) : null;
+  // the "Try it" panel: room changes go to that room's floor, whole-building changes to every floor
+  const tryFloor = tryRoom ? byFloor.get(tryRoom.id) : undefined;
+  const tryR = tryRoom && tryFloor ? tryFloor.rooms.find((r) => r.i === tryRoom.i) ?? null : null;
+  const combined: Fixes = { ...((tryRoom && fixes[tryRoom.id]) || NO_FIXES), busyHalls: whole.busyHalls, stagger: whole.stagger, lunchSplit: whole.lunchSplit };
+  const loads = [...comp.values()];
+  const anyChange = hasChanges(whole) || Object.values(fixes).some(hasChanges);
+  const tryPanel = (
+    <TryIt room={mode === "try" && tryR ? { ...tryR, name: `${tryR.name} (floor ${tryFloor!.floor})` } : null} fixes={combined} anyChange={anyChange}
+      load={loads.length ? loads.reduce((a, c) => a + c.load, 0) / loads.length : undefined}
+      baseLoad={loads.length ? loads.reduce((a, c) => a + (c.baseLoad ?? c.load), 0) / loads.length : undefined}
+      setFixes={(next) => {
+        setWhole({ ...NO_FIXES, busyHalls: next.busyHalls, stagger: next.stagger, lunchSplit: next.lunchSplit });
+        if (!hasChanges(next)) setFixes({});
+        else if (tryRoom) setFixes((x) => ({ ...x, [tryRoom.id]: { ...next, busyHalls: false, stagger: false, lunchSplit: false } }));
+      }} />
+  );
 
   return (
     <div className="flex flex-col gap-4" data-testid="building-view">
@@ -197,6 +252,12 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
         <div role="radiogroup" aria-label="Mode" className="flex border border-line overflow-hidden">
           <button role="radio" aria-checked={mode === "explore"} onClick={() => setMode("explore")} className={`px-3 min-h-10 ${mode === "explore" ? "bg-ink text-surface" : "bg-surface"}`}>Explore</button>
           <button role="radio" aria-checked={mode === "route"} onClick={() => setMode("route")} className={`px-3 min-h-10 ${mode === "route" ? "bg-ink text-surface" : "bg-surface"}`}>Plan a route</button>
+          <button role="radio" aria-checked={mode === "try"} onClick={() => setMode("try")} className={`px-3 min-h-10 ${mode === "try" ? "bg-ink text-surface" : "bg-surface"}`}>Try changes</button>
+        </div>
+        <div role="radiogroup" aria-label="View" className="flex border border-line overflow-hidden">
+          {(["3d", "2d"] as const).map((v) => (
+            <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)} className={`px-3 min-h-10 ${view === v ? "bg-ink text-surface" : "bg-surface"}`}>{v.toUpperCase()}</button>
+          ))}
         </div>
       </div>
 
@@ -282,12 +343,12 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
             )}
           </div>
         </Panel>
-      ) : (
+      ) : mode === "explore" ? (
         <Panel className="flex flex-col gap-1" data-testid="building-explore">
           {infoRoom && infoVals ? (
             <>
               <h2 className="font-display text-xl">{infoRoom.name} <span className="text-base text-muted">· floor {byFloor.get(info!.id)?.floor} · {infoRoom.type.replace("_", " ")}</span></h2>
-              <p>SenseTwin Score <strong className="tabular-nums">{Math.round(toScore(infoVals.SLI))}/100</strong> (likely {Math.round(toScore(infoVals.range.SLI[1]))}–{Math.round(toScore(infoVals.range.SLI[0]))}) at {PERIOD_LABEL[period].toLowerCase()} <SourceTag kind="simulated" /></p>
+              <p>SenseTwin Score <strong className="tabular-nums">{Math.round(toScore(infoVals.SLI))}/100</strong> (likely {Math.round(toScore(infoVals.range.SLI[0]))}–{Math.round(toScore(infoVals.range.SLI[1]))}) at {PERIOD_LABEL[period].toLowerCase()} <SourceTag kind="simulated" /></p>
               <p className="text-sm">Noise about <strong className="tabular-nums">{Math.round(infoVals.L)} dBA</strong> · echo <strong className="tabular-nums">{infoVals.RT.toFixed(2)} s</strong> · crowding <strong className="tabular-nums">{infoVals.den.toFixed(2)}</strong> people per m²</p>
               <button className="self-start text-sm text-accent underline" onClick={() => onOpenFloor(info!.id)}>Open floor {byFloor.get(info!.id)?.floor} on its own for sound readings, spots and fixes</button>
             </>
@@ -295,30 +356,44 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
             <p className="text-muted">Click any room or hallway, on any floor, to see its score, noise, echo and crowding for {PERIOD_LABEL[period].toLowerCase()}.</p>
           )}
         </Panel>
-      )}
+      ) : null}
 
-      <div className={`grid gap-4 ${floors.length > 1 ? "xl:grid-cols-2" : ""}`}>
-        {floors.map((f) => {
-          const v = views.get(f.id)!;
-          const sel = mode === "explore" ? (info?.id === f.id ? info.i : null) : from?.id === f.id ? from.i : to?.id === f.id ? to.i : null;
-          return (
-            <Panel key={f.id} className="flex flex-col gap-2" data-testid={`floor-${f.floor}`}>
-              <div className="flex justify-between items-baseline">
-                <h2 className="font-display text-xl">Floor {f.floor}</h2>
-                <button className="text-sm text-accent underline" onClick={() => onOpenFloor(f.id)}>Open floor {f.floor} on its own (edit, spots, readings)</button>
-              </div>
-              {/* show just the building (not the paper margins): crop to its outline, keeping clicks exact */}
-              <div className="relative w-full overflow-hidden border border-line bg-surface" style={{ aspectRatio: `${f.box.x1 - f.box.x0} / ${f.box.y1 - f.box.y0}` }}>
-                <div className="absolute" style={{ width: `${(100 * f.W) / (f.box.x1 - f.box.x0)}%`, left: `${(-100 * f.box.x0) / (f.box.x1 - f.box.x0)}%`, top: `${(-100 * f.box.y0) / (f.box.y1 - f.box.y0)}%` }}>
-                  <TwinCanvas plan={f.plan} W={f.W} H={f.H} lab={f.lab} roomI={v.roomI} roomSLI={v.roomSLI} grid={f.grid} cells={v.cells} gw={f.gw} f={f.f}
-                    paths={v.paths} spots={NO_SPOTS} markers={v.markers} lineScale={1.8} bare selected={sel} onCell={(k, x, y) => click(f, k, x, y)}
-                    label={`Floor ${f.floor} of ${name}, colored by SenseTwin Score at ${PERIOD_LABEL[period].toLowerCase()}. ${mode === "route" ? "Click rooms to plan a route between floors; click a hallway to block it." : "Click a room or hallway for details."}`} />
-                </div>
-              </div>
-            </Panel>
-          );
-        })}
-      </div>
+      {view === "3d" ? (
+        <div className="grid gap-4 lg:grid-cols-[1fr_22rem] items-start">
+          <Suspense fallback={<p className="text-muted" role="status">Loading 3D…</p>}>
+            <Building3D floors={floors3d} links={links} onPlace={onPlace && ((id, pl) => { onPlace(id, pl); setFloors((fs) => fs && fs.map((f) => (f.id === id ? { ...f, place: pl } : f))); })}
+              onPick={(id, k, x, y) => { const f = byFloor.get(id); if (f) click(f, k, x, y); }}
+              label={`3D model of all floors of ${name}, colored by SenseTwin Score at ${PERIOD_LABEL[period].toLowerCase()}, with animated sound flow. ${mode === "try" ? "Click a room to change it." : mode === "route" ? "Click rooms to plan a route between floors; click a hallway to block it." : "Click a room or hallway for details."} Details are also in the panel above.`} />
+          </Suspense>
+          {tryPanel}
+        </div>
+      ) : (
+        <>
+          {mode === "try" && tryPanel}
+          <div className={`grid gap-4 ${floors.length > 1 ? "xl:grid-cols-2" : ""}`}>
+            {floors.map((f) => {
+              const v = views.get(f.id)!;
+              const sel = mode === "explore" ? (info?.id === f.id ? info.i : null) : mode === "try" ? (tryRoom?.id === f.id ? tryRoom.i : null) : from?.id === f.id ? from.i : to?.id === f.id ? to.i : null;
+              return (
+                <Panel key={f.id} className="flex flex-col gap-2" data-testid={`floor-${f.floor}`}>
+                  <div className="flex justify-between items-baseline">
+                    <h2 className="font-display text-xl">Floor {f.floor}</h2>
+                    <button className="text-sm text-accent underline" onClick={() => onOpenFloor(f.id)}>Open floor {f.floor} on its own (edit, spots, readings)</button>
+                  </div>
+                  {/* show just the building (not the paper margins): crop to its outline, keeping clicks exact */}
+                  <div className="relative w-full overflow-hidden border border-line bg-surface" style={{ aspectRatio: `${f.box.x1 - f.box.x0} / ${f.box.y1 - f.box.y0}` }}>
+                    <div className="absolute" style={{ width: `${(100 * f.W) / (f.box.x1 - f.box.x0)}%`, left: `${(-100 * f.box.x0) / (f.box.x1 - f.box.x0)}%`, top: `${(-100 * f.box.y0) / (f.box.y1 - f.box.y0)}%` }}>
+                      <TwinCanvas plan={f.plan} W={f.W} H={f.H} lab={f.lab} roomI={v.roomI} roomSLI={v.roomSLI} grid={f.grid} cells={v.cells} gw={f.gw} f={f.f}
+                        paths={v.paths} spots={NO_SPOTS} markers={v.markers} lineScale={1.8} bare selected={sel} onCell={(k, x, y) => click(f, k, x, y)}
+                        label={`Floor ${f.floor} of ${name}, colored by SenseTwin Score at ${PERIOD_LABEL[period].toLowerCase()}. ${mode === "route" ? "Click rooms to plan a route between floors; click a hallway to block it." : mode === "try" ? "Click a room to change it." : "Click a room or hallway for details."}`} />
+                    </div>
+                  </div>
+                </Panel>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }

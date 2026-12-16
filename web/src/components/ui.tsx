@@ -109,8 +109,8 @@ export function Estimate({
   );
 }
 
-// Score value at each color boundary of the plasma scale, left (calm, 100) to right (most load, 0).
-const SCORE_TICKS = [100, 87.5, 75, 62.5, 50, 37.5, 25, 12.5, 0];
+// Score value at each color boundary of the plasma scale, left (calm, 0) to right (most load, 100).
+const SCORE_TICKS = [0, 12.5, 25, 37.5, 50, 62.5, 75, 87.5, 100];
 const tickLabel = (v: number) => String(Math.round(v));
 
 // The 8 plasma colors as a bar with the SenseTwin Score under every color boundary. Children are drawn on top
@@ -135,10 +135,10 @@ function PlasmaScale({ height = "h-3", children }: { height?: string; children?:
   );
 }
 
-// The map legend (plasma): deep purple = calm (high SenseTwin Score), bright yellow = more sensory load (low score).
+// The map legend (plasma): deep purple = calm (low SenseTwin Score), bright yellow = more sensory load (high score).
 export function LoadLegend({ className = "" }: { className?: string }) {
   return (
-    <div className={`flex flex-col gap-1 ${className}`} role="img" aria-label="Color scale: deep purple is a SenseTwin Score of 100 (calmest), bright yellow is 0 (most sensory load)">
+    <div className={`flex flex-col gap-1 ${className}`} role="img" aria-label="Color scale: deep purple is a SenseTwin Score of 0 (calmest), bright yellow is 100 (most sensory load)">
       <PlasmaScale />
       <div className="flex justify-between text-sm text-muted">
         <span>calmer</span>
@@ -149,11 +149,11 @@ export function LoadLegend({ className = "" }: { className?: string }) {
 }
 
 /*
-  The SenseTwin Score on the same color scale as the map: 100 (calm) on the left, 0 on the right.
+  The SenseTwin Score on the same color scale as the map: 0 (calm) on the left, 100 on the right.
   White band = the likely range (80% of the 500 draws); black-and-white line = the middle estimate.
 */
 export function ScoreBar({ label, value, low, high, source }: { label: string; value: number; low: number; high: number; source: SourceKind }) {
-  const pos = (score: number) => `${((100 - Math.min(Math.max(score, 0), 100)) / 100) * 100}%`;
+  const pos = (score: number) => `${Math.min(Math.max(score, 0), 100)}%`;
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3 flex-wrap">
@@ -166,7 +166,7 @@ export function ScoreBar({ label, value, low, high, source }: { label: string; v
       </div>
       <div role="img" aria-label={`${label}: about ${value.toFixed(0)} out of 100, likely between ${low.toFixed(0)} and ${high.toFixed(0)}`}>
         <PlasmaScale height="h-4">
-          <div className="absolute inset-y-0 bg-white/35 border-y-2 border-white" style={{ left: pos(high), width: `calc(${pos(low)} - ${pos(high)})` }} />
+          <div className="absolute inset-y-0 bg-white/35 border-y-2 border-white" style={{ left: pos(low), width: `calc(${pos(high)} - ${pos(low)})` }} />
           <div className="absolute -inset-y-1.5 w-[4px] bg-ink border-x border-white" style={{ left: `calc(${pos(value)} - 2px)` }} />
         </PlasmaScale>
       </div>

@@ -33,7 +33,7 @@ export default function About() {
       <div className="flex flex-col gap-6">
         <Panel>
           <h2 className="font-display text-xl mb-2">School score (every U.S. public school)</h2>
-          <p className="font-mono text-sm mb-3">Score = 100 − (0.35 × outside noise + 0.45 × crowding + 0.20 × school size)</p>
+          <p className="font-mono text-sm mb-3">Score = 0.35 × outside noise + 0.45 × crowding + 0.20 × school size</p>
           <ol className="list-decimal pl-5 flex flex-col gap-1">
             <li><strong>Outside noise</strong>: the BTS transportation noise level at the school, minus 20–35 dB for the walls and windows, compared with the 35 dBA classroom limit (S-curve).</li>
             <li><strong>Crowding</strong>: building floor area (Overture footprint × floors) per student, compared with a typical new school.</li>
@@ -124,7 +124,7 @@ function ValidationSection({ v }: { v: Validation }) {
       </div>
 
       <h3 className="font-semibold mt-5 mb-1">Which inputs matter most</h3>
-      <p className="text-sm text-muted mb-2">Change in load points when one input moves across its range (the score moves the opposite way).</p>
+      <p className="text-sm text-muted mb-2">Change in score points when one input moves across its range.</p>
       {v.E_sensitivity.length > 1 && (
         <div role="tablist" aria-label="Example school" className="flex gap-2 mb-2">
           {v.E_sensitivity.map((s, i) => <button key={s.school} role="tab" aria-selected={which === i} onClick={() => setWhich(i)} className={`px-3 min-h-10 border text-sm ${which === i ? "bg-accent text-on-accent border-accent" : "border-line"}`}>{s.school}</button>)}

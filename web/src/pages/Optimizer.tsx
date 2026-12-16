@@ -130,7 +130,7 @@ function TwinPlanner({ id, weights }: { id: string; weights: { noise: number; ec
       <Panel>
         <h2 className="font-display text-xl">{name}</h2>
         <p className="mt-1">Building score now <strong className="tabular-nums">{toScore(res.base.score).toFixed(1)}/100</strong>{chosen.length > 0 && res.key === [...chosen].sort().join(",") && <> → with your fixes <strong className="tabular-nums">{toScore(res.combo.score).toFixed(1)}/100</strong> (+{(res.base.score - res.combo.score).toFixed(1)} points)</>} <SourceTag kind="simulated" /></p>
-        <p className="text-sm text-muted">Average SenseTwin Score (higher = calmer) over rooms and hallway spots, across class time, passing period and lunch, weighted for your profile.</p>
+        <p className="text-sm text-muted">Average SenseTwin Score (lower = calmer) over rooms and hallway spots, across class time, passing period and lunch, weighted for your profile.</p>
       </Panel>
       <Panel>
         <div className="flex flex-wrap items-end gap-3 mb-3">
@@ -148,7 +148,7 @@ function TwinPlanner({ id, weights }: { id: string; weights: { noise: number; ec
                 <div className="flex-1">
                   <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{f.name}</span><span className="tabular-nums text-sm">{c.cost[1] === 0 ? "free" : `${fmtUSD(c.cost[0])}–${fmtUSD(c.cost[1])}`}</span></div>
                   <p className="text-sm text-muted">{f.effect}</p>
-                  <p className="text-sm">{c.id === "quiet_room" ? "Benefit not modeled as a score change." : <>Raises the building score by <strong className="tabular-nums">{c.benefit.toFixed(2)}</strong> points{c.cost[1] > 0 && c.benefit > 0 ? ` (${(c.benefit / (((c.cost[0] + c.cost[1]) / 2) / 1000)).toFixed(3)} points per $1k)` : ""}</>} <SourceTag kind="simulated" /></p>
+                  <p className="text-sm">{c.id === "quiet_room" ? "Benefit not modeled as a score change." : <>Lowers the building score by <strong className="tabular-nums">{c.benefit.toFixed(2)}</strong> points{c.cost[1] > 0 && c.benefit > 0 ? ` (${(c.benefit / (((c.cost[0] + c.cost[1]) / 2) / 1000)).toFixed(3)} points per $1k)` : ""}</>} <SourceTag kind="simulated" /></p>
                 </div>
               </li>
             );
@@ -191,7 +191,7 @@ function SchoolPlanner({ id, weights }: { id: string; weights: { noise: number; 
                 <div className="flex-1">
                   <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{f.name}</span><span className="tabular-nums text-sm">{c[1] === 0 ? "free" : `${fmtUSD(c[0])}–${fmtUSD(c[1])}`}</span></div>
                   <p className="text-sm text-muted">{f.effect}</p>
-                  <p className="text-sm">Raises the score by <strong className="tabular-nums">{benefit.toFixed(2)}</strong> points <SourceTag kind="simulated" /></p>
+                  <p className="text-sm">Lowers the score by <strong className="tabular-nums">{benefit.toFixed(2)}</strong> points <SourceTag kind="simulated" /></p>
                 </div>
               </li>
             );

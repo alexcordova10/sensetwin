@@ -14,7 +14,7 @@ import { fmtWalk, toScore } from "../lib/score";
 
 /*
   My day: your classes in order -> a calm route for every class change (lunch conditions when heading to the
-  cafeteria), with length, route score (SenseTwin Score averaged over the time spent on each part of the walk, higher = calmer), walking time,
+  cafeteria), with length, route score (SenseTwin Score averaged over the time spent on each part of the walk, lower = calmer), walking time,
   % of the walking time in high-load spots,
   the "leave 2-3 minutes early" comparison (an accommodation to ask about), and the nearest quiet spot.
   Works across floors: classes on different floors get a route via the calmest shared staircase.

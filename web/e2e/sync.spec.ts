@@ -21,6 +21,7 @@ test("building + spot saved on one device appear on another after signing in", a
   await a.getByLabel("Building name").fill("Synced school");
   await a.getByRole("button", { name: "Save to my account" }).click();
   await expect(a.getByText(/Saved to your account/)).toBeVisible({ timeout: 30_000 });
+  await a.getByRole("radio", { name: "2D" }).click();
   await a.getByRole("radio", { name: "My spots" }).click();
   const c = a.locator("canvas").first(), bb = (await c.boundingBox())!;
   await c.click({ position: { x: bb.width * 0.73, y: bb.height * 0.71 } });

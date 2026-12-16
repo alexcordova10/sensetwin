@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { toScore } from "../lib/score";
 import * as maplibregl from "maplibre-gl";
 type MLMap = maplibregl.Map;
 import { Protocol } from "pmtiles";
@@ -94,7 +95,7 @@ function popupContent(s: { id: string; name: string; score: number; lo: number; 
   const name = document.createElement("strong");
   name.textContent = s.name;
   const score = document.createElement("div");
-  score.textContent = `${Math.round(100 - s.score)}/100 SenseTwin Score · likely ${Math.round(100 - s.hi)}–${Math.round(100 - s.lo)}`;
+  score.textContent = `${Math.round(toScore(s.score))}/100 SenseTwin Score · likely ${Math.round(toScore(s.lo))}–${Math.round(toScore(s.hi))}`;
   const link = document.createElement("button");
   link.type = "button";
   link.textContent = "Open school profile →";
@@ -137,7 +138,11 @@ export default function SchoolMap({
   const youAreHere = useRef<maplibregl.Marker | null>(null);
   // Highlight a school (ring + white halo) and show its popup.
   const highlight = (m: MLMap, s: { id: string; name?: string; score?: number; lo?: number; hi?: number }, at: [number, number]) => {
-    for (const l of ["schools-selected", "schools-selected-halo"]) if (m.getLayer(l)) m.setFilter(l, ["==", ["get", "id"], s.id]);
+    for (const l of ["schools-selected", "schools-selected-halo"]) if (m.getLayer(l)) m.setFilter(l, ["==", ["to-string", ["get", "id"]], String(s.id)]);
+    // after the map redraws, note whether the ring is really on screen (tests check this)
+    m.once("idle", () => {
+      if (el.current) el.current.dataset.selectedDrawn = String(m.getLayer("schools-selected") ? m.queryRenderedFeatures({ layers: ["schools-selected"] }).length : 0);
+    });
     popup.current?.remove();
     if (s.name == null || s.score == null || s.lo == null || s.hi == null) return;
     popup.current = new maplibregl.Popup({ offset: 14, closeButton: true, maxWidth: "260px" })
@@ -208,14 +213,16 @@ export default function SchoolMap({
         filter: ["==", ["get", "p"], 1],
         paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 1.5, 8, 3, 12, 7], "circle-stroke-color": "#4f5a5f", "circle-stroke-width": 0.8, "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.18, 9, 0.45] },
       });
-      // selected school: white halo + dark ring, drawn on top so it's easy to spot
+      // selected school: white halo + dark ring, drawn on top so it's easy to spot. (The size must be its own zoom
+      // curve: MapLibre rejects a zoom curve nested inside math like ["+", curve, 7], which silently dropped these layers.)
+      const ringRadius: maplibregl.ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 4, 9, 8, 11, 12, 15];
       m.addLayer({
         id: "schools-selected-halo",
         type: "circle",
         source: "schools",
         "source-layer": "schools",
         filter: ["==", ["get", "id"], ""],
-        paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["+", radius, 7], "circle-stroke-color": "#ffffff", "circle-stroke-width": 7 },
+        paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ringRadius, "circle-stroke-color": "#ffffff", "circle-stroke-width": 7 },
       });
       m.addLayer({
         id: "schools-selected",
@@ -223,7 +230,7 @@ export default function SchoolMap({
         source: "schools",
         "source-layer": "schools",
         filter: ["==", ["get", "id"], ""],
-        paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["+", radius, 7], "circle-stroke-color": "#15131a", "circle-stroke-width": 3 },
+        paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ringRadius, "circle-stroke-color": "#15131a", "circle-stroke-width": 3 },
       });
       for (const layer of ["schools-done", "schools-pending"]) {
         m.on("click", layer, (e: maplibregl.MapLayerMouseEvent) => {

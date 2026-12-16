@@ -85,5 +85,5 @@ test("demo mode works with no key", async ({ page }, info) => {
   const r = await page.request.post("/api/claude", { data: { feature: "profile", payload: { text: "Echoey gyms are hard for me." } } });
   expect(await r.json()).toEqual({ demo: true, reason: "no_key" });
   await page.goto("/");
-  await expect(page.getByText("demo mode", { exact: true })).toBeVisible();
+  await expect(page.getByText("demo mode", { exact: true })).toHaveCount(0); // no header badge (team decision 2026-12-16)
 });
