@@ -140,9 +140,9 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
   return (
     <div className="flex flex-col gap-4" data-testid="building-view">
       <div className="flex flex-wrap items-center gap-3">
-        <div role="radiogroup" aria-label="Time of day" className="inline-flex border border-line">
+        <div role="radiogroup" aria-label="Time of day" className="flex border border-line overflow-hidden">
           {([0, 1, 2] as Period[]).map((p) => (
-            <button key={p} role="radio" aria-checked={period === p} onClick={() => setPeriod(p)} className={`px-3 min-h-10 ${period === p ? "bg-ink text-white" : "bg-surface"}`}>{PERIOD_LABEL[p]}</button>
+            <button key={p} role="radio" aria-checked={period === p} onClick={() => setPeriod(p)} className={`px-3 min-h-10 ${period === p ? "bg-accent text-on-accent" : "bg-surface"}`}>{PERIOD_LABEL[p]}</button>
           ))}
         </div>
         <label className={`flex items-center gap-2 text-sm ${hasElevator ? "" : "text-muted"}`} title={hasElevator ? "" : "No elevators are marked for this building yet"}>
