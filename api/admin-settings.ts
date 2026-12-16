@@ -7,10 +7,11 @@ import {
 } from "./_lib/settings.js";
 import { audit } from "./_lib/usage.js";
 import { hasPersistentStore, store } from "./_lib/store.js";
+import { legacyCount, reencryptAll } from "./_lib/migrate.js";
 
 /*
   GET  -> current settings + API key STATUS (set / last 4 / date). The key itself is never returned.
-  POST -> {action: "update" | "save_key" | "remove_key" | "clear_explain_cache", ...}
+  POST -> {action: "update" | "save_key" | "remove_key" | "clear_explain_cache" | "reencrypt", ...}
 */
 
 async function snapshot() {
@@ -20,6 +21,7 @@ async function snapshot() {
     storage: hasPersistentStore() ? "connected" : "temporary",
     choices: { models: MODEL_CHOICES, recommended: RECOMMENDED_MODELS, labels: FEATURE_LABELS },
     explainCacheCount: (await store().keys("explain:*")).length,
+    encryption: { scheme: "ML-KEM-768 + ChaCha20-Poly1305 (post-quantum)", oldRecordsLeft: await legacyCount() },
   };
 }
 
@@ -28,6 +30,7 @@ const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save_key"), key: z.string().trim().max(400) }),
   z.object({ action: z.literal("remove_key") }),
   z.object({ action: z.literal("clear_explain_cache") }),
+  z.object({ action: z.literal("reencrypt") }),
 ]);
 
 export const GET = handle(async (req) => {
@@ -63,6 +66,11 @@ export const POST = handle(async (req) => {
       await Promise.all(keys.map((k) => store().del(k)));
       await audit(req, `explain_cache_cleared:${keys.length}`);
       break;
+    }
+    case "reencrypt": {
+      const r = await reencryptAll();
+      await audit(req, `reencrypted:${r.upgraded}:failed:${r.failed}`);
+      return json({ ...(await snapshot()), reencrypted: r });
     }
   }
   return json(await snapshot());

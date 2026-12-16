@@ -28,10 +28,10 @@ SenseTwin works at two scales:
 
 ## Privacy and school safety
 
-- **Floor plans and twins are private to your account**: encrypted (AES-256-GCM) before they're saved, readable only when you're signed in, never shown to anyone else, never committed to git (up to 8 floors per account). If you choose the AI label reader, the image passes once through our server to Claude and is not kept.
+- **Floor plans and twins are private to your account**: encrypted before they're saved (post-quantum: ML-KEM-768 + ChaCha20-Poly1305), readable only when you're signed in, never shown to anyone else, never committed to git (up to 8 floors per account). If you choose the AI label reader, the image passes once through our server to Claude and is not kept.
 - **Sound** is analyzed in the browser and thrown away; only numbers are saved. Don't record conversations; follow your school's rules.
-- **Free accounts, no tracking analytics.** Personal features (your building, My day, profile, saving readings) need a free account (13+). Profile, schedule, spots, readings and calibration are saved encrypted (AES-256-GCM) to the account so they sync between devices; passwords are bcrypt-hashed and emails encrypted. Buildings (floor plans) are saved to the account encrypted the same way.
-- **The Claude API key lives only on the server**: entered on `/admin`, encrypted at rest (AES-256-GCM), never sent to the browser (only its last 4 characters are shown), never logged or committed.
+- **Free accounts, no tracking analytics.** Personal features (your building, My day, profile, saving readings) need a free account (13+). Profile, schedule, spots, readings and calibration are saved encrypted (post-quantum: ML-KEM-768 + ChaCha20-Poly1305) to the account so they sync between devices; passwords are bcrypt-hashed and emails encrypted. Buildings (floor plans) are saved to the account encrypted the same way.
+- **The Claude API key lives only on the server**: entered on `/admin`, encrypted at rest (post-quantum: ML-KEM-768 + ChaCha20-Poly1305), never sent to the browser (only its last 4 characters are shown), never logged or committed.
 
 ## Run it yourself
 

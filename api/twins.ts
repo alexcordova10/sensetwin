@@ -1,14 +1,14 @@
 import { handle, json, readJson, HttpError } from "./_lib/http.js";
 import { requireAccount, type Account } from "./_lib/accounts.js";
 import { store } from "./_lib/store.js";
-import { seal, unseal, type Sealed } from "./_lib/crypto.js";
+import { isLegacy, seal, unseal, type Sealed } from "./_lib/crypto.js";
 import { audit } from "./_lib/usage.js";
 
 /*
   Your buildings (floor plans + twins), saved to YOUR account so they open on any device where you sign in.
   - Only the signed-in owner can read or write them; nobody else, ever. They're never shown to other users,
     never logged, never committed to git.
-  - Each piece is encrypted (AES-256-GCM) before storage. Files are several MB, so they're uploaded in ~0.5 MB
+  - Each piece is encrypted (post-quantum: ML-KEM-768 + ChaCha20-Poly1305, see _lib/crypto.ts) before storage. Files are several MB, so they're uploaded in ~0.5 MB
     pieces (the database limits one value to about 1 MB).
   - Limits keep the shared database from filling up: 8 floors and 40 MB per account (the team admin: 30 floors).
     GET  /api/twins           -> list [{ id, name, floor, updatedAt }]
@@ -42,7 +42,9 @@ export const GET = handle(async (req) => {
   for (let i = 0; i < meta.chunks; i++) {
     const piece = await store().get<Sealed>(chunkKey(a, meta.id, i));
     if (!piece) throw new HttpError(500, "This building's saved file is incomplete. Save it again.");
-    file += unseal(piece);
+    const text = unseal(piece);
+    if (isLegacy(piece)) await store().set(chunkKey(a, meta.id, i), seal(text)); // old AES piece -> post-quantum
+    file += text;
   }
   return new Response(file, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 });

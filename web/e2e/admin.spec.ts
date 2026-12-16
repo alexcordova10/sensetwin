@@ -35,6 +35,9 @@ test("admin: sign in, save key (never returned), toggle a feature, sign out", as
   await page.getByLabel("Paste key").fill(FAKE_KEY);
   await page.getByRole("button", { name: "Save key" }).click();
   await expect(page.getByText("sk-ant-…LAST")).toBeVisible();
+  // The saved key is stored with post-quantum encryption, and the admin page says so.
+  await expect(page.getByTestId("encryption")).toContainText("ML-KEM-768 + ChaCha20-Poly1305 (post-quantum)");
+  await expect(page.getByTestId("encryption")).toContainText("Every stored record uses post-quantum encryption.");
   await expect(page.getByLabel("Replace key")).toHaveValue("");
 
   await page.reload();

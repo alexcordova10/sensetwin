@@ -18,17 +18,20 @@ Build order and progress: see PLAN.md.
 ### Privacy & school security
 - Floor plans and twins: private to the uploader. Browser IndexedDB + optional JSON download only.
   Never in git, never shown to others. Team decision (2026-12-12, updated): buildings are saved to the OWNER's
-  account, AES-256-GCM encrypted per ~0.5 MB piece, readable only with that account's session (api/twins.ts);
+  account, encrypted per ~0.5 MB piece, readable only with that account's session (api/twins.ts);
   8 floors / 40 MB per account; deleting an account deletes its buildings.
 - Audio: analyzed in the browser, discarded; only numbers kept. UI says: don't record conversations, follow school rules.
 - Team decision (2026-12-12): free accounts (email + password, 13+) are required for personalization (My building,
   My day, Profile, saving readings). Profile, schedule, spots, readings, calibration sync to the account, encrypted
-  (AES-256-GCM); passwords bcrypt; emails encrypted + looked up by salted hash. Buildings sync via api/twins.ts.
+  (see Encryption below); passwords bcrypt; emails encrypted + looked up by salted hash. Buildings sync via api/twins.ts.
   "Export my data", "Delete all my data" (also clears the account copy) and "Delete my account" must keep working.
 - No analytics that track individuals.
+- Encryption (team decision 2026-12-16): no AES for new data. Every stored record = ML-KEM-768 (FIPS 203) one-time
+  key + ChaCha20-Poly1305, key pair derived from SETTINGS_ENCRYPTION_KEY (api/_lib/crypto.ts). Old AES records are
+  only READ, re-encrypted on read or via /admin "Re-encrypt stored data"; delete the AES reader when /admin shows 0 left.
 
 ### Secrets
-- Claude API key lives only on the server: entered on /admin, AES-256-GCM encrypted in Vercel storage (Blob/KV via Marketplace),
+- Claude API key lives only on the server: entered on /admin, encrypted in Vercel storage (Blob/KV via Marketplace),
   never returned to the browser (show last 4 only), never logged, never committed.
 - Never ask the team to paste passwords/keys into chat. They run commands themselves or use /admin.
 - Before every push run `scripts/secret-scan.sh` on staged files (key-like strings, .env*, floor plan

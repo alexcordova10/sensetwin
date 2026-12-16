@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { cookies, HttpError, clientIp, today } from "./http.js";
 import { store } from "./store.js";
-import { hashId, seal, unseal, type Sealed } from "./crypto.js";
+import { hashId, isLegacy, seal, unseal, type Sealed } from "./crypto.js";
 import { SESSION_COOKIE as ADMIN_COOKIE, CSRF_COOKIE as ADMIN_CSRF } from "./session.js";
 
 /*
@@ -51,7 +51,10 @@ export async function verifyUser(email: string, password: string): Promise<Accou
   // Compare against a dummy hash when the email is unknown, so timing doesn't reveal which emails exist.
   const u = id ? await store().get<StoredUser>(userKey(id)) : null;
   const ok = await bcrypt.compare(password, u?.hash ?? (DUMMY_HASH ??= await bcrypt.hash("not-a-real-password", 10)));
-  return u && ok ? { id: u.id, email: normEmail(email), role: "user" } : null;
+  if (!u || !ok) return null;
+  // Saved before the post-quantum switch: re-encrypt the email now that we have it.
+  if (isLegacy(u.email)) await store().set(userKey(u.id), { ...u, email: seal(normEmail(email)) });
+  return { id: u.id, email: normEmail(email), role: "user" };
 }
 
 export async function deleteUser(id: string) {
@@ -133,7 +136,10 @@ export const loginSucceeded = (req: Request) => store().del(failKey(req));
 
 export async function readData(id: string): Promise<unknown> {
   const s = await store().get<Sealed>(dataKey(id));
-  return s ? JSON.parse(unseal(s)) : null;
+  if (!s) return null;
+  const text = unseal(s);
+  if (isLegacy(s)) await store().set(dataKey(id), seal(text)); // old AES record -> post-quantum
+  return JSON.parse(text);
 }
 export async function writeData(id: string, data: unknown) {
   const text = JSON.stringify(data);

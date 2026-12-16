@@ -31,6 +31,7 @@ type Snapshot = {
   storage: "connected" | "temporary";
   choices: { models: string[]; recommended: Record<Feature, string>; labels: Record<Feature, string> };
   explainCacheCount: number;
+  encryption?: { scheme: string; oldRecordsLeft: number };
 };
 type Usage = {
   days: { day: string; values: Record<string, number> }[];
@@ -161,6 +162,21 @@ export default function Admin() {
             <span>“Explain this school” cache: <strong className="tabular-nums">{snap.explainCacheCount}</strong> saved answers</span>
             <Button variant="quiet" onClick={() => act({ action: "clear_explain_cache" }, "Explanation cache cleared.")}>Clear cache</Button>
           </div>
+          {snap.encryption && (
+            <div className="mt-4 flex items-center justify-between gap-4" data-testid="encryption">
+              <span>
+                Encryption: <strong>{snap.encryption.scheme}</strong>
+                <span className="block text-sm text-muted">
+                  {snap.encryption.oldRecordsLeft
+                    ? `${snap.encryption.oldRecordsLeft} records still use the old AES format (they also upgrade when next opened).`
+                    : "Every stored record uses post-quantum encryption."}
+                </span>
+              </span>
+              {snap.encryption.oldRecordsLeft > 0 && (
+                <Button variant="quiet" onClick={() => act({ action: "reencrypt" }, "Stored data re-encrypted.")}>Re-encrypt stored data</Button>
+              )}
+            </div>
+          )}
         </Panel>
 
         <Panel>

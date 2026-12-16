@@ -42,7 +42,7 @@ describe("encryption", () => {
   it("round-trips a secret", () => {
     expect(unseal(seal(FAKE_KEY))).toBe(FAKE_KEY);
   });
-  it("uses a fresh IV each time", () => {
+  it("uses a fresh one-time key each time", () => {
     expect(seal(FAKE_KEY).ct).not.toBe(seal(FAKE_KEY).ct);
   });
   it("refuses tampered ciphertext", () => {

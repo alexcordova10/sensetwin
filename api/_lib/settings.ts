@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { store } from "./store.js";
-import { seal, unseal, type Sealed } from "./crypto.js";
+import { isLegacy, seal, unseal, type Sealed } from "./crypto.js";
 
 /*
   Admin-controlled settings, stored in the key-value store.
@@ -114,7 +114,9 @@ export async function readApiKey(): Promise<string | null> {
   const rec = await store().get<StoredKey>(APIKEY_KEY);
   if (!rec) return null;
   try {
-    return unseal(rec.sealed);
+    const key = unseal(rec.sealed);
+    if (isLegacy(rec.sealed)) await store().set(APIKEY_KEY, { ...rec, sealed: seal(key) }); // old AES record -> post-quantum
+    return key;
   } catch {
     return null;
   }
