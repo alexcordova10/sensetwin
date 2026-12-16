@@ -72,6 +72,7 @@ export default function Privacy() {
           <ul className="list-disc pl-5 flex flex-col gap-1">
             <li><strong>Floor plans and building twins.</strong> Detailed school layouts could help someone plan harm, so they are encrypted before they're saved to your account, readable only when you're signed in, never shown to anyone else, and never put in our code.</li>
             <li><strong>Sound readings.</strong> Recordings are analyzed in your browser and thrown away immediately; only the numbers are kept. Please don't record conversations, and follow your school's rules.</li>
+            <li><strong>Your location.</strong> “Use my location” asks your browser for your position only to center the map and list nearby schools. It never leaves your browser and isn’t saved.</li>
             <li><strong>Without an account</strong> nothing personal is saved: you can browse the school map and use the sound meter.</li>
           </ul>
         </Panel>
@@ -79,7 +80,7 @@ export default function Privacy() {
         <Panel>
           <h2 className="font-display text-xl mb-3">Your account</h2>
           <ul className="list-disc pl-5 flex flex-col gap-1">
-            <li><strong>What's saved to it:</strong> your sensory profile, bell schedule and classes, spots, sound readings (numbers only) and phone calibration, so they follow you between devices. It's encrypted on our server with post-quantum encryption (ML-KEM-768, the U.S. NIST standard, with ChaCha20-Poly1305).</li>
+            <li><strong>What's saved to it:</strong> your sensory profile, bell schedule and classes, spots, sound readings (numbers only), phone calibration and your default school, so they follow you between devices. It's encrypted on our server with post-quantum encryption (ML-KEM-768, the U.S. NIST standard, with ChaCha20-Poly1305).</li>
             <li><strong>Your buildings:</strong> floor plans and twins, encrypted the same way, so they open on any device where you sign in. Each account can save up to 8 floors.</li>
             <li><strong>Sign-in:</strong> your password is stored only as a one-way hash and your email encrypted. We never email you and never share or sell anything. You must be 13 or older.</li>
             <li><strong>Delete:</strong> “Delete my account” on the Account page erases the account and everything saved to it.</li>

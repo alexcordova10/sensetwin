@@ -34,7 +34,10 @@ export type SavedTwin = {
   georef: Georef;
   timings: Record<string, number>;
   connectors?: Connector[]; // stairs / elevators; the same name on two floors connects them
+  school?: SchoolLink; // which public school this building is (optional, set on My building)
 };
+// A saved building can be linked to one NCES school, so the school page and map can offer it.
+export type SchoolLink = { id: string; name: string };
 
 const SavedTwinSchema = z.object({ version: z.literal(1), id: z.string(), name: z.string(), W: z.number(), H: z.number(), planJpeg: z.string(), spacesLab: z.string(), twin: z.object({ lab: z.string() }).passthrough() }).passthrough();
 
@@ -62,7 +65,7 @@ export const unpackU8 = async (s: string) => new Uint8Array(await gunz(s));
 const KEY = (id: string) => `twin:${id}`;
 
 // A small index of saved buildings (name, floor, date), so listing them never opens the multi-MB files.
-type Entry = { id: string; name: string; floor: string; updatedAt: string };
+export type Entry = { id: string; name: string; floor: string; updatedAt: string; school?: SchoolLink };
 const INDEX = "twin-index";
 async function readIndex(): Promise<Entry[]> {
   const idx = await get<Entry[]>(INDEX);
@@ -82,11 +85,16 @@ export async function saveTwin(t: SavedTwin) {
   const saved = { ...t, updatedAt: new Date().toISOString() };
   await set(KEY(t.id), saved);
   const idx = (await readIndex()).filter((e) => e.id !== t.id);
-  await set(INDEX, [...idx, { id: saved.id, name: saved.name, floor: saved.floor, updatedAt: saved.updatedAt }]);
+  await set(INDEX, [...idx, { id: saved.id, name: saved.name, floor: saved.floor, updatedAt: saved.updatedAt, school: saved.school }]);
 }
 
 export async function loadTwin(id: string): Promise<SavedTwin | null> {
   return (await get<SavedTwin>(KEY(id))) ?? null;
+}
+
+// Saved buildings linked to one school (for the school page and the home map panel).
+export async function twinsForSchool(schoolId: string): Promise<Entry[]> {
+  return (await listTwins()).filter((e) => e.school?.id === schoolId);
 }
 
 export async function listTwins(): Promise<Entry[]> {

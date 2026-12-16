@@ -127,7 +127,7 @@ export default function School() {
         </div>
 
         <div className="flex flex-col gap-6">
-          <AddYourSchoolData schoolName={d.name} />
+          <AddYourSchoolData schoolName={d.name} school={{ id: d.id, name: d.name, lon: d.lon, lat: d.lat }} />
           <ExplainPanel detail={d} />
           <Panel>
             <h2 className="font-display text-xl mb-3">Where fixes could help</h2>

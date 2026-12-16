@@ -6,7 +6,7 @@ import { dirtySince, markClean, markDirty } from "../lib/syncmark";
 
 /*
   Accounts, in the browser.
-  - Personal data (profile, bell schedule, phone calibration, spots + sound readings for each building) is kept
+  - Personal data (profile, bell schedule, phone calibration, default school, spots + sound readings for each building) is kept
     in this browser AND synced to your account, so it follows you between phone and laptop.
   - Buildings (floor plans + twins) are saved encrypted to your account too, and download on any device where
     you sign in. Only you can read them.
@@ -14,7 +14,7 @@ import { dirtySince, markClean, markDirty } from "../lib/syncmark";
 */
 
 export type Account = { id: string; email: string; role: "user" | "admin" };
-type Synced = { profile?: Profile; schedule?: unknown; calibration?: number; user?: Record<string, unknown>; savedAt?: string };
+type Synced = { profile?: Profile; schedule?: unknown; calibration?: number; homeSchool?: unknown; user?: Record<string, unknown>; savedAt?: string };
 
 const readCookie = (name: string) => document.cookie.split("; ").find((c) => c.startsWith(name + "="))?.split("=")[1] ?? "";
 const csrf = (role?: string) => (role === "admin" ? readCookie("st_csrf") : readCookie("st_ucsrf")) || readCookie("st_ucsrf") || readCookie("st_csrf");
@@ -40,6 +40,7 @@ async function gather(): Promise<Synced> {
     if (key === "profile") out.profile = await get<Profile>(key);
     else if (key === "schedule") out.schedule = await get(key);
     else if (key === "calibration") out.calibration = await get<number>(key);
+    else if (key === "homeSchool") out.homeSchool = await get(key);
     else if (key.startsWith("user:")) out.user![key.slice(5)] = await get(key);
   }
   return out;
@@ -51,6 +52,7 @@ async function apply(d: Synced | null) {
   if (d.profile) await set("profile", d.profile);
   if (d.schedule) await set("schedule", d.schedule);
   if (d.calibration != null) await set("calibration", d.calibration);
+  if (d.homeSchool) await set("homeSchool", d.homeSchool);
   for (const [id, u] of Object.entries(d.user ?? {})) await set(`user:${id}`, u);
   await useProfile.getState().load();
 }
@@ -59,7 +61,7 @@ async function apply(d: Synced | null) {
 async function clearPersonal(alsoBuildings: boolean) {
   for (const k of await keys()) {
     const key = String(k);
-    if (["profile", "schedule", "calibration"].includes(key) || key.startsWith("user:") || (alsoBuildings && (key.startsWith("twin:") || key.startsWith("labels:") || key === "twin-index"))) await del(key);
+    if (["profile", "schedule", "calibration", "homeSchool"].includes(key) || key.startsWith("user:") || (alsoBuildings && (key.startsWith("twin:") || key.startsWith("labels:") || key === "twin-index"))) await del(key);
   }
   useProfile.setState({ profile: DEFAULT_PROFILE });
 }

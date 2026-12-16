@@ -4,7 +4,7 @@
   (floor plans) is also synced, encrypted, to their account (store/account.ts). "Export my data" downloads it
   all as one file; "Delete all my data" erases it here and the account's copy.
 */
-import { clear, entries, get, set } from "idb-keyval";
+import { clear, del, entries, get, set } from "idb-keyval";
 import { markDirty } from "./syncmark";
 import acoustics from "../data/acoustics.json";
 import type { Period, Spot } from "./twin/model";
@@ -58,6 +58,17 @@ export const loadCalibration = async () => {
   }
 };
 export const saveCalibration = (v: number) => (markDirty(), set("calibration", v).then(changed));
+
+// ---- default school: the home page opens on it (synced to the account like the schedule) ----
+export type HomeSchool = { id: string; name: string; lon: number; lat: number };
+export async function loadHomeSchool(): Promise<HomeSchool | null> {
+  try {
+    return (await get<HomeSchool>("homeSchool")) ?? null;
+  } catch {
+    return null;
+  }
+}
+export const saveHomeSchool = (s: HomeSchool | null) => (markDirty(), (s ? set("homeSchool", s) : del("homeSchool")).then(changed));
 
 // ---- export / delete ----
 export async function exportAll(): Promise<Blob> {

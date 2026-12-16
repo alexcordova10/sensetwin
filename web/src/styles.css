@@ -137,3 +137,8 @@ body {
 .maplibregl-popup-content {
   border-radius: 0 !important;
 }
+
+/* Map popup for the selected school, and the "you are here" dot. */
+.st-popup { display: flex; flex-direction: column; gap: 0.25rem; font-family: var(--font-sans); font-size: 0.875rem; color: #15131a; }
+.st-popup button { text-align: left; font-weight: 600; text-decoration: underline; padding: 0; background: none; border: 0; cursor: pointer; color: #15131a; }
+.st-you-are-here { width: 16px; height: 16px; border-radius: 50%; background: #1f6feb; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.35); }

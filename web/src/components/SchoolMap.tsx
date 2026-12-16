@@ -75,18 +75,52 @@ const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const FALLBACK_STYLE = "https://demotiles.maplibre.org/style.json";
 
 export type MapSelection = { id: string; name: string; score: number; lo: number; hi: number; pending: boolean };
+// name/score are optional: without them the school is highlighted but no popup is shown.
+export type FlyTarget = { lon: number; lat: number; id: string; name?: string; score?: number; lo?: number; hi?: number };
+export type Nearby = MapSelection & { lon: number; lat: number; km: number };
+
+// Straight-line distance in km between two points (haversine), for "schools near you".
+function km(a: [number, number], b: [number, number]) {
+  const r = Math.PI / 180, dLat = (b[1] - a[1]) * r, dLon = (b[0] - a[0]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+// Small popup over the selected school: name, score, range and a link to the profile. Built with text nodes
+// (never HTML strings), so a school name can't inject markup.
+function popupContent(s: { id: string; name: string; score: number; lo: number; hi: number }, open: (id: string) => void) {
+  const box = document.createElement("div");
+  box.className = "st-popup";
+  const name = document.createElement("strong");
+  name.textContent = s.name;
+  const score = document.createElement("div");
+  score.textContent = `${Math.round(100 - s.score)}/100 SenseTwin Score · likely ${Math.round(100 - s.hi)}–${Math.round(100 - s.lo)}`;
+  const link = document.createElement("button");
+  link.type = "button";
+  link.textContent = "Open school profile →";
+  link.onclick = () => open(s.id);
+  box.append(name, score, link);
+  return box;
+}
 
 export default function SchoolMap({
   center = [-78.6, 37.9],
   zoom = 6.2,
   onSelect,
   flyTo,
+  locate,
+  onNearby,
+  onOpen,
   className = "",
 }: {
   center?: [number, number];
   zoom?: number;
   onSelect: (s: MapSelection) => void;
-  flyTo?: { lon: number; lat: number; id: string } | null;
+  flyTo?: FlyTarget | null;
+  /** A location to find schools around (from "Use my location"); t makes repeated requests distinct. */
+  locate?: { lon: number; lat: number; t: number } | null;
+  onNearby?: (schools: Nearby[]) => void;
+  onOpen?: (id: string) => void;
   className?: string;
 }) {
   const el = useRef<HTMLDivElement>(null);
@@ -96,6 +130,21 @@ export default function SchoolMap({
   weightsRef.current = weights;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
+  const popup = useRef<maplibregl.Popup | null>(null);
+  const ready = useRef(false); // true once the style and school layers exist (first "load"); tiles may still be loading
+  const youAreHere = useRef<maplibregl.Marker | null>(null);
+  // Highlight a school (ring + white halo) and show its popup.
+  const highlight = (m: MLMap, s: { id: string; name?: string; score?: number; lo?: number; hi?: number }, at: [number, number]) => {
+    for (const l of ["schools-selected", "schools-selected-halo"]) if (m.getLayer(l)) m.setFilter(l, ["==", ["get", "id"], s.id]);
+    popup.current?.remove();
+    if (s.name == null || s.score == null || s.lo == null || s.hi == null) return;
+    popup.current = new maplibregl.Popup({ offset: 14, closeButton: true, maxWidth: "260px" })
+      .setLngLat(at)
+      .setDOMContent(popupContent({ id: s.id, name: s.name, score: s.score, lo: s.lo, hi: s.hi }, (id) => onOpenRef.current?.(id)))
+      .addTo(m);
+  };
 
   useEffect(() => {
     if (!el.current) return;
@@ -113,6 +162,8 @@ export default function SchoolMap({
       fadeDuration: reduceMotion ? 0 : 300,
     });
     map.current = m;
+    ready.current = false;
+    m.once("load", () => (ready.current = true));
     // Keep the map credits collapsed behind the (i) button so they don't cover the map (tap it to read them).
     m.once("load", () => {
       const a = el.current?.querySelector(".maplibregl-ctrl-attrib");
@@ -157,19 +208,29 @@ export default function SchoolMap({
         filter: ["==", ["get", "p"], 1],
         paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 1.5, 8, 3, 12, 7], "circle-stroke-color": "#4f5a5f", "circle-stroke-width": 0.8, "circle-stroke-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.18, 9, 0.45] },
       });
+      // selected school: white halo + dark ring, drawn on top so it's easy to spot
+      m.addLayer({
+        id: "schools-selected-halo",
+        type: "circle",
+        source: "schools",
+        "source-layer": "schools",
+        filter: ["==", ["get", "id"], ""],
+        paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["+", radius, 7], "circle-stroke-color": "#ffffff", "circle-stroke-width": 7 },
+      });
       m.addLayer({
         id: "schools-selected",
         type: "circle",
         source: "schools",
         "source-layer": "schools",
         filter: ["==", ["get", "id"], ""],
-        paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["+", radius, 5], "circle-stroke-color": "#15131a", "circle-stroke-width": 3 },
+        paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["+", radius, 7], "circle-stroke-color": "#15131a", "circle-stroke-width": 3 },
       });
       for (const layer of ["schools-done", "schools-pending"]) {
         m.on("click", layer, (e: maplibregl.MapLayerMouseEvent) => {
           const p = e.features?.[0]?.properties;
           if (!p) return;
-          m.setFilter("schools-selected", ["==", ["get", "id"], p.id]);
+          const at = (e.features![0].geometry as GeoJSON.Point).coordinates as [number, number];
+          highlight(m, { id: p.id, name: p.n, score: p.s, lo: p.lo, hi: p.hi }, at);
           onSelectRef.current({ id: p.id, name: p.n, score: p.s, lo: p.lo, hi: p.hi, pending: p.p === 1 });
         });
         m.on("mouseenter", layer, () => (m.getCanvas().style.cursor = "pointer"));
@@ -196,13 +257,49 @@ export default function SchoolMap({
     const m = map.current;
     if (!m || !flyTo) return;
     const go = () => {
-      if (m.getLayer("schools-selected")) m.setFilter("schools-selected", ["==", ["get", "id"], flyTo.id]);
+      highlight(m, flyTo, [flyTo.lon, flyTo.lat]);
       const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
       m[reduceMotion ? "jumpTo" : "flyTo"]({ center: [flyTo.lon, flyTo.lat], zoom: Math.max(m.getZoom(), 12) });
     };
-    if (m.isStyleLoaded()) go();
-    else m.once("idle", go);
+    // Don't wait for every tile ("idle" can take long on slow connections): the style + school layers are enough.
+    if (ready.current) go();
+    else m.once("load", go);
   }, [flyTo]);
+
+  /*
+    "Use my location": center the map there, then list the closest schools among the dots now on screen.
+    The location stays in this browser (it is never sent to our server). If too few schools are in view
+    (rural areas), zoom out once and look again.
+  */
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !locate) return;
+    const here: [number, number] = [locate.lon, locate.lat];
+    youAreHere.current?.remove();
+    const dot = document.createElement("div");
+    dot.className = "st-you-are-here";
+    dot.setAttribute("aria-label", "Your location");
+    youAreHere.current = new maplibregl.Marker({ element: dot }).setLngLat(here).addTo(m);
+    const search = (zoom: number, retry: boolean) => {
+      m.jumpTo({ center: here, zoom });
+      m.once("idle", () => {
+        const seen = new Map<string, Nearby>();
+        for (const f of m.queryRenderedFeatures({ layers: ["schools-done", "schools-pending"] })) {
+          const p = f.properties as { id: string; n: string; s: number; lo: number; hi: number; p: number };
+          if (seen.has(p.id)) continue;
+          const at = (f.geometry as GeoJSON.Point).coordinates as [number, number];
+          seen.set(p.id, { id: p.id, name: p.n, score: p.s, lo: p.lo, hi: p.hi, pending: p.p === 1, lon: at[0], lat: at[1], km: km(here, at) });
+        }
+        const near = [...seen.values()].sort((a, b) => a.km - b.km).slice(0, 5);
+        if (near.length < 3 && retry) return search(zoom - 2.5, false);
+        onNearby?.(near);
+      });
+    };
+    const go = () => search(11.5, true);
+    if (m.isStyleLoaded() && m.getLayer("schools-done")) go();
+    else m.once("idle", go);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locate]);
 
   return <div ref={el} className={className} role="region" aria-label="Map of public schools colored by estimated sensory load. Use the search box to find a school by keyboard." />;
 }

@@ -14,11 +14,12 @@ import { ROOM_TYPES } from "../lib/floorplan/labels";
 import { NONWALK } from "../lib/floorplan/network";
 import type { Corrections } from "../lib/floorplan/corrections";
 import type { LabelMap } from "../lib/floorplan/segment";
-import { dataUrlToImageData, deleteTwin, downloadJson, importJson, listTwins, loadTwin, packI32, packU16, packU8, saveTwin, unpackI32, unpackNetwork, type SavedTwin } from "../lib/twinstore";
+import { dataUrlToImageData, deleteTwin, downloadJson, importJson, listTwins, loadTwin, packI32, packU16, packU8, saveTwin, unpackI32, unpackNetwork, type SavedTwin, type SchoolLink } from "../lib/twinstore";
+import SchoolPicker from "../components/SchoolPicker";
 import { useConfig } from "../store/config";
 import TwinView from "../components/twin/TwinView";
 import type { Period, Spot, TwinData } from "../lib/twin/model";
-import { loadUserData, saveUserData, type TwinUserData } from "../lib/userdata";
+import { loadHomeSchool, loadUserData, saveUserData, type TwinUserData } from "../lib/userdata";
 
 /*
   My building: turn a photo of an evacuation map into a private digital twin.
@@ -44,7 +45,7 @@ export default function TwinPage() {
 
 function Twin() {
   const aiOn = useConfig((c) => c.config?.features.floorplan ?? true);
-  const [saved, setSaved] = useState<{ id: string; name: string; floor: string; updatedAt: string }[]>([]);
+  const [saved, setSaved] = useState<{ id: string; name: string; floor: string; updatedAt: string; school?: SchoolLink }[]>([]);
   const [image, setImage] = useState<ImageData | null>(null);
   const [corners, setCorners] = useState<[number, number][]>([]);
   const [spaces, setSpaces] = useState<SpacesResult | null>(null);
@@ -61,7 +62,7 @@ function Twin() {
   const [draft, setDraft] = useState<[number, number][]>([]);
   const [zoom, setZoom] = useState(1);
   const [showNet, setShowNet] = useState(true);
-  const [meta, setMeta] = useState({ id: "", name: "My school", floor: "1" });
+  const [meta, setMeta] = useState<{ id: string; name: string; floor: string; school?: SchoolLink }>({ id: "", name: "My school", floor: "1" });
   const [batch, setBatch] = useState<File[] | null>(null);
   // a building with 2+ floors opens on "All floors" (every floor on screen, routes between floors)
   const [allFloors, setAllFloors] = useState(true);
@@ -118,6 +119,13 @@ function Twin() {
   const [initialRoute, setInitialRoute] = useState<{ from: number; to: number; period: Period } | null>(null);
   // While the upload form is showing, load the floor plan reader in the background (see warmUpFloorPlanReader).
   const showingUpload = !image && !twin;
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const id = q.get("school"), name = q.get("schoolName");
+    if (id && name) setMeta((m) => ({ ...m, school: { id, name }, name: m.name === "My school" ? name : m.name }));
+    else loadHomeSchool().then((h) => h && setMeta((m) => (m.school ? m : { ...m, school: { id: h.id, name: h.name }, name: m.name === "My school" ? h.name : m.name })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (showingUpload) warmUpFloorPlanReader();
   }, [showingUpload]);
@@ -262,13 +270,28 @@ function Twin() {
 
   async function save() {
     if (!twin || !spaces || !plan || !labels) return;
-    const t = { ...(await packTwin({ id: meta.id || crypto.randomUUID(), name: meta.name, floor: meta.floor, plan, spaces, labels, corr, aiLabels, twin, timings })), connectors };
+    const t = { ...(await packTwin({ id: meta.id || crypto.randomUUID(), name: meta.name, floor: meta.floor, school: meta.school, plan, spaces, labels, corr, aiLabels, twin, timings })), connectors };
     await saveTwin(t);
     setMeta((m) => ({ ...m, id: t.id }));
     setSaved(await listTwins());
     setMessage("Saving to your account…");
     syncAdmin([t.id]);
     return t;
+  }
+
+  // Link this building (every saved floor with the same name) to a school, and save that to your account.
+  async function linkSchool(school: SchoolLink | undefined) {
+    setMeta((m) => ({ ...m, school }));
+    const ids = saved.filter((s) => s.name === meta.name).map((s) => s.id);
+    for (const id of ids) {
+      const t = await loadTwin(id);
+      if (!t) continue;
+      const next: SavedTwin = { ...t, school };
+      if (!school) delete next.school;
+      await saveTwin(next);
+    }
+    setSaved(await listTwins());
+    syncAdmin(ids, school ? `Linked to ${school.name}.` : "School link removed.");
   }
 
   // Save buildings (encrypted) to your account, so they open on any device where you sign in.
@@ -299,7 +322,7 @@ function Twin() {
           if (out.kind === "ai") (labs = mergeClaudeLabels(seg.provisional, out.regions, seg.regions, seg.scale)), (ai = true);
         }
         const built = await buildTwinInWorker(labs, {}, !ai);
-        const t = await packTwin({ id: crypto.randomUUID(), name: meta.name, floor, plan: planImg, spaces: seg, labels: labs, corr: {}, aiLabels: ai, twin: built.twin, timings: { ...seg.timings, ...built.timings } });
+        const t = await packTwin({ id: crypto.randomUUID(), name: meta.name, floor, school: meta.school, plan: planImg, spaces: seg, labels: labs, corr: {}, aiLabels: ai, twin: built.twin, timings: { ...seg.timings, ...built.timings } });
         await saveTwin(t);
         ids.push(t.id);
       } catch (err) {
@@ -324,7 +347,7 @@ function Twin() {
     const lab = await unpackI32(t.spacesLab);
     const net = await unpackNetwork(t);
     reset();
-    setMeta({ id: t.id, name: t.name, floor: t.floor });
+    setMeta({ id: t.id, name: t.name, floor: t.floor, school: t.school });
     setUser(await loadUserData(t.id));
     setPlan(img);
     setSpaces({ W: t.W, H: t.H, lab, regions: t.regions, scale: t.scale, provisional: t.labels, plan: img.data, timings: t.timings });
@@ -420,6 +443,7 @@ function Twin() {
                 <p className="font-semibold">{batch.length} floor plans selected</p>
                 <ol className="text-sm list-decimal pl-5">{batch.map((f, i) => <li key={f.name + i}>{f.name} → floor {floorFromName(f.name) ?? (Number(meta.floor) || 1) + i}</li>)}</ol>
                 <label className="flex flex-col text-sm">Building name<input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} className="min-h-10 px-3 border border-line bg-surface" /></label>
+                <SchoolPicker value={meta.school} onChange={(school) => setMeta((m) => ({ ...m, school }))} />
                 <p className="text-xs text-muted">Floor numbers come from the file names (e.g. “floor2.png”), otherwise the order shown. Tilted photos? Add those one at a time to straighten them first.</p>
                 <div className="flex gap-2"><Button onClick={() => readAllFloors(batch)}>Read all floors</Button><Button variant="quiet" onClick={() => setBatch(null)}>Cancel</Button></div>
               </div>
@@ -431,7 +455,7 @@ function Twin() {
               <ul className="flex flex-col gap-2">
                 {saved.map((s) => (
                   <li key={s.id} className="flex items-center gap-2">
-                    <button className="text-left text-accent underline flex-1" onClick={() => openSaved(s.id)}>{s.name}, floor {s.floor}</button>
+                    <button className="text-left text-accent underline flex-1" onClick={() => openSaved(s.id)}>{s.name}, floor {s.floor}{s.school && <span className="block text-xs text-muted no-underline">{s.school.name}</span>}</button>
                     <button className="text-sm text-muted" aria-label={`Delete ${s.name}`} onClick={async () => { if (confirm("Delete this floor from your account and this device?")) { await deleteTwin(s.id); deleteAccountTwin(s.id).catch(() => undefined); setSaved(await listTwins()); } }}>Delete</button>
                   </li>
                 ))}
@@ -456,6 +480,7 @@ function Twin() {
       <div className="flex flex-wrap items-end gap-3 -mt-4 mb-4">
         <label className="flex flex-col text-sm">Building name<input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} className="min-h-10 px-3 border border-line bg-surface" /></label>
         <label className="flex flex-col text-sm">Floor<input value={meta.floor} onChange={(e) => setMeta({ ...meta, floor: e.target.value })} className="w-20 min-h-10 px-3 border border-line bg-surface" /></label>
+        <div className="min-w-64"><SchoolPicker value={meta.school} onChange={(s) => linkSchool(s).catch(() => undefined)} /></div>
         {twin && <Button onClick={save}>Save to my account</Button>}
         {twin && <Button variant="quiet" onClick={async () => { const t = await save(); if (t) downloadJson(t); }}>Download file</Button>}
         <Button variant="quiet" onClick={() => { reset(); setImage(null); }}>Start over</Button>
@@ -684,7 +709,7 @@ async function fileToImageData(f: File): Promise<ImageData> {
 }
 
 // One saved building file (same format as "Download file").
-async function packTwin(a: { id: string; name: string; floor: string; plan: ImageData; spaces: { W: number; H: number; regions: SpacesResult["regions"]; scale: number; lab: Int32Array }; labels: LabelMap; corr: Corrections; aiLabels: boolean; twin: TwinT; timings: Record<string, number> }): Promise<SavedTwin> {
+async function packTwin(a: { id: string; name: string; floor: string; school?: SchoolLink; plan: ImageData; spaces: { W: number; H: number; regions: SpacesResult["regions"]; scale: number; lab: Int32Array }; labels: LabelMap; corr: Corrections; aiLabels: boolean; twin: TwinT; timings: Record<string, number> }): Promise<SavedTwin> {
   const c = document.createElement("canvas");
   c.width = a.plan.width;
   c.height = a.plan.height;
@@ -699,6 +724,6 @@ async function packTwin(a: { id: string; name: string; floor: string; plan: Imag
       lab: await packI32(a.twin.lab), labels: a.twin.labels, provisional: a.twin.provisional, repairs: a.twin.repairs,
       network: { ...n, grid: await packU16(n.grid), disp: await packU16(n.disp), width: await packU8(n.width) },
     },
-    georef: null, timings: a.timings,
+    georef: null, timings: a.timings, ...(a.school ? { school: a.school } : {}),
   };
 }
