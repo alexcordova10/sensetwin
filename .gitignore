@@ -38,3 +38,6 @@ lab.npy
 web/test-results/
 web/playwright-report/
 data/processed/
+
+# Generated at build time from web/vendor/opencv/opencv.js (web/scripts/opencv-wasm.mjs)
+web/vendor/opencv/opencv.wasm

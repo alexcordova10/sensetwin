@@ -27,6 +27,13 @@ while IFS= read -r f; do
   if [[ $(wc -c < "$f") -gt 52428800 ]]; then echo "BLOCKED >50MB: $f"; fail=1; continue; fi
   # 3) Key-like content (Anthropic keys, GitHub/AWS tokens, private keys).
   [[ "$f" == scripts/secret-scan.sh ]] && continue
+  # The official OpenCV.js build embeds ~16 MB of base64 WebAssembly that happens to contain "AKIA" + 16 capitals
+  # (looks like an AWS key id, but is program bytes). Skip ONLY that exact file, and only while its checksum
+  # matches the official download (web/vendor/opencv/README.md); any edit to it gets scanned again.
+  if [[ "$f" == web/vendor/opencv/opencv.js ]] && \
+     [[ $(sha256sum "$f" | cut -d' ' -f1) == efa9e76529df8bf21fd8256be99ee11add2c4ca60a76d76585d58c9cb8ea1f64 ]]; then
+    continue
+  fi
   if grep -IEn 'sk-ant-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$f" >/dev/null 2>&1; then
     echo "BLOCKED key-like content in: $f"; fail=1
   fi

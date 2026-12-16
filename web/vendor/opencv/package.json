@@ -1,0 +1,13 @@
+{
+  "name": "opencv-official",
+  "version": "5.1.0",
+  "description": "Official OpenCV.js 5.1.0 build, downloaded unchanged from https://docs.opencv.org/5.1.0/opencv.js",
+  "license": "Apache-2.0",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "browser": {
+    "fs": false,
+    "path": false,
+    "crypto": false
+  }
+}

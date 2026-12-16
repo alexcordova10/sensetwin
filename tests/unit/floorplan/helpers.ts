@@ -39,4 +39,4 @@ export function samePartition(a: Int32Array, b: Int32Array) {
 import { createRequire } from "node:module";
 import { waitForCV } from "../../../web/src/lib/floorplan/cvutil";
 const require = createRequire(import.meta.url);
-export const loadCV = () => waitForCV(require("../../../web/node_modules/@techstark/opencv-js"));
+export const loadCV = () => waitForCV(require("../../../web/vendor/opencv"));

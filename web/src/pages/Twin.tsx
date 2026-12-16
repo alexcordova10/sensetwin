@@ -5,7 +5,7 @@ import { deleteAccountTwin, pushAccountTwin, useAccount } from "../store/account
 import Page from "./Page";
 import PlanView, { TYPE_COLORS, type ViewSpace } from "../components/PlanView";
 import { AiTag, Button, EmptyState, Panel, SourceTag } from "../components/ui";
-import { buildTwinInWorker, segmentPlan, type SpacesResult } from "../lib/floorplan/client";
+import { buildTwinInWorker, segmentPlan, warmUpFloorPlanReader, type SpacesResult } from "../lib/floorplan/client";
 import { readLabels, drawOverlay, type LabelOutcome } from "../lib/floorplan/labeling";
 import { mergeClaudeLabels, type Twin as TwinT } from "../lib/floorplan/pipeline";
 import { ROOM_TYPES } from "../lib/floorplan/labels";
@@ -87,6 +87,11 @@ function Twin() {
     if (buildingsVersion) listTwins().then(setSaved).catch(() => undefined); // buildings arrived from your account
   }, [buildingsVersion]);
   const [initialRoute, setInitialRoute] = useState<{ from: number; to: number; period: Period } | null>(null);
+  // While the upload form is showing, load the floor plan reader in the background (see warmUpFloorPlanReader).
+  const showingUpload = !image && !twin;
+  useEffect(() => {
+    if (showingUpload) warmUpFloorPlanReader();
+  }, [showingUpload]);
   useEffect(() => {
     listTwins().then(setSaved).catch(() => setSaved([]));
     // "Show on map" from My day: open that building with the route

@@ -24,6 +24,15 @@ function getWorker() {
   return worker;
 }
 
+/*
+  Start the worker (and with it the ~16 MB OpenCV.js download + WebAssembly compile) in the background, so it is
+  ready by the time the user picks a photo and clicks "Read my floor plan". Called when the upload form appears.
+  Changes nothing about the results, only when the loading happens.
+*/
+export function warmUpFloorPlanReader() {
+  getWorker();
+}
+
 function call<T>(msg: Record<string, unknown>, transfer: Transferable[] = []): Promise<T> {
   const id = ++seq;
   return new Promise<T>((resolve, reject) => {

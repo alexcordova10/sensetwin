@@ -7,7 +7,8 @@
   The worker keeps the last segmentation, so "build" (after Claude's labels or an edit) never re-runs stage 1.
   Big arrays are sent back as transferable buffers (no copying).
 */
-import cvModule from "@techstark/opencv-js";
+import "./opencv-wasm"; // must come first: makes OpenCV load its WebAssembly from a separate, cacheable file
+import cvModule from "opencv-official"; // official OpenCV.js build, vendored in web/vendor/opencv
 import { waitForCV, withMats, type CV } from "../lib/floorplan/cvutil";
 import { buildTwin, findSpaces, provisionalLabels, type Spaces } from "../lib/floorplan/pipeline";
 import { flattenLighting } from "../lib/floorplan/segment";
