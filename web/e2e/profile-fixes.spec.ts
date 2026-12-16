@@ -41,7 +41,7 @@ test("fix planner: free fixes first; budget plan lowers the building score", asy
   await expect(page.getByText(/with your fixes/)).toBeVisible({ timeout: 30_000 });
   const after = Number((await page.getByText(/with your fixes/).textContent())!.match(/fixes ([\d.]+)/)![1]);
   console.log("building score", before, "->", after);
-  expect(after).toBeGreaterThan(before); // SenseTwin Score: fixes raise it
+  expect(after).toBeLessThan(before); // SenseTwin Score: lower = calmer, so fixes lower it
   await expect(page.getByText(/Costs are typical price ranges/)).toBeVisible();
 
   // building level for a Virginia school

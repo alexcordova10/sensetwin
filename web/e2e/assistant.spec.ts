@@ -27,7 +27,7 @@ test("assistant: $15k for TJHSST -> search, optimizer, answer", async ({ page })
   const opt = tr(2);
   console.log("optimizer tool result", JSON.stringify(opt).slice(0, 300));
   expect(opt.fixes.map((f: { id: string }) => f.id)).toContain("staggered_passing");
-  expect(opt.score_after).toBeGreaterThan(opt.score_before); // SenseTwin Score: higher = calmer
+  expect(opt.score_after).toBeLessThan(opt.score_before); // SenseTwin Score: lower = calmer (0 = calmest)
   expect(opt.source).toMatch(/simulated/);
   await expect(page.getByRole("link", { name: /Open Thomas Jefferson/ })).toBeVisible();
 });

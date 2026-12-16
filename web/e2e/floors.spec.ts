@@ -23,6 +23,9 @@ test("read several floors at once and switch between them", async ({ page }, inf
   const tabs = page.getByRole("tablist", { name: "Floors" });
   // a building with 2+ floors opens on "All floors": both floors on screen
   await expect(tabs.getByRole("tab", { name: "All floors" })).toHaveAttribute("aria-selected", "true");
+  // it opens on the stacked 3D model; the 2D view shows each floor side by side
+  await expect(page.getByTestId("building-3d")).toBeVisible();
+  await page.getByTestId("building-view").getByRole("radio", { name: "2D" }).click();
   await expect(page.getByTestId("floor-1")).toBeVisible();
   await expect(page.getByTestId("floor-2")).toBeVisible();
   await tabs.getByRole("tab", { name: "Floor 2" }).click();
