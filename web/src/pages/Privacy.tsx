@@ -81,7 +81,7 @@ export default function Privacy() {
           <ul className="list-disc pl-5 flex flex-col gap-1">
             <li><strong>What's saved to it:</strong> your sensory profile, bell schedule and classes, spots, sound readings (numbers only) and phone calibration, so they follow you between devices. It's encrypted on our server with post-quantum encryption (ML-KEM-768, the U.S. NIST standard, with ChaCha20-Poly1305).</li>
             <li><strong>Your buildings:</strong> floor plans and twins, encrypted the same way, so they open on any device where you sign in. Each account can save up to 8 floors.</li>
-            <li><strong>Sign-in:</strong> your password is stored only as a one-way hash and your email encrypted. We never email you and never share or sell anything. You must be 13 or older.</li>
+            <li><strong>Sign-in:</strong> your password is stored only as a one-way hash and your email encrypted. When enabled, the sign-in page loads Google’s sign-in button. If you use it, Google supplies your email and account identifier. We store a hashed identifier and encrypted email, and never receive your Google password. You must be 13 or older.</li>
             <li><strong>Delete:</strong> “Delete my account” on the Account page erases the account and everything saved to it.</li>
           </ul>
         </Panel>

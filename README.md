@@ -94,3 +94,21 @@ alexcordova10 (lead), doodlena, avnikhare3-hue. Built with Claude Code.
 ## Credits and licenses
 
 School data: NCES EDGE / CCD 2024–25 (public domain). Noise: U.S. DOT BTS National Transportation Noise Map 2022 (public domain). Buildings: Overture Maps Foundation (includes OpenStreetMap data, ODbL 1.0). Validation: NoiseCapture / Noise-Planet (ODbL 1.0), pyroomacoustics (MIT). Base map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors. AI: Claude by Anthropic.
+
+### Optional Google sign-in
+
+Create a Web application client in [Google Auth Platform](https://console.cloud.google.com/auth/clients).
+Choose an External audience and publish to production for public access. Add each exact
+origin under Authorized JavaScript origins, including the production domain and the
+forwarded HTTPS Codespace origin or http://localhost:5173 for development.
+The Google Identity Services popup returns an ID token to the page. No redirect URI
+or client secret is needed.
+
+Set VITE_GOOGLE_CLIENT_ID to the public client ID in Vercel for both the build and
+server functions and redeploy. Locally export it before starting the Vite dev server.
+Without this value the button is hidden. Never put a secret in a VITE_ variable.
+
+To test, open Create account, confirm the 13+ checkbox and continue with Google.
+Sign out and sign back in on the Sign in tab. Check that your data returns.
+Google identities use the Google subject and are separate from password accounts
+even if emails match. Existing users should keep using their original login for saved data.

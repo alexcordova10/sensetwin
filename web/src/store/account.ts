@@ -74,6 +74,7 @@ type State = {
   error: string | null;
   refresh: () => Promise<void>;
   signUp: (email: string, password: string, age13: boolean) => Promise<void>;
+  googleSignIn: (credential: string, age13: boolean) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: (alsoBuildings?: boolean) => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -99,6 +100,15 @@ function remember(a: Account | null) {
   } catch {
     /* storage blocked: fine, we just won't be instant */
   }
+}
+
+async function authenticate(body: unknown) {
+  const r = await api<{ account: Account; data: Synced | null }>("POST", body);
+  useAccount.setState({ account: r.account, loaded: true });
+  remember(r.account);
+  if (r.data) await apply(r.data);
+  else useAccount.getState().push();
+  pullAccountTwins().catch(() => undefined);
 }
 
 export const useAccount = create<State>((setState, getState) => ({
@@ -132,14 +142,8 @@ export const useAccount = create<State>((setState, getState) => ({
     getState().push(); // anything already on this device becomes part of the new account (in the background)
     listTwins().then((ts) => ts.reduce((p, t) => p.then(() => pushAccountTwin(t.id)).catch(() => undefined), Promise.resolve())).catch(() => undefined);
   },
-  signIn: async (email, password) => {
-    const r = await api<{ account: Account; data: Synced | null }>("POST", { action: "signin", email, password });
-    setState({ account: r.account, loaded: true });
-    remember(r.account);
-    if (r.data) await apply(r.data);
-    else getState().push();
-    pullAccountTwins().catch(() => undefined);
-  },
+  signIn: (email, password) => authenticate({ action: "signin", email, password }),
+  googleSignIn: (credential, age13) => authenticate({ action: "google", credential, age13 }),
   signOut: async (alsoBuildings = false) => {
     const role = getState().account?.role;
     await getState().push().catch(() => undefined);

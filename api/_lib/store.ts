@@ -8,6 +8,7 @@ import { Redis } from "@upstash/redis";
 export interface Store {
   get<T = unknown>(key: string): Promise<T | null>;
   set(key: string, value: unknown, ttlSeconds?: number): Promise<void>;
+  setIfMissing(key: string, value: string): Promise<boolean>;
   del(key: string): Promise<void>;
   incr(key: string, ttlSeconds?: number): Promise<number>;
   incrFloat(key: string, by: number, ttlSeconds?: number): Promise<number>;
@@ -22,6 +23,9 @@ class RedisStore implements Store {
   constructor(private r: Redis) {}
   async get<T>(key: string) {
     return (await this.r.get<T>(key)) ?? null;
+  }
+  async setIfMissing(key: string, value: string) {
+    return (await this.r.set(key, value, { nx: true })) === "OK";
   }
   async set(key: string, value: unknown, ttl?: number) {
     if (ttl) await this.r.set(key, value, { ex: ttl });
@@ -63,6 +67,11 @@ class RedisStore implements Store {
 }
 
 export class MemoryStore implements Store {
+  async setIfMissing(key: string, value: string) {
+    if (this.live(key)) return false;
+    await this.set(key, value);
+    return true;
+  }
   private m = new Map<string, { v: unknown; exp?: number }>();
   private live(key: string) {
     const e = this.m.get(key);

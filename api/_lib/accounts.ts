@@ -23,7 +23,7 @@ const DAYS = 30;
 export const MAX_DATA_BYTES = 512_000;
 
 export type Account = { id: string; email: string; role: "user" | "admin" };
-type StoredUser = { id: string; email: Sealed; hash: string; created: string };
+type StoredUser = { id: string; email: Sealed; hash?: string; googleKey?: string; created: string };
 
 function secret() {
   const s = process.env.SESSION_SECRET;
@@ -45,13 +45,35 @@ export async function createUser(email: string, password: string): Promise<Accou
   return { id, email: normEmail(email), role: "user" };
 }
 
+// Google subjects are stable across email changes. Keep password identities independent.
+export async function googleAccount(req: Request, sub: string, email: string, age13: boolean): Promise<Account> {
+  const key = "acct:google:" + hashId(sub, "google");
+  const db = store();
+  let id = await db.get<string>(key);
+  if (!id) {
+    if (!age13) throw new HttpError(400, "New to Google sign-in? Choose Create account and confirm you're 13 or older.");
+    await signupAllowed(req);
+    const candidate = randomUUID();
+    const user: StoredUser = { id: candidate, googleKey: key, email: seal(normEmail(email)), created: new Date().toISOString() };
+    await db.set(userKey(candidate), user);
+    if (await db.setIfMissing(key, candidate)) id = candidate;
+    else {
+      await db.del(userKey(candidate));
+      id = await db.get<string>(key);
+    }
+  }
+  const user = id && await db.get<StoredUser>(userKey(id));
+  if (!user || user.googleKey !== key) throw new HttpError(409, "Please retry Google sign-in.");
+  return { id: user.id, email: normEmail(email), role: "user" };
+}
+
 let DUMMY_HASH: string | undefined;
 export async function verifyUser(email: string, password: string): Promise<Account | null> {
   const id = await store().get<string>(emailKey(email));
   // Compare against a dummy hash when the email is unknown, so timing doesn't reveal which emails exist.
   const u = id ? await store().get<StoredUser>(userKey(id)) : null;
   const ok = await bcrypt.compare(password, u?.hash ?? (DUMMY_HASH ??= await bcrypt.hash("not-a-real-password", 10)));
-  if (!u || !ok) return null;
+  if (!u?.hash || !ok) return null;
   // Saved before the post-quantum switch: re-encrypt the email now that we have it.
   if (isLegacy(u.email)) await store().set(userKey(u.id), { ...u, email: seal(normEmail(email)) });
   return { id: u.id, email: normEmail(email), role: "user" };
@@ -59,7 +81,8 @@ export async function verifyUser(email: string, password: string): Promise<Accou
 
 export async function deleteUser(id: string) {
   const u = await store().get<StoredUser>(userKey(id));
-  if (u) await store().del(emailKey(unseal(u.email)));
+  if (u?.googleKey) await store().del(u.googleKey);
+  else if (u) await store().del(emailKey(unseal(u.email)));
   await store().del(userKey(id));
   await store().del(dataKey(id));
 }
