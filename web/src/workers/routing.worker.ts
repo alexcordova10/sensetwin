@@ -11,7 +11,8 @@
   Whole building (all floors, for the combined view and routes between floors):
     floorsInit    { floors: [{ id, floor, data, connectors }] }
     floorsCompute { period, weights, readings: { [floorId]: { readings, cellReadings } } } -> per floor values + cells
-    floorsRoute   { from: { id, i }, to: { id, i }, K, period, elevator, spots: { [floorId]: Spot[] } }
+    floorsRoute   { from: { id, i }, to: { id, i }, K, period, elevator, avoid, spots: { [floorId]: Spot[] } } -> calm, short, options
+    floorsBlockRadius { floorId, cell }                                  -> how wide "block this hallway" should be there
 */
 import { DEFAULT_WEIGHTS, PERIOD_LABEL, TwinModel, type Fixes, type Period, type Spot, type TwinData, type Weights, type RoomReading, type CellReading } from "../lib/twin/model";
 import { explainChange, Router, type AvoidGroup, type ChangeContext, type Route } from "../lib/twin/routing";
@@ -71,17 +72,24 @@ self.onmessage = (e: MessageEvent) => {
       const A = floors.get(m.from.id), B = floors.get(m.to.id);
       if (!A || !B) throw new Error("That floor isn't loaded.");
       const a = A.tm.byI[m.from.i], b = B.tm.byI[m.to.i];
-      const opts = (F: Floor) => ({ period: m.period as Period, spots: ((m.spots ?? {})[F.id] ?? []) as Spot[], avoid: [] as AvoidGroup[] });
-      let calm: FloorTrip | null = null, short: FloorTrip | null = null;
+      const opts = (F: Floor) => ({ period: m.period as Period, spots: ((m.spots ?? {})[F.id] ?? []) as Spot[], avoid: (m.avoid ?? []) as AvoidGroup[], useAvoid: true });
+      let calm: FloorTrip | null = null, short: FloorTrip | null = null, options: FloorTrip[] = [];
       if (A === B) {
-        const s = A.router.route(a, b, 0, { ...opts(A), useAvoid: false });
+        const s = A.router.route(a, b, 0, { ...opts(A), avoid: [], useAvoid: false });
         const c = A.router.calmRoute(a, b, m.K, opts(A), s);
-        if (s && c) (calm = sameFloorTrip(A, c)), (short = sameFloorTrip(A, s));
+        if (s && c) {
+          calm = sameFloorTrip(A, c);
+          short = sameFloorTrip(A, s);
+          options = A.router.alternatives(a, b, c, m.K, opts(A)).map((r) => sameFloorTrip(A, r));
+        }
       } else {
         const r = planBetweenFloors(A, a, B, b, m.K, opts, Boolean(m.elevator));
-        if (r) ({ calm, short } = r);
+        if (r) ({ calm, short, options } = r);
       }
-      post({ id: m.id, type: "floorsRoute", calm, short, none: !calm });
+      post({ id: m.id, type: "floorsRoute", calm, short, options, none: !calm });
+    } else if (m.type === "floorsBlockRadius") {
+      const F = floors.get(m.floorId);
+      post({ id: m.id, type: "floorsBlockRadius", r: F ? F.router.blockRadiusM(m.cell) : 7 });
     } else if (!tm || !router) {
       throw new Error("Twin not loaded");
     } else if (m.type === "compute") {

@@ -65,7 +65,7 @@ function trip(legs: FloorLeg[], via: FloorTrip["via"]): FloorTrip {
 export function planBetweenFloors(
   A: Floor, a: TwinRoom, B: Floor, b: TwinRoom, K: number,
   opts: (fl: Floor) => RouteOpts, elevator = false,
-): { calm: FloorTrip; short: FloorTrip } | null {
+): { calm: FloorTrip; short: FloorTrip; options: FloorTrip[] } | null {
   const floors = Math.abs(level(A.floor) - level(B.floor)) || 1;
   const kind = elevator ? "elevator" : "stairs";
   const names = A.connectors.filter((c) => c.kind === kind).map((c) => c.name).filter((n) => B.connectors.some((c) => c.kind === kind && c.name === n));
@@ -94,9 +94,11 @@ export function planBetweenFloors(
   if (!cands.length) return null;
   const short = cands.reduce((x, y) => (y.short.m < x.short.m ? y : x)).short;
   const cap = short.m * (1 + MAX_EXTRA) + MAX_EXTRA_M;
-  const ok = cands.filter((c) => c.calm.m <= cap);
-  const calm = ok.length ? ok.reduce((x, y) => (y.cost < x.cost ? y : x)).calm : short;
-  return { calm, short };
+  const ok = cands.filter((c) => c.calm.m <= cap).sort((x, y) => x.cost - y.cost);
+  const calm = ok.length ? ok[0].calm : short;
+  // "Other ways to go": the next-best staircases that also fit the length limit
+  const options = ok.slice(1, 4).map((c) => c.calm);
+  return { calm, short, options };
 }
 
 export const FLOOR_PERIODS: Period[] = [0, 1, 2];

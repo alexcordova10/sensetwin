@@ -1,18 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
+import * as Slider from "@radix-ui/react-slider";
 import TwinCanvas, { type Marker, type Paths } from "./TwinCanvas";
 import { Button, Panel, SourceTag } from "../ui";
 import { call } from "../../lib/twin/client";
 import { dataUrlToImageData, loadTwin, unpackNetwork } from "../../lib/twinstore";
-import { modelReadings } from "../../lib/userdata";
+import { loadUserData, modelReadings, saveUserData } from "../../lib/userdata";
 import { fmtWalk, toScore } from "../../lib/score";
 import { level, type Connector, type FloorTrip } from "../../lib/twin/floors";
-import { PERIOD_LABEL, type Period, type RoomValues, type TwinData, type TwinRoom } from "../../lib/twin/model";
+import type { AvoidGroup } from "../../lib/twin/routing";
+import { PERIOD_LABEL, type Period, type RoomValues, type Spot, type TwinData, type TwinRoom } from "../../lib/twin/model";
 import { useProfile } from "../../store/profile";
 
 /*
   The whole building at once: every floor on screen together (top floor first), colored by SenseTwin Score for the
-  chosen time of day. Click a start room and a destination on ANY floor: the calm route is drawn on each floor it
-  uses, with the staircase it takes. Elevators only with "I have elevator access" (an accommodation).
+  chosen time of day, with the same tools as a single floor:
+  - Explore: click any room or hallway, on any floor, for its score, noise, echo and crowding.
+  - Plan a route: From / To on any floors (or click rooms), Swap, Clear, Shortest <-> Calmest, avoid groups, click a
+    hallway to block it, other ways to go (other staircases). The route is drawn on each floor it uses.
+  - Your spots (quiet, loud, avoid) show on the maps and count in routes; blocks are saved like on a single floor.
+  Elevators only with "I have elevator access" (an accommodation).
 */
 
 type FloorView = {
@@ -20,8 +26,12 @@ type FloorView = {
   grid: Uint16Array; gw: number; f: number; rooms: TwinRoom[]; connectors: Connector[];
 };
 type End = { id: string; i: number };
-const NO_SPOTS: never[] = [];
 type Computed = { id: string; rooms: [number, RoomValues | null][]; cells: Float32Array };
+type Trip = { calm: FloorTrip; short: FloorTrip; options: FloorTrip[] };
+const NO_SPOTS: never[] = [];
+const AVOID: { key: AvoidGroup; label: string }[] = [
+  { key: "cafeteria", label: "Cafeteria" }, { key: "gym", label: "Gyms" }, { key: "mechanical", label: "Mechanical rooms" }, { key: "lobby", label: "Lobbies" },
+];
 
 export type FloorsRouteRequest = { from: End; to: End; period: Period };
 
@@ -31,13 +41,19 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
   const [comp, setComp] = useState<Map<string, Computed>>(new Map());
   const [stairCells, setStairCells] = useState<Map<string, (Connector & { cell: number })[]>>(new Map());
   const [period, setPeriod] = useState<Period>(initial?.period ?? 1);
+  const [mode, setMode] = useState<"explore" | "route">("route");
   const [from, setFrom] = useState<End | null>(initial?.from ?? null);
   const [to, setTo] = useState<End | null>(initial?.to ?? null);
+  const [K, setK] = useState(12);
+  const [avoid, setAvoid] = useState<AvoidGroup[]>([]);
   const [elevator, setElevator] = useState(false);
-  const [trip, setTrip] = useState<{ calm: FloorTrip; short: FloorTrip } | null | "none">(null);
+  const [trip, setTrip] = useState<Trip | null | "none">(null);
+  const [pick, setPick] = useState(0); // which way to show: 0 = the calm route, 1.. = other ways
   const [busy, setBusy] = useState(false);
+  const [spots, setSpots] = useState<Record<string, Spot[]>>({}); // your spots per floor (incl. blocked hallways)
+  const [info, setInfo] = useState<{ id: string; i: number; hall: boolean } | null>(null); // Explore selection
 
-  // load every floor and hand them all to the routing worker
+  // load every floor (and your spots on it) and hand them all to the routing worker
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -57,7 +73,10 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
         type: "floorsInit",
         floors: out.map((f) => ({ id: f.id, floor: f.floor, data: f.data, connectors: f.connectors })),
       });
+      const sp: Record<string, Spot[]> = {};
+      for (const f of out) sp[f.id] = (await loadUserData(f.id)).spots;
       if (!alive) return;
+      setSpots(sp);
       setStairCells(new Map(r.stairs.map((s) => [s.id, s.cells])));
       setFloors(out);
     })();
@@ -77,37 +96,49 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
     })();
   }, [floors, period, weights]);
 
-  // the route, whenever both ends are chosen
+  // the route, whenever both ends are chosen (or a setting changes)
   useEffect(() => {
     if (!floors || !from || !to || !comp.size) return setTrip(null);
     setBusy(true);
-    call<{ calm: FloorTrip | null; short: FloorTrip | null; none?: boolean }>({ type: "floorsRoute", from, to, K: 12, period, elevator })
-      .then((r) => setTrip(r.none || !r.calm || !r.short ? "none" : { calm: r.calm, short: r.short }))
+    call<{ calm: FloorTrip | null; short: FloorTrip | null; options: FloorTrip[]; none?: boolean }>({ type: "floorsRoute", from, to, K, period, elevator, avoid, spots })
+      .then((r) => {
+        setTrip(r.none || !r.calm || !r.short ? "none" : { calm: r.calm, short: r.short, options: r.options ?? [] });
+        setPick(0);
+      })
       .finally(() => setBusy(false));
-  }, [floors, from, to, period, elevator, comp]);
+  }, [floors, from, to, period, elevator, comp, K, avoid, spots]);
 
+  // blocked hallways / your spots are saved per floor, exactly like on the single-floor view
+  async function setFloorSpots(id: string, next: Spot[]) {
+    setSpots((s) => ({ ...s, [id]: next }));
+    const u = await loadUserData(id);
+    await saveUserData(id, { ...u, spots: next });
+  }
 
-  // Each floor's drawing inputs, rebuilt only when its colors or the route change (repainting a floor is costly).
+  const ways = trip && trip !== "none" ? [trip.calm, ...trip.options] : [];
+  const shown = ways[pick] ?? null, short = trip && trip !== "none" ? trip.short : null;
+
+  // Each floor's drawing inputs, rebuilt only when its colors, the route or your spots change (repainting is costly).
   const views = useMemo(() => {
     const m = new Map<string, { roomI: Map<number, number>; roomSLI: Map<number, number>; cells: Float32Array | null; paths: Paths; markers: Marker[] }>();
-    const calmT = trip && trip !== "none" ? trip.calm : null, shortT = trip && trip !== "none" ? trip.short : null;
-    const climbT = calmT && calmT.legs.length > 1 ? calmT.via : null;
-    const upT = calmT && calmT.legs.length > 1 ? level(calmT.legs[1].floor) > level(calmT.legs[0].floor) : false;
+    const climbT = shown && shown.legs.length > 1 ? shown.via : null;
+    const upT = shown && shown.legs.length > 1 ? level(shown.legs[1].floor) > level(shown.legs[0].floor) : false;
     for (const f of floors ?? []) {
       const c = comp.get(f.id);
-      const legs = (calmT?.legs ?? []).filter((l) => l.floorId === f.id), sLegs = (shortT?.legs ?? []).filter((l) => l.floorId === f.id);
+      const onFloor = (t: FloorTrip | null) => (t?.legs ?? []).filter((l) => l.floorId === f.id).flatMap((l) => l.route.path);
       const usedStair = climbT ? (stairCells.get(f.id) ?? []).find((x) => x.name === climbT.name && x.kind === climbT.kind) : undefined;
-      const startFloor = calmT?.legs[0].floorId === f.id;
+      const startFloor = shown?.legs[0].floorId === f.id;
       const pin = (e: End | null) => { const r = e && e.id === f.id ? f.rooms.find((x) => x.i === e.i) : undefined; return r ? { x: r.cx, y: r.cy, name: r.name } : null; };
       const start = pin(from), dest = pin(to);
-      const other = calmT && calmT.legs.length > 1 ? calmT.legs[startFloor ? 1 : 0].floor : "";
+      const other = shown && shown.legs.length > 1 ? shown.legs[startFloor ? 1 : 0].floor : "";
       const stairName = climbT ? (climbT.kind === "elevator" ? "Elevator" : climbT.name.split(" (")[0]) : "";
       m.set(f.id, {
         roomI: new Map(f.rooms.map((r) => [r.id, r.i])),
         roomSLI: new Map((c?.rooms ?? []).filter(([, val]) => val).map(([i, val]) => [i, val!.SLI])),
         cells: c?.cells ?? null,
-        paths: { calm: legs.flatMap((l) => l.route.path), short: sLegs.flatMap((l) => l.route.path) },
+        paths: { calm: onFloor(shown), short: onFloor(short), alts: ways.filter((_, j) => j !== pick).map(onFloor).filter((p) => p.length) },
         markers: [
+          ...(spots[f.id] ?? []).map((sp) => ({ x: sp.x, y: sp.y, glyph: sp.kind === "quiet" ? "Q" : sp.kind === "loud" ? "!" : sp.kind === "avoid" ? "✕" : sp.kind === "locker" ? "L" : "i", color: sp.kind === "quiet" ? "#2f7f6f" : sp.kind === "loud" ? "#b5651d" : sp.kind === "avoid" ? "#1c2327" : "#8b0aa5" })),
           ...(stairCells.get(f.id) ?? []).filter((x) => x !== usedStair).map((x) => ({ x: x.x, y: x.y, glyph: x.kind === "elevator" ? "E" : "S", color: "#6b6f80" })),
           ...(usedStair && climbT ? [{ x: usedStair.x, y: usedStair.y, glyph: climbT.kind === "elevator" ? "E" : upT ? "↑" : "↓", label: startFloor ? `${stairName}: go ${upT ? "up" : "down"} to floor ${other}` : `${stairName}: arrive from floor ${other}`, color: "#e8590c", big: true }] : []),
           ...(start ? [{ x: start.x, y: start.y, glyph: "A", label: start.name, color: "#0b7a4b", big: true }] : []),
@@ -116,15 +147,32 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
       });
     }
     return m;
-  }, [floors, comp, trip, from, to, stairCells]);
+  }, [floors, comp, trip, pick, from, to, stairCells, spots]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const byFloor = useMemo(() => new Map((floors ?? []).map((f) => [f.id, f])), [floors]);
   const room = (e: End | null) => (e ? byFloor.get(e.id)?.rooms.find((r) => r.i === e.i) : undefined);
   const hasElevator = (floors ?? []).some((f) => f.connectors.some((c) => c.kind === "elevator"));
+  // every routable room on every floor, labeled with its floor
+  const allRooms = useMemo(() => (floors ?? []).flatMap((f) => f.rooms.filter((r) => r.reachable && !["hallway", "lobby", "outdoor"].includes(r.type)).map((r) => ({ id: f.id, i: r.i, label: `${r.name} · floor ${f.floor}` }))).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })), [floors]);
+  const labelOf = (e: End | null) => (e ? allRooms.find((r) => r.id === e.id && r.i === e.i)?.label ?? "" : "");
+  const endOf = (v: string) => { const r = allRooms.find((x) => x.label === v); return r ? { id: r.id, i: r.i } : null; };
+  const blocked = Object.entries(spots).flatMap(([id, list]) => list.filter((sp) => sp.kind === "avoid").map((sp) => ({ id, sp })));
 
-  function click(f: FloorView, k: number) {
+  function click(f: FloorView, k: number, x: number, y: number) {
     const g = f.grid[k];
-    const r = f.rooms.find((x) => x.i === g);
-    if (!r || !r.reachable || r.type === "hallway" || r.type === "lobby" || r.type === "outdoor") return;
+    const r = f.rooms.find((rr) => rr.i === g);
+    const isHall = !r || r.type === "hallway" || r.type === "lobby";
+    if (mode === "explore") return setInfo(r ? { id: f.id, i: r.i, hall: isHall } : null);
+    if (isHall) {
+      // click a hallway to block it (click the ✕ again to unblock)
+      const mine = spots[f.id] ?? [];
+      const near = mine.find((sp) => sp.kind === "avoid" && Math.hypot(sp.x - x, sp.y - y) < 20);
+      if (near) return void setFloorSpots(f.id, mine.filter((sp) => sp !== near));
+      call<{ r: number }>({ type: "floorsBlockRadius", floorId: f.id, cell: k }).then(({ r: rad }) =>
+        setFloorSpots(f.id, [...mine, { id: crypto.randomUUID(), x, y, r: rad, kind: "avoid", period: -1, label: `Avoid here (floor ${f.floor})` }]));
+      return;
+    }
+    if (!r || !r.reachable || r.type === "outdoor") return;
     const e = { id: f.id, i: r.i };
     if (!from || (from && to)) {
       setFrom(e);
@@ -133,9 +181,10 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
   }
 
   if (!floors) return <p className="text-muted" role="status">Loading every floor of {name}…</p>;
-  const calm = trip && trip !== "none" ? trip.calm : null, short = trip && trip !== "none" ? trip.short : null;
-  const climb = calm && calm.legs.length > 1 ? calm.via : null;
-  const up = calm && calm.legs.length > 1 ? level(calm.legs[1].floor) > level(calm.legs[0].floor) : false;
+  const climb = shown && shown.legs.length > 1 ? shown.via : null;
+  const up = shown && shown.legs.length > 1 ? level(shown.legs[1].floor) > level(shown.legs[0].floor) : false;
+  const infoRoom = info ? byFloor.get(info.id)?.rooms.find((r) => r.i === info.i) : undefined;
+  const infoVals = info ? (comp.get(info.id)?.rooms.find(([i]) => i === info.i)?.[1] ?? null) : null;
 
   return (
     <div className="flex flex-col gap-4" data-testid="building-view">
@@ -145,38 +194,113 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
             <button key={p} role="radio" aria-checked={period === p} onClick={() => setPeriod(p)} className={`px-3 min-h-10 ${period === p ? "bg-accent text-on-accent" : "bg-surface"}`}>{PERIOD_LABEL[p]}</button>
           ))}
         </div>
-        <label className={`flex items-center gap-2 text-sm ${hasElevator ? "" : "text-muted"}`} title={hasElevator ? "" : "No elevators are marked for this building yet"}>
-          <input type="checkbox" checked={elevator} disabled={!hasElevator} onChange={(e) => setElevator(e.target.checked)} />
-          I have elevator access {hasElevator ? "" : "(no elevators marked yet)"}
-        </label>
-        <span className="text-sm text-muted">{!from ? "Click a start room on any floor." : !to ? `From ${room(from)?.name} (floor ${byFloor.get(from.id)?.floor}). Now click a destination, on any floor.` : ""}</span>
-        {(from || to) && <Button variant="quiet" onClick={() => { setFrom(null); setTo(null); }}>Clear</Button>}
+        <div role="radiogroup" aria-label="Mode" className="flex border border-line overflow-hidden">
+          <button role="radio" aria-checked={mode === "explore"} onClick={() => setMode("explore")} className={`px-3 min-h-10 ${mode === "explore" ? "bg-ink text-surface" : "bg-surface"}`}>Explore</button>
+          <button role="radio" aria-checked={mode === "route"} onClick={() => setMode("route")} className={`px-3 min-h-10 ${mode === "route" ? "bg-ink text-surface" : "bg-surface"}`}>Plan a route</button>
+        </div>
       </div>
 
-      {calm && from && to && (
-        <Panel className="flex flex-col gap-2" data-testid="floors-route">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h2 className="font-semibold">{room(from)?.name} (floor {byFloor.get(from.id)?.floor}) → {room(to)?.name} (floor {byFloor.get(to.id)?.floor})</h2>
-            <span>Route score <strong className="tabular-nums">{Math.round(toScore(calm.avg))}/100</strong> · {Math.round(calm.m)} m · about {fmtWalk(calm.sec)} · {Math.round(calm.highPct)}% of the walking time in high-load spots <SourceTag kind="simulated" /></span>
-          </div>
-          <ol className="text-sm list-decimal pl-5 flex flex-col gap-0.5">
-            {calm.legs.map((l, j) => (
-              <li key={j}>
-                Floor {l.floor}: {j === 0 ? room(from)?.name : `${climb?.name}`} → {j === calm.legs.length - 1 ? room(to)?.name : climb?.name} ({Math.round(l.route.m)} m, about {fmtWalk(l.route.sec)})
-                {j === 0 && climb && <span className="block">Take the <strong>{climb.name}</strong> {climb.kind === "elevator" ? "elevator" : up ? "up" : "down"} to floor {calm.legs[1].floor} (about {fmtWalk(climb.sec)})</span>}
-              </li>
+      {mode === "route" ? (
+        <Panel className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
+          <div className="flex flex-col gap-3">
+            <datalist id="building-rooms">{allRooms.map((r) => <option key={`${r.id}-${r.i}`} value={r.label} />)}</datalist>
+            {([["From", from, setFrom], ["To", to, setTo]] as const).map(([label, val, setter]) => (
+              <label key={label} className="flex flex-col gap-1 text-sm">
+                {label}
+                <input list="building-rooms" defaultValue={labelOf(val)} key={`${label}-${val?.id}-${val?.i}`} onChange={(e) => { const v = endOf(e.target.value); if (v) setter(v); }} placeholder="Type a room or click it on any floor" className="min-h-11 px-3 border border-line bg-surface text-base" />
+              </label>
             ))}
-          </ol>
-          {short && Math.round(short.m) !== Math.round(calm.m) && <p className="text-sm text-muted">Shortest way: {Math.round(short.m)} m{short.legs.length > 1 ? ` via the ${short.via.name}` : ""}, route score {Math.round(toScore(short.avg))}/100.</p>}
+            <div className="flex gap-2">
+              <Button variant="quiet" onClick={() => { setFrom(to); setTo(from); }}>Swap</Button>
+              <Button variant="quiet" onClick={() => { setFrom(null); setTo(null); }}>Clear</Button>
+            </div>
+            <div>
+              <div className="flex justify-between text-sm mb-1"><span>Shortest</span><span>Calmest</span></div>
+              <Slider.Root className="relative flex items-center h-8" min={0} max={24} step={1} value={[K]} onValueChange={([v]) => setK(v)} aria-label="Priority: shortest to calmest">
+                <Slider.Track className="relative h-2 flex-1 bg-sunk"><Slider.Range className="absolute h-2 bg-load-3" /></Slider.Track>
+                <Slider.Thumb aria-label="Priority: shortest to calmest" className="block h-6 w-6 bg-accent border-2 border-surface shadow" />
+              </Slider.Root>
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Avoid going near">
+              <span className="text-sm w-full">Avoid going near:</span>
+              {AVOID.map((a) => {
+                const on = avoid.includes(a.key);
+                return <button key={a.key} aria-pressed={on} onClick={() => setAvoid(on ? avoid.filter((x) => x !== a.key) : [...avoid, a.key])} className={`px-3 min-h-9 border text-sm ${on ? "bg-accent text-on-accent border-accent" : "border-line"}`}>{a.label}</button>;
+              })}
+            </div>
+            <label className={`flex items-center gap-2 text-sm ${hasElevator ? "" : "text-muted"}`} title={hasElevator ? "" : "No elevators are marked for this building yet"}>
+              <input type="checkbox" checked={elevator} disabled={!hasElevator} onChange={(e) => setElevator(e.target.checked)} />
+              I have elevator access {hasElevator ? "" : "(no elevators marked yet)"}
+            </label>
+            <p className="text-xs text-muted">Click rooms on any floor to set From and To. Click a hallway to block it.</p>
+          </div>
+
+          <div className="flex flex-col gap-2 min-w-0">
+            {busy && <p className="text-sm text-muted" role="status">Finding the calmest way…</p>}
+            {!from || !to ? (
+              <p className="text-muted">{!from ? "Choose where you're starting: type a room or click it on any floor." : "Now choose where you're going, on any floor."}</p>
+            ) : trip === "none" ? (
+              <p className="text-sm text-accent" role="status">No route found between these rooms{elevator ? " by elevator" : ""}. {from.id !== to.id ? "The floors need a staircase marked with the same name on both (Stairs & elevators, on each floor)." : "A doorway may be missing on this floor, or a blocked hallway is in the way."}</p>
+            ) : shown ? (
+              <div className="flex flex-col gap-2" data-testid="floors-route">
+                <h2 className="font-semibold">{room(from)?.name} (floor {byFloor.get(from.id)?.floor}) → {room(to)?.name} (floor {byFloor.get(to.id)?.floor})</h2>
+                <p>{pick === 0 ? (K === 0 && !avoid.length ? "Your route" : "Calm route") : `Other way ${pick}`}: route score <strong className="tabular-nums">{Math.round(toScore(shown.avg))}/100</strong> · {Math.round(shown.m)} m · about {fmtWalk(shown.sec)} · {Math.round(shown.highPct)}% of the walking time in high-load spots <SourceTag kind="simulated" /></p>
+                <ol className="text-sm list-decimal pl-5 flex flex-col gap-0.5">
+                  {shown.legs.map((l, j) => (
+                    <li key={j}>
+                      Floor {l.floor}: {j === 0 ? room(from)?.name : climb?.name} → {j === shown.legs.length - 1 ? room(to)?.name : climb?.name} ({Math.round(l.route.m)} m, about {fmtWalk(l.route.sec)})
+                      {j === 0 && climb && <span className="block">Take the <strong>{climb.name}</strong> {climb.kind === "elevator" ? "elevator" : up ? "up" : "down"} to floor {shown.legs[1].floor} (about {fmtWalk(climb.sec)})</span>}
+                    </li>
+                  ))}
+                </ol>
+                {short && <p className="text-sm text-muted">Shortest way (dashed): {Math.round(short.m)} m{short.legs.length > 1 ? ` via the ${short.via.name}` : ""}, route score {Math.round(toScore(short.avg))}/100.</p>}
+                {ways.length > 1 && (
+                  <div>
+                    <strong className="text-sm">Ways to go</strong>
+                    <ul className="text-sm flex flex-col gap-1 mt-1">
+                      {ways.map((w, j) => (
+                        <li key={j}>
+                          <button aria-pressed={pick === j} onClick={() => setPick(j)} className={`text-left w-full px-2 py-1 border ${pick === j ? "border-accent bg-accent-soft" : "border-line"}`}>
+                            {j === 0 ? "Calmest" : `Option ${j}`}{w.legs.length > 1 ? `: ${w.via.name.split(" (")[0]}` : ""} · score {Math.round(toScore(w.avg))} · {Math.round(w.m)} m · {fmtWalk(w.sec)}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : null}
+            {blocked.length > 0 && (
+              <div className="border-t border-line pt-2">
+                <strong className="text-sm">Blocked hallways</strong>
+                <ul className="text-sm">
+                  {blocked.map(({ id, sp }, j) => (
+                    <li key={sp.id} className="flex justify-between">✕ Block {j + 1} (floor {byFloor.get(id)?.floor}) <button className="text-accent underline" onClick={() => setFloorSpots(id, (spots[id] ?? []).filter((x) => x.id !== sp.id))}>Remove</button></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </Panel>
+      ) : (
+        <Panel className="flex flex-col gap-1" data-testid="building-explore">
+          {infoRoom && infoVals ? (
+            <>
+              <h2 className="font-display text-xl">{infoRoom.name} <span className="text-base text-muted">· floor {byFloor.get(info!.id)?.floor} · {infoRoom.type.replace("_", " ")}</span></h2>
+              <p>SenseTwin Score <strong className="tabular-nums">{Math.round(toScore(infoVals.SLI))}/100</strong> (likely {Math.round(toScore(infoVals.range.SLI[1]))}–{Math.round(toScore(infoVals.range.SLI[0]))}) at {PERIOD_LABEL[period].toLowerCase()} <SourceTag kind="simulated" /></p>
+              <p className="text-sm">Noise about <strong className="tabular-nums">{Math.round(infoVals.L)} dBA</strong> · echo <strong className="tabular-nums">{infoVals.RT.toFixed(2)} s</strong> · crowding <strong className="tabular-nums">{infoVals.den.toFixed(2)}</strong> people per m²</p>
+              <button className="self-start text-sm text-accent underline" onClick={() => onOpenFloor(info!.id)}>Open floor {byFloor.get(info!.id)?.floor} on its own for sound readings, spots and fixes</button>
+            </>
+          ) : (
+            <p className="text-muted">Click any room or hallway, on any floor, to see its score, noise, echo and crowding for {PERIOD_LABEL[period].toLowerCase()}.</p>
+          )}
         </Panel>
       )}
-      {trip === "none" && <p className="text-sm text-accent" role="status">No route found between these rooms{elevator ? " by elevator" : ""}. {from && to && from.id !== to.id ? "The floors need a staircase marked with the same name on both." : "A doorway may be missing on this floor."}</p>}
-      {busy && <p className="text-sm text-muted" role="status">Finding the calmest way…</p>}
 
       <div className={`grid gap-4 ${floors.length > 1 ? "xl:grid-cols-2" : ""}`}>
         {floors.map((f) => {
           const v = views.get(f.id)!;
-          const sel = from?.id === f.id ? from.i : to?.id === f.id ? to.i : null;
+          const sel = mode === "explore" ? (info?.id === f.id ? info.i : null) : from?.id === f.id ? from.i : to?.id === f.id ? to.i : null;
           return (
             <Panel key={f.id} className="flex flex-col gap-2" data-testid={`floor-${f.floor}`}>
               <div className="flex justify-between items-baseline">
@@ -186,8 +310,9 @@ export default function BuildingView({ ids, name, onOpenFloor, initial }: { ids:
               {/* show just the building (not the paper margins): crop to its outline, keeping clicks exact */}
               <div className="relative w-full overflow-hidden border border-line bg-surface" style={{ aspectRatio: `${f.box.x1 - f.box.x0} / ${f.box.y1 - f.box.y0}` }}>
                 <div className="absolute" style={{ width: `${(100 * f.W) / (f.box.x1 - f.box.x0)}%`, left: `${(-100 * f.box.x0) / (f.box.x1 - f.box.x0)}%`, top: `${(-100 * f.box.y0) / (f.box.y1 - f.box.y0)}%` }}>
-              <TwinCanvas plan={f.plan} W={f.W} H={f.H} lab={f.lab} roomI={v.roomI} roomSLI={v.roomSLI} grid={f.grid} cells={v.cells} gw={f.gw} f={f.f}
-                paths={v.paths} spots={NO_SPOTS} markers={v.markers} lineScale={1.8} bare selected={sel} onCell={(k) => click(f, k)} label={`Floor ${f.floor} of ${name}, colored by SenseTwin Score at ${PERIOD_LABEL[period].toLowerCase()}. Click rooms to plan a route between floors.`} />
+                  <TwinCanvas plan={f.plan} W={f.W} H={f.H} lab={f.lab} roomI={v.roomI} roomSLI={v.roomSLI} grid={f.grid} cells={v.cells} gw={f.gw} f={f.f}
+                    paths={v.paths} spots={NO_SPOTS} markers={v.markers} lineScale={1.8} bare selected={sel} onCell={(k, x, y) => click(f, k, x, y)}
+                    label={`Floor ${f.floor} of ${name}, colored by SenseTwin Score at ${PERIOD_LABEL[period].toLowerCase()}. ${mode === "route" ? "Click rooms to plan a route between floors; click a hallway to block it." : "Click a room or hallway for details."}`} />
                 </div>
               </div>
             </Panel>

@@ -7,6 +7,7 @@ import path from "node:path";
 const PLAN = readFileSync(path.resolve(import.meta.dirname, "../../tests/fixtures/floorplan/test_plan_used.png"));
 const W = 1560, H = 1125;
 async function clickAt(page: Page, canvas: ReturnType<Page["locator"]>, x: number, y: number) {
+  await canvas.scrollIntoViewIfNeeded();
   const b = (await canvas.boundingBox())!;
   await page.mouse.click(b.x + (x / W) * b.width, b.y + (y / H) * b.height);
 }
@@ -46,5 +47,12 @@ test("route between floors through a staircase marked on both", async ({ page },
   await expect(r).toContainText("(floor 1)", { timeout: 30_000 });
   await expect(r).toContainText("(floor 2)");
   await expect(r).toContainText(/Take the Main stair up to floor 2/);
-  await expect(r).toContainText(/Route score \d+\/100/);
+  await expect(r).toContainText(/route score \d+\/100/i);
+  // same tools as a single floor: Swap reverses the trip (now going down)
+  await page.getByRole("button", { name: "Swap" }).click();
+  await expect(r).toContainText(/Take the Main stair down to floor 1/, { timeout: 30_000 });
+  // Shortest <-> Calmest slider: all the way to Shortest still gives a valid route between floors
+  await page.getByRole("slider", { name: "Priority: shortest to calmest" }).focus();
+  await page.keyboard.press("Home");
+  await expect(r).toContainText(/Your route: route score \d+\/100/i, { timeout: 30_000 });
 });
