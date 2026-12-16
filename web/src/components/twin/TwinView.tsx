@@ -319,7 +319,7 @@ function DetailsPanel({ sel, vals, cell, comp, period, fixes, setFixes, children
       {!isHall && (
         <label className="flex items-start gap-2 border-t border-line pt-3">
           <input type="checkbox" className="mt-1.5" checked={hasPanels} onChange={(e) => setFixes({ ...fixes, panels: e.target.checked ? [...fixes.panels, sel.i] : fixes.panels.filter((x) => x !== sel.i) })} />
-          <span>Add acoustic wall panels here <span className="block text-sm text-muted">≈ 25% of floor area, NRC ~0.85 (assumption). Echo and noise recompute live.</span></span>
+          <span>Add acoustic wall panels here <span className="block text-sm text-muted">≈ 25% of floor area, NRC ~0.85. Echo and noise recompute live.</span></span>
         </label>
       )}
       {children}

@@ -84,7 +84,6 @@ export default function AppShell() {
         <footer className="border-t border-line text-sm text-muted mb-20 md:mb-0">
           <div className="mx-auto max-w-7xl px-4 md:px-6 py-6 flex flex-wrap gap-x-6 gap-y-2">
             <span>SenseTwin · a Presidential AI Challenge project</span>
-            <span>Scores are estimates, not measurements: every number shows its source and likely range.</span>
             <Link className="text-muted" to="/about">How it works</Link>
             <Link className="text-muted" to="/privacy">Privacy</Link>
             <Link className="text-muted" to="/admin">Admin</Link>

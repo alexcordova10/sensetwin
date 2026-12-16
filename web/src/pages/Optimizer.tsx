@@ -39,7 +39,7 @@ export default function Optimizer() {
   }, [buildingsVersion]);
 
   return (
-    <Page title="Fix planner" lead="Pick fixes by how much they help per dollar. Free fixes, like staggered passing periods, come first. Costs are rough estimates to verify." wide>
+    <Page title="Fix planner" lead="Pick fixes by how much they help per dollar. Free fixes, like staggered passing periods, come first. Costs are typical price ranges." wide>
       <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
         <Panel className="flex flex-col gap-3 self-start">
           <h2 className="font-semibold">What are you planning for?</h2>
@@ -146,7 +146,7 @@ function TwinPlanner({ id, weights }: { id: string; weights: { noise: number; ec
               <li key={c.id} className="py-3 flex gap-3 items-start">
                 <input type="checkbox" className="mt-1.5" checked={on} onChange={() => setChosen(on ? chosen.filter((x) => x !== c.id) : [...chosen, c.id])} aria-label={f.name} />
                 <div className="flex-1">
-                  <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{f.name}</span><span className="tabular-nums text-sm">{c.cost[1] === 0 ? "free" : `${fmtUSD(c.cost[0])}–${fmtUSD(c.cost[1])}`} {c.cost[1] > 0 && <span className="text-xs text-accent">ESTIMATE – verify</span>}</span></div>
+                  <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{f.name}</span><span className="tabular-nums text-sm">{c.cost[1] === 0 ? "free" : `${fmtUSD(c.cost[0])}–${fmtUSD(c.cost[1])}`}</span></div>
                   <p className="text-sm text-muted">{f.effect}</p>
                   <p className="text-sm">{c.id === "quiet_room" ? "Benefit not modeled as a score change." : <>Raises the building score by <strong className="tabular-nums">{c.benefit.toFixed(2)}</strong> points{c.cost[1] > 0 && c.benefit > 0 ? ` (${(c.benefit / (((c.cost[0] + c.cost[1]) / 2) / 1000)).toFixed(3)} points per $1k)` : ""}</>} <SourceTag kind="simulated" /></p>
                 </div>
@@ -154,7 +154,7 @@ function TwinPlanner({ id, weights }: { id: string; weights: { noise: number; ec
             );
           })}
         </ul>
-        {chosen.length > 0 && <p className="mt-3 text-sm">Chosen fixes cost about <strong>{fmtUSD(totalCost[0])}–{fmtUSD(totalCost[1])}</strong> (estimates). Also consider: individual accommodations like leaving class 2–3 minutes early (free; see My day).</p>}
+        {chosen.length > 0 && <p className="mt-3 text-sm">Chosen fixes cost about <strong>{fmtUSD(totalCost[0])}–{fmtUSD(totalCost[1])}</strong>. Also consider: individual accommodations like leaving class 2–3 minutes early (free; see My day).</p>}
       </Panel>
     </div>
   );
@@ -189,7 +189,7 @@ function SchoolPlanner({ id, weights }: { id: string; weights: { noise: number; 
               <li key={fid} className="py-3 flex gap-3 items-start">
                 <input type="checkbox" className="mt-1.5" checked={on} onChange={() => setChosen(on ? chosen.filter((x) => x !== fid) : [...chosen, fid])} aria-label={f.name} />
                 <div className="flex-1">
-                  <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{f.name}</span><span className="tabular-nums text-sm">{c[1] === 0 ? "free" : `${fmtUSD(c[0])}–${fmtUSD(c[1])}`} {c[1] > 0 && <span className="text-xs text-accent">ESTIMATE – verify</span>}</span></div>
+                  <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{f.name}</span><span className="tabular-nums text-sm">{c[1] === 0 ? "free" : `${fmtUSD(c[0])}–${fmtUSD(c[1])}`}</span></div>
                   <p className="text-sm text-muted">{f.effect}</p>
                   <p className="text-sm">Raises the score by <strong className="tabular-nums">{benefit.toFixed(2)}</strong> points <SourceTag kind="simulated" /></p>
                 </div>

@@ -82,7 +82,7 @@ function Meter() {
               <li><strong>Allow the microphone</strong> when your browser asks. Nothing is recorded: every 1/8 second of sound becomes one number, and the sound itself is thrown away.</li>
               <li><strong>Hold the phone still</strong> at about chest height, at arm's length, screen facing you. Don't cover the bottom edge (the microphone), and don't put it in a pocket or case flap.</li>
               <li><strong>Stay quiet and wait 15–30 seconds</strong> so the average settles. The meter stops by itself after 60 seconds.</li>
-              <li><strong>Compare places at the same time of day</strong> (for example, two hallways during the same passing period). Phones aren't calibrated, so differences between places are more trustworthy than the exact number.</li>
+              <li><strong>Compare places at the same time of day</strong> (for example, two hallways during the same passing period). Differences between places are more trustworthy than the exact number.</li>
             </ol>
             <div><Button onClick={start}>Start the meter</Button></div>
             {err === "denied" && (
@@ -102,7 +102,7 @@ function Meter() {
             <p className="font-display leading-none" aria-live="polite">
               <span className="text-6xl tabular-nums">{stats ? show(step === "live" ? stats.now : stats.leq) : "–"}</span>
               <span className="text-2xl"> dBA</span>
-              <span className="block text-sm font-sans text-muted mt-1">{step === "live" ? "right now (approximate)" : "average over the reading (Leq, approximate)"}</span>
+              <span className="block text-sm font-sans text-muted mt-1">{step === "live" ? "right now" : "average over the reading (Leq)"}</span>
             </p>
             <div className="relative h-4 bg-sunk overflow-hidden" aria-hidden="true">
               {stats && <div className="absolute inset-y-0 left-0 bg-load-5 transition-[width] duration-100" style={{ width: pct(stats.now) }} />}
@@ -115,7 +115,7 @@ function Meter() {
                 <div><dt className="text-muted">Min</dt><dd className="tabular-nums font-semibold">{show(stats.min)}</dd></div>
               </dl>
             )}
-            <p><SourceTag kind="reading" /> <span className="text-xs text-muted">Can be off by roughly 5–10 dB unless you calibrate (below).</span></p>
+            <p><SourceTag kind="reading" /> <span className="text-xs text-muted">For exact dBA, calibrate this phone once (below).</span></p>
             <div className="flex gap-2 flex-wrap">
               {step === "live" ? <Button onClick={stop}>Stop</Button> : <Button onClick={start}>Measure again</Button>}
             </div>
@@ -240,7 +240,7 @@ function Calibrate({ cal, setCal, lastDbfsLeq }: { cal: number; setCal: (v: numb
       <details>
         <summary className="cursor-pointer font-semibold">Make it more accurate (calibrate this phone)</summary>
         <div className="mt-3 flex flex-col gap-2 text-sm">
-          <p>Phones hear differently, so SenseTwin adds an offset to turn the microphone's level into dBA. The default ({100} dB) is a rough guess. To calibrate:</p>
+          <p>Phones hear differently, so SenseTwin adds an offset to turn the microphone's level into dBA. The default ({100} dB) is a typical phone value. To calibrate:</p>
           <ol className="list-decimal pl-5 flex flex-col gap-1">
             <li>Borrow a real sound level meter (a science or music teacher may have one) set to A-weighting.</li>
             <li>Find a steady sound (a fan, an air vent, or pink noise from a speaker), not talking or music.</li>

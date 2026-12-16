@@ -42,7 +42,7 @@ test("fix planner: free fixes first; budget plan lowers the building score", asy
   const after = Number((await page.getByText(/with your fixes/).textContent())!.match(/fixes ([\d.]+)/)![1]);
   console.log("building score", before, "->", after);
   expect(after).toBeGreaterThan(before); // SenseTwin Score: fixes raise it
-  await expect(page.getByText(/ESTIMATE – verify/).first()).toBeVisible();
+  await expect(page.getByText(/Costs are typical price ranges/)).toBeVisible();
 
   // building level for a Virginia school
   await page.getByPlaceholder("School name or city").fill("Thomas Jefferson High for Science");

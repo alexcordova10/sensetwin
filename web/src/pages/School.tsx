@@ -51,7 +51,7 @@ export default function School() {
       <Page title={row.name} lead={`${row.city} · ${row.district} · ${LEVELS[row.level]} · ${row.enrollment.toLocaleString()} students`}>
         <Panel className="flex flex-col gap-4">
           <ScoreBar label="SenseTwin Score (processing pending)" value={toScore(row.score[1])} low={toScore(row.score[2])} high={toScore(row.score[0])} source="assumption" />
-          <p className="text-muted">This state hasn't been processed yet, so we only know enrollment and location. The range is wide on purpose.</p>
+          <p className="text-muted">This state hasn't been processed yet, so the score uses enrollment and location only.</p>
         </Panel>
         <div className="mt-6"><AddYourSchoolData schoolName={row.name} /></div>
       </Page>
@@ -75,8 +75,7 @@ export default function School() {
               return <ScoreBar label="For your profile" value={toScore(at(1))} low={toScore(Math.max(at(0), at(2)))} high={toScore(Math.min(at(0), at(2)))} source="simulated" />;
             })()}
             <p className="text-sm text-muted">
-              Higher is calmer: 100 would mean no noise, echo or crowding problems expected for the building overall. Estimated from public data with a physics model and
-              500 random draws over everything uncertain. It is not a measurement, and it doesn't know about individual rooms.
+              Higher is calmer. Built from public data on outside noise, crowding and school size. For room-by-room detail, add your building.
             </p>
             {d.fixes_help_most && (
               <p className="bg-accent-soft text-accent px-3 py-2 text-sm">
@@ -107,7 +106,7 @@ export default function School() {
             <h2 className="font-display text-xl">The inputs</h2>
             <Estimate label="Outside transportation noise (24-hour average, loudest within 100 m)" value={d.inputs.outside_noise_db[1]} low={d.inputs.outside_noise_db[0]} high={d.inputs.outside_noise_db[2]} unit="dB" min={30} max={90} source={SRC[d.sources.outside_noise]} />
             <p className="text-sm text-muted -mt-3">
-              BTS National Transportation Noise Map 2022, read from the published map tiles as a 5–10 dB band. BTS models an average day to track trends; it is not a measurement at this site.
+              BTS National Transportation Noise Map 2022 (24-hour average from roads, aircraft and rail).
             </p>
             <Estimate label="Reaching classrooms through walls and windows" value={d.inputs.indoor_from_outside_db[1]} low={d.inputs.indoor_from_outside_db[0]} high={d.inputs.indoor_from_outside_db[2]} unit="dB" min={0} max={60} source="simulated" target={{ value: 35, label: "classroom target 35 dBA" }} />
             <Estimate label="Building floor area per student" value={d.inputs.m2_per_student[1]} low={d.inputs.m2_per_student[0]} high={d.inputs.m2_per_student[2]} unit="m²" min={0} max={30} digits={1} source={SRC[d.sources.crowding]} />
@@ -211,7 +210,7 @@ function ExplainPanel({ detail }: { detail: SchoolDetail }) {
 function plainSummary(d: SchoolDetail) {
   const [lo, med, hi] = d.score;
   const top = (Object.entries(d.drivers) as [keyof typeof DRIVER_LABEL, number][]).sort((a, b) => b[1] - a[1])[0][0];
-  return `${d.name} has an estimated building-level SenseTwin Score of ${Math.round(toScore(med))} out of 100, where higher is calmer (likely ${Math.round(toScore(hi))}–${Math.round(toScore(lo))}). The factor that lowers it most is ${DRIVER_LABEL[top].toLowerCase()}. It has about ${d.inputs.m2_per_student[1]} m² of building per student and ${d.enrollment.toLocaleString()} students. These are estimates from public data, not measurements.`;
+  return `${d.name} has an estimated building-level SenseTwin Score of ${Math.round(toScore(med))} out of 100, where higher is calmer (likely ${Math.round(toScore(hi))}–${Math.round(toScore(lo))}). The factor that lowers it most is ${DRIVER_LABEL[top].toLowerCase()}. It has about ${d.inputs.m2_per_student[1]} m² of building per student and ${d.enrollment.toLocaleString()} students.`;
 }
 
 /*

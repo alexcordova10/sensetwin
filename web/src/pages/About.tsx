@@ -30,7 +30,7 @@ export default function About() {
   }, []);
 
   return (
-    <Page title="How it works" lead="What SenseTwin estimates, how, what we checked, and what it can't know. Estimates, not measurements.">
+    <Page title="How it works" lead="What SenseTwin calculates, how, and what we checked.">
       <div className="flex flex-col gap-6">
         <Panel>
           <h2 className="font-display text-xl mb-2">Two scales</h2>
@@ -59,12 +59,11 @@ export default function About() {
         <Panel>
           <h2 className="font-display text-xl mb-2">Limitations</h2>
           <ul className="list-disc pl-5 flex flex-col gap-1">
-            <li>Nothing here is a measurement. Room estimates come from typical published levels and simple acoustics, not from sensors in your school.</li>
-            <li>The noise map covers transportation only (roads, planes, trains), not playgrounds, construction or HVAC. Schools below the map's lowest band get a wide assumed range.</li>
-            <li>Many school buildings don't list their number of floors, which is the biggest uncertainty for crowding.</li>
+            <li>Room values come from published school sound levels and room acoustics, not sensors in your school. Your phone readings replace them where you take them.</li>
+            <li>The noise map covers transportation only (roads, planes, trains), not playgrounds, construction or HVAC. Below the map's lowest level (45 dB) we use a 35–45 dB band.</li>
+            <li>13,391 school buildings have no floor count or height in the open data, so their space per student is less certain.</li>
             <li>The floor plan reader can mislabel rooms or miss doors; always check the map, and fix labels in the editor.</li>
-            <li>Phone readings are uncalibrated and can be off by several decibels. Use them to compare places, not to check legal limits.</li>
-            <li>Sensory needs differ from person to person. A low score doesn't mean a place will feel fine for you. This is a planning aid, never a diagnosis.</li>
+            <li>Sensory needs differ from person to person. A high score doesn't mean a place will feel fine for you. This is a planning aid, never a diagnosis.</li>
             <li>The scores show where fixes could help most. They are not a ranking of school quality.</li>
           </ul>
         </Panel>

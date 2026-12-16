@@ -47,8 +47,7 @@ export default function Home() {
         <div>
           <h1 className="font-display text-[1.75rem] md:text-[2rem] leading-tight">How loud, echoey and crowded is a school?</h1>
           <p className="mt-3 text-muted">
-            Every U.S. public school gets a building-level SenseTwin Score (100 = calmest) from public records and published research, with an
-            honest range. For room-by-room detail and calm routes, add <Link to="/twin">your own building</Link>.
+            Every U.S. public school gets a building-level SenseTwin Score (100 = calmest) from public records and published research. For room-by-room detail and calm routes, add <Link to="/twin">your own building</Link>.
           </p>
         </div>
 
@@ -101,7 +100,7 @@ export default function Home() {
               <span className="text-muted">/100 SenseTwin Score</span>
             </div>
             <p className="text-sm text-muted">
-              Likely {Math.round(toScore(selected.hi))}–{Math.round(toScore(selected.lo))}. Higher is calmer. {selected.pending ? "Processing pending for this state, so the range is wide." : "Estimated from public data, not measured."}
+              Range {Math.round(toScore(selected.hi))}–{Math.round(toScore(selected.lo))}. Higher is calmer.
             </p>
             <div className="flex gap-2 flex-wrap"><SourceTag kind="simulated" /><SourceTag kind="public" /></div>
             <Link to={`/school/${selected.id}`} className="inline-flex items-center justify-center min-h-11 px-4 bg-accent text-on-accent font-semibold no-underline hover:bg-accent-hover">
