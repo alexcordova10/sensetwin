@@ -58,4 +58,4 @@ Never cut: honesty labels/ranges, privacy, hallway-only routing, admin key secur
 - Official OpenCV.js 5.1.0 vendored in web/vendor/opencv (no third-party npm repackage).
 - Post-quantum encryption for stored data (ML-KEM-768 + ChaCha20-Poly1305); old AES records migrate via /admin.
 - Look: square corners, plasma load scale, light/dark mode (accent near-black in light, white in dark).
-- National map: green states with Census borders (pipeline/08_basemap.py, GeoPackage 1:5m), light-blue water.
+- National map: terrain basemap (OpenFreeMap liberty + Natural Earth relief + Tilezen hillshade), state/province borders worldwide, light-blue water.
