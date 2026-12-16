@@ -2,15 +2,16 @@ import { z } from "zod";
 import { handle, json, readJson, HttpError } from "./_lib/http.js";
 import { deleteAllBuildings } from "./twins.js";
 import {
-  MAX_DATA_BYTES, clearedUserCookies, createUser, createUserSession, currentAccount, deleteUser, loginAllowed, loginFailed,
-  loginSucceeded, readData, requireAccount, signupAllowed, verifyUser, writeData,
+  MAX_DATA_BYTES, clearedUserCookies, createUser, createUserSession, currentAccount, deleteUser, googleUser, loginAllowed, loginFailed,
+  loginSucceeded, readData, requireAccount, signupAllowed, verifyGoogle, verifyUser, writeData,
 } from "./_lib/accounts.js";
 
 /*
   One endpoint for accounts (keeps us under Vercel's function limit):
     GET  /api/account          -> { account, data } for the signed-in person (account: null if signed out)
     PUT  /api/account          -> save this person's data (encrypted)
-    POST /api/account {action} -> signup | signin | signout | delete
+    POST /api/account {action} -> signup | signin | google | signout | delete
+      google {credential, age13?}: Google's ID token -> signed in ({ needAge: true } first if it'd be a new account)
 */
 
 const Creds = z.object({ email: z.string().trim().email().max(200), password: z.string().min(1).max(200) });
@@ -57,6 +58,24 @@ export const POST = handle(async (req) => {
       await loginSucceeded(req);
       const res = json({ account: a, data: await readData(a.id) });
       for (const c of await createUserSession(a)) res.headers.append("set-cookie", c);
+      return res;
+    }
+    case "google": {
+      await loginAllowed(req);
+      const p = z.object({ credential: z.string().min(20).max(3000), age13: z.boolean().optional() }).safeParse(body);
+      if (!p.success) throw new HttpError(400, "Google sign-in didn't go through. Try again.");
+      let email: string;
+      try {
+        email = await verifyGoogle(p.data.credential);
+      } catch (e) {
+        await loginFailed(req);
+        throw e;
+      }
+      const r = await googleUser(email, p.data.age13 === true, () => signupAllowed(req));
+      if (r === "needAge") return json({ needAge: true, email });
+      await loginSucceeded(req);
+      const res = json({ account: r.account, created: r.created, data: r.created ? null : await readData(r.account.id) });
+      for (const c of await createUserSession(r.account)) res.headers.append("set-cookie", c);
       return res;
     }
     case "signout": {

@@ -134,3 +134,47 @@ describe("buildings saved to a student account", () => {
     expect(await store().keys("acct:twin:*")).toHaveLength(0);
   });
 });
+
+describe("Continue with Google", async () => {
+  const { SignJWT, generateKeyPair, exportJWK, createLocalJWKSet } = await import("jose");
+  const { setGoogleKeysForTests } = await import("../../api/_lib/accounts");
+  const google = await generateKeyPair("RS256");
+  const other = await generateKeyPair("RS256");
+  setGoogleKeysForTests(createLocalJWKSet({ keys: [{ ...(await exportJWK(google.publicKey)), kid: "g1", alg: "RS256" }] }));
+  process.env.VITE_GOOGLE_CLIENT_ID = "test-client.apps.googleusercontent.com";
+  const token = (claims: Record<string, unknown> = {}, key = google.privateKey, aud = process.env.VITE_GOOGLE_CLIENT_ID!) =>
+    new SignJWT({ email: "kid@example.com", email_verified: true, ...claims }).setProtectedHeader({ alg: "RS256", kid: "g1" })
+      .setIssuer("https://accounts.google.com").setAudience(aud).setIssuedAt().setExpirationTime("10m").sign(key);
+  const g = (credential: string, age13?: boolean, ip?: string) => POST(req("POST", { action: "google", credential, age13 }, undefined, ip));
+
+  it("a new Google user confirms 13+ first, then gets an account and a session", async () => {
+    const t = await token();
+    const first = await (await g(t)).json();
+    expect(first).toEqual({ needAge: true, email: "kid@example.com" });
+    const res = await g(t, true);
+    expect(res.status).toBe(200);
+    expect((await res.clone().json()).created).toBe(true);
+    const me = await (await GET(req("GET", undefined, jarFrom(res)))).json();
+    expect(me.account.email).toBe("kid@example.com");
+    // next time: straight in, same account, no age question
+    const again = await (await g(await token(), undefined)).json();
+    expect(again.account.id).toBe(me.account.id);
+  });
+  it("the same email as a password account signs into that account", async () => {
+    const pw = await (await signup("kid@example.com")).json();
+    const r = await (await g(await token())).json();
+    expect(r.account.id).toBe(pw.account.id);
+    expect(r.created).toBe(false);
+  });
+  it("a Google-only account can't be signed into with any password", async () => {
+    await g(await token(), true);
+    const res = await POST(req("POST", { action: "signin", email: "kid@example.com", password: "" + "anything at all" }));
+    expect(res.status).toBe(401);
+  });
+  it("rejects forged, wrong-app and unverified-email tokens", async () => {
+    expect((await g(await token({}, other.privateKey), true)).status).toBe(401);
+    expect((await g(await token({}, google.privateKey, "someone-elses-app"), true)).status).toBe(401);
+    expect((await g(await token({ email_verified: false }), true)).status).toBe(401);
+    expect((await g("not.a.token.at-all-xxxxxxxxxxxx", true)).status).toBe(401);
+  });
+});

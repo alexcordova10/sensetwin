@@ -77,6 +77,8 @@ type State = {
   refresh: () => Promise<void>;
   signUp: (email: string, password: string, age13: boolean) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Google's ID token -> signed in, or "needAge" when it'd be a new account and 13+ isn't confirmed yet. */
+  signInGoogle: (credential: string, age13?: boolean) => Promise<"ok" | "needAge">;
   signOut: (alsoBuildings?: boolean) => Promise<void>;
   deleteAccount: () => Promise<void>;
   push: () => Promise<void>;
@@ -141,6 +143,22 @@ export const useAccount = create<State>((setState, getState) => ({
     if (r.data) await apply(r.data);
     else getState().push();
     pullAccountTwins().catch(() => undefined);
+  },
+  signInGoogle: async (credential, age13) => {
+    const r = await api<{ needAge?: boolean; account?: Account; created?: boolean; data?: Synced | null }>("POST", { action: "google", credential, age13 });
+    if (r.needAge || !r.account) return "needAge";
+    setState({ account: r.account, loaded: true });
+    remember(r.account);
+    if (r.created) {
+      // new account: same as signing up (this device's data becomes part of it)
+      getState().push();
+      listTwins().then((ts) => ts.reduce((p, t) => p.then(() => pushAccountTwin(t.id)).catch(() => undefined), Promise.resolve())).catch(() => undefined);
+    } else {
+      if (r.data) await apply(r.data);
+      else getState().push();
+      pullAccountTwins().catch(() => undefined);
+    }
+    return "ok";
   },
   signOut: async (alsoBuildings = false) => {
     const role = getState().account?.role;

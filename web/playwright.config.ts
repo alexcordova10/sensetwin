@@ -17,6 +17,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     env: {
       LOCAL_API: "1",
+      VITE_GOOGLE_CLIENT_ID: "e2e-test-client.apps.googleusercontent.com", // shows the Google button; Google itself is faked in google.spec
       SIGNUP_DAILY_LIMIT: "1000", // every browser test signs up from the same address
       SESSION_SECRET: "e2e-only-session-secret-0123456789abcdef0123456789",
       SETTINGS_ENCRYPTION_KEY: "ZTJlLW9ubHktZW5jcnlwdGlvbi1rZXktMzItYnl0ZXM=",

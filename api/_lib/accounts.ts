@@ -1,4 +1,4 @@
-import { SignJWT, jwtVerify } from "jose";
+import { SignJWT, createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { cookies, HttpError, clientIp, today } from "./http.js";
@@ -8,7 +8,8 @@ import { SESSION_COOKIE as ADMIN_COOKIE, CSRF_COOKIE as ADMIN_CSRF } from "./ses
 
 /*
   Student/family accounts.
-  - Email + password. The password is stored only as a bcrypt hash. The email is stored encrypted, and looked
+  - Email + password, or "Continue with Google" (Google's signed ID token, checked here against Google's public keys;
+    no Google secret is needed or stored). The same email = the same account either way. The password is stored only as a bcrypt hash. The email is stored encrypted, and looked
     up by a salted one-way hash, so a database leak doesn't reveal who signed up.
   - A signed-in browser holds an HttpOnly session cookie (30 days) plus a readable CSRF cookie, the same
     protections as the admin sign-in.
@@ -23,7 +24,7 @@ const DAYS = 30;
 export const MAX_DATA_BYTES = 512_000;
 
 export type Account = { id: string; email: string; role: "user" | "admin" };
-type StoredUser = { id: string; email: Sealed; hash: string; created: string };
+type StoredUser = { id: string; email: Sealed; hash: string; created: string }; // hash "" = Google-only, no password
 
 function secret() {
   const s = process.env.SESSION_SECRET;
@@ -50,11 +51,43 @@ export async function verifyUser(email: string, password: string): Promise<Accou
   const id = await store().get<string>(emailKey(email));
   // Compare against a dummy hash when the email is unknown, so timing doesn't reveal which emails exist.
   const u = id ? await store().get<StoredUser>(userKey(id)) : null;
-  const ok = await bcrypt.compare(password, u?.hash ?? (DUMMY_HASH ??= await bcrypt.hash("not-a-real-password", 10)));
-  if (!u || !ok) return null;
+  const ok = await bcrypt.compare(password, u?.hash || (DUMMY_HASH ??= await bcrypt.hash("not-a-real-password", 10)));
+  if (!u || !u.hash || !ok) return null;
   // Saved before the post-quantum switch: re-encrypt the email now that we have it.
   if (isLegacy(u.email)) await store().set(userKey(u.id), { ...u, email: seal(normEmail(email)) });
   return { id: u.id, email: normEmail(email), role: "user" };
+}
+
+// Google sign-in: check the ID token Google gave the browser (signature, our client ID, issuer, expiry, verified email).
+let googleKeys: JWTVerifyGetKey | undefined;
+export const setGoogleKeysForTests = (k: JWTVerifyGetKey) => void (googleKeys = k);
+export async function verifyGoogle(credential: string): Promise<string> {
+  const audience = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID;
+  if (!audience) throw new HttpError(503, "Google sign-in isn't set up yet.");
+  googleKeys ??= createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
+  try {
+    const { payload } = await jwtVerify(credential, googleKeys, { issuer: ["https://accounts.google.com", "accounts.google.com"], audience });
+    if (payload.email_verified !== true || typeof payload.email !== "string") throw new Error("unverified email");
+    return normEmail(payload.email);
+  } catch {
+    throw new HttpError(401, "Google sign-in didn't go through. Try again.");
+  }
+}
+
+// The account for a Google-verified email: the existing one (password or Google), or a new one (needs 13+).
+export async function googleUser(email: string, age13: boolean, beforeCreate: () => Promise<void>): Promise<{ account: Account; created: boolean } | "needAge"> {
+  const id = await store().get<string>(emailKey(email));
+  const u = id ? await store().get<StoredUser>(userKey(id)) : null;
+  if (u) {
+    if (isLegacy(u.email)) await store().set(userKey(u.id), { ...u, email: seal(email) });
+    return { account: { id: u.id, email, role: "user" }, created: false };
+  }
+  if (!age13) return "needAge";
+  await beforeCreate();
+  const nid = randomUUID();
+  await store().set(userKey(nid), { id: nid, email: seal(email), hash: "", created: new Date().toISOString() } satisfies StoredUser);
+  await store().set(emailKey(email), nid);
+  return { account: { id: nid, email, role: "user" }, created: true };
 }
 
 export async function deleteUser(id: string) {
