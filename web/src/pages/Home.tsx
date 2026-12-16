@@ -116,8 +116,7 @@ export default function Home() {
           <h2 className="font-semibold mb-3">Reading the map</h2>
           <LoadLegend />
           <ul className="mt-3 text-sm text-muted flex flex-col gap-1">
-            <li>Filled dot: estimated from public data. Brighter (toward yellow) = lower score (more noise, echo or crowding expected).</li>
-            <li>Hollow ring: processing pending, wide range.</li>
+            <li>Each dot is a public school, estimated from public data. Brighter (toward yellow) = lower score (more noise, echo or crowding expected).</li>
           </ul>
         </Panel>
 
