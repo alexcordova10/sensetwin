@@ -32,7 +32,7 @@ Point at the banner: **"Estimates, not measurements."**
 
 ## 5. Plan the day and the fixes (45 s)
 
-- My day → TJ Blue Day preset → fill 3 rooms → **Plan my day**: route score, metres, % of the walk in high-load spots, and how much "leaving 2–3 minutes early" would cut that: an accommodation you can ask for.
+- My day → TJ Blue Day preset → fill 3 rooms → **Plan my day**: route score (averaged over walking time, so packed halls count for longer), metres, walking time, % of walking time in high-load spots, and how much "leaving 2–3 minutes early" would cut that: an accommodation you can ask for.
 - Planning assistant → click "We have $15,000 for Thomas Jefferson…". Claude searches, looks up the school and runs the fix planner (you see each tool call). Answer: free staggered passing periods first, with the source of each number.
 
 ## 6. Close (15 s)

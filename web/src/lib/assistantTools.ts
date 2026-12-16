@@ -170,8 +170,9 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
       ctx.onVisual({ kind: "route", from: a.i, to: b.i, period: p, text });
       return {
         route: text, period: input.period,
-        calm: { metres: Math.round(r.calm.m), route_score_0_100: r1(toScore(r.calm.avg)), lowest_spot_score: r1(toScore(r.calm.peak)), percent_in_high_load: Math.round(r.calm.highPct), passes: r.calm.passed.slice(0, 12) },
-        shortest: { metres: Math.round(r.short.m), route_score_0_100: r1(toScore(r.short.avg)), percent_in_high_load: Math.round(r.short.highPct) },
+        calm: { metres: Math.round(r.calm.m), walk_seconds: Math.round(r.calm.sec), route_score_0_100: r1(toScore(r.calm.avg)), lowest_spot_score: r1(toScore(r.calm.peak)), percent_of_walk_time_in_high_load: Math.round(r.calm.highPct), passes: r.calm.passed.slice(0, 12) },
+        shortest: { metres: Math.round(r.short.m), walk_seconds: Math.round(r.short.sec), route_score_0_100: r1(toScore(r.short.avg)), percent_of_walk_time_in_high_load: Math.round(r.short.highPct) },
+        how_scored: "route score = SenseTwin Score averaged over walking time (crowded halls are slower, so they count longer); higher = calmer",
         source: "simulated", shown_on_map: true,
       };
     }
@@ -189,7 +190,7 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
           continue;
         }
         const r = await call<RouteResult>({ type: "route", from: a.i, to: b.i, via: null, K: 12, spots: t.spots, avoid: [], period: 1 });
-        legs.push(r.none ? { from: a.name, to: b.name, error: "no hallway route" } : { from: a.name, to: b.name, metres: Math.round(r.calm.m), route_score_0_100: r1(toScore(r.calm.avg)), percent_in_high_load: Math.round(r.calm.highPct) });
+        legs.push(r.none ? { from: a.name, to: b.name, error: "no hallway route" } : { from: a.name, to: b.name, metres: Math.round(r.calm.m), walk_seconds: Math.round(r.calm.sec), route_score_0_100: r1(toScore(r.calm.avg)), percent_of_walk_time_in_high_load: Math.round(r.calm.highPct) });
       }
       return { period: "passing", legs, source: "simulated", tip: "The My day page shows these with the bell schedule and quiet spots." };
     }

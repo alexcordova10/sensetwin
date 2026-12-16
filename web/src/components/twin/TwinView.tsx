@@ -10,7 +10,7 @@ import type { Affine } from "../../lib/georef";
 import { useProfile } from "../../store/profile";
 import type { SourceKind } from "../../lib/sources";
 import SoundReading from "./SoundReading";
-import { toScore } from "../../lib/score";
+import { fmtWalk, toScore } from "../../lib/score";
 
 /*
   The building twin: time of day, room/hallway details with ranges and sources, live fixes, calm routes with
@@ -380,7 +380,7 @@ function RoutePanel(props: {
         <div className="flex flex-col gap-2" data-testid="route-result">
           <RouteRow label={props.K === 0 && !props.avoid.length ? "Your route" : "Calm route"} r={c} color={ROUTE_COLORS.calm} />
           <RouteRow label="Shortest route" r={s} color={ROUTE_COLORS.short} dashed />
-          <p className="text-sm text-muted">Calm route is {Math.round(c.m - s.m)} m longer and {Math.max(0, s.avg - c.avg).toFixed(0)} points calmer on average. Route score = average SenseTwin Score along the walk (higher is calmer).</p>
+          <p className="text-sm text-muted">Calm route is {Math.round(c.m - s.m)} m longer and {Math.max(0, s.avg - c.avg).toFixed(0)} points calmer on average. Route score = SenseTwin Score averaged over the time you spend on each part of the walk (crowded halls are slower, so they count for longer). Higher is calmer.</p>
           {route.onlyWay && <p className="text-sm bg-accent-soft p-2">There's no way around a hallway you blocked: it's the only hallway connecting these rooms, so the route still uses it.</p>}
           {c.passed.length > 0 && <p className="text-sm bg-accent-soft p-2">Last resort: this trip passes through {c.passed.join(", ")}: the map shows no hallway door for one of these rooms. If that's wrong, fix the doorway in “Edit plan”.</p>}
           {route.change && <p className={`text-sm p-2 ${route.change.changed ? "bg-accent-soft" : "text-muted"}`} role="status">{route.change.text}</p>}
@@ -405,12 +405,12 @@ function RoutePanel(props: {
   );
 }
 
-function RouteRow({ label, r, color, dashed }: { label: string; r: { m: number; avg: number; peak: number; highPct: number }; color: string; dashed?: boolean }) {
+function RouteRow({ label, r, color, dashed }: { label: string; r: { m: number; sec: number; avg: number; peak: number; highPct: number }; color: string; dashed?: boolean }) {
   return (
     <div className="grid grid-cols-[1fr_auto] gap-x-3 text-sm items-baseline">
       <span className="flex items-center gap-2"><span aria-hidden="true" className={`inline-block w-6 ${dashed ? "border-t-2 border-dashed" : "h-1.5 "}`} style={dashed ? { borderColor: color } : { background: color }} />{label}</span>
       <span className="tabular-nums font-semibold">{Math.round(toScore(r.avg))}/100</span>
-      <span className="text-muted col-span-2 tabular-nums">{Math.round(r.m)} m · lowest spot {Math.round(toScore(r.peak))} · {Math.round(r.highPct)}% of the walk in high-load spots <SourceTag kind="simulated" /></span>
+      <span className="text-muted col-span-2 tabular-nums">{Math.round(r.m)} m · about {fmtWalk(r.sec)} · lowest spot {Math.round(toScore(r.peak))} · {Math.round(r.highPct)}% of the walking time in high-load spots <SourceTag kind="simulated" /></span>
     </div>
   );
 }

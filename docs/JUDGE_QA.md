@@ -27,6 +27,9 @@ The API key stays on the server, encrypted, never sent to the browser. There's a
 **Why "where fixes could help most" instead of rankings?**
 A ranking would invite "worst school" headlines from uncertain estimates. We only mark a school when it's in its state's top fifth in at least 80% of random draws. In Virginia, 397 of 1,850 schools are too uncertain to call, and we say that too.
 
+**How is a route scored?**
+By adding up the walk over time, like a noise "dose": each part of the route counts for the seconds you'd spend there, and crowded halls are slower (a published walking-speed vs crowd-density relation, Weidmann 1993). The route score is that time-weighted average SenseTwin Score. On TJ it changed scores by under half a point typically and up to ~3 points in packed passing periods, so it refines the numbers rather than replacing them. We haven't yet checked it against how students rate their walks; that's planned with our TJ data.
+
 **Do the routes really avoid classrooms?**
 Yes, that's a hard rule. Routes use only hallways, lobbies and doorways. In our audit on the TJ twin, 1,200 of 1,200 trips stayed in hallways, with 0 cut-throughs and 0 calm routes over the length cap (+35% or +15 m). The only exception is a staff room whose only door opens into a library or office, and the app shows a note when that happens.
 

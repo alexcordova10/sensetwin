@@ -22,7 +22,22 @@ export const MAX_EXTRA_M = 15;
 export type AvoidGroup = "cafeteria" | "gym" | "mechanical" | "lobby";
 
 export type RouteOpts = { period: Period; spots: Spot[]; avoid: AvoidGroup[]; mark?: Uint8Array | null; useAvoid?: boolean };
-export type Route = { path: number[]; m: number; avg: number; peak: number; highPct: number; passed: string[]; mode: 0 | 1; cutThrough: boolean };
+// avg / highPct are TIME-weighted: each step counts by how long you spend there (crowded halls are slower).
+// sec = estimated walking time. avgByDistance = the old distance-weighted average, kept for comparison.
+export type Route = { path: number[]; m: number; sec: number; avg: number; avgByDistance: number; peak: number; highPct: number; passed: string[]; mode: 0 | 1; cutThrough: boolean };
+
+/*
+  Walking speed vs crowding: Weidmann (1993), the most-cited pedestrian speed-density relation (free speed 1.34 m/s,
+  gamma 1.913 per m², jam density 5.4 people per m²). Fitted mostly on adult, one-direction flows, so it's an
+  assumption for school hallways (evidence: walk_speed_density_weidmann1993). Floor of 0.25 m/s (very packed halls
+  still shuffle forward).
+*/
+export const FREE_SPEED = 1.34;
+export function walkSpeed(den: number): number {
+  if (!(den > 0)) return FREE_SPEED;
+  if (den >= 5.4) return 0.25;
+  return Math.max(0.25, FREE_SPEED * (1 - Math.exp(-1.913 * (1 / den - 1 / 5.4))));
+}
 
 export class Router {
   // SPEED (identical routes): per-room cell lists + bounding boxes computed once, and search buffers reused
@@ -192,25 +207,32 @@ export class Router {
 
   stats(path: number[], from: TwinRoom, to: TwinRoom, mode: 0 | 1): Route {
     const { grid, w } = this.tm.d, tm = this.tm;
-    let len = 0, sum = 0, n = 0, peak = 0, high = 0;
+    // Integrate over TIME: each step's load counts for the seconds spent on it (step length / walking speed there).
+    let len = 0, sum = 0, n = 0, peak = 0, sec = 0, tSum = 0, tAll = 0, tHigh = 0;
     for (let j = 0; j < path.length; j++) {
       const k = path[j];
+      let step = 1;
       if (j) {
         const a = path[j - 1];
-        len += Math.abs((a % w) - (k % w)) + Math.abs(((a / w) | 0) - ((k / w) | 0)) > 1 ? Math.SQRT2 : 1;
+        step = Math.abs((a % w) - (k % w)) + Math.abs(((a / w) | 0) - ((k / w) | 0)) > 1 ? Math.SQRT2 : 1;
+        len += step;
       }
       const v = tm.cellSLI[k] >= 0 ? tm.cellSLI[k] : null;
+      const dt = (step * tm.cellM) / walkSpeed(v != null ? tm.cellDen[k] : 0);
+      sec += j ? dt : 0;
       if (v != null) {
         sum += v;
         n++;
         peak = Math.max(peak, v);
-        if (v >= 60) high++;
+        tSum += v * dt;
+        tAll += dt;
+        if (v >= 60) tHigh += dt;
       }
     }
     const passedIds = [...new Set(path.map((k) => grid[k]).filter((g) => g !== DOOR && !tm.hallI.has(g) && g !== from.i && g !== to.i))];
     const passed = passedIds.map((g) => tm.byI[g]?.name).filter(Boolean) as string[];
     const cutThrough = passedIds.some((g) => !LAST_RESORT_THROUGH.has(tm.byI[g]?.type ?? "unknown"));
-    return { path, m: len * tm.cellM, avg: n ? sum / n : 0, peak, highPct: n ? (100 * high) / n : 0, passed, mode, cutThrough };
+    return { path, m: len * tm.cellM, sec, avg: tAll ? tSum / tAll : 0, avgByDistance: n ? sum / n : 0, peak, highPct: tAll ? (100 * tHigh) / tAll : 0, passed, mode, cutThrough };
   }
 
   // Calm route within the cap: relax the calm priority until the route is at most +35% (+15 m) longer.
@@ -231,8 +253,8 @@ export class Router {
     if (via && via !== a && via !== b) {
       const r1 = this.calmRoute(a, via, K, opts), r2 = this.calmRoute(via, b, K, opts);
       if (!r1 || !r2) return null;
-      const n = r1.path.length + r2.path.length;
-      return { path: r1.path.concat(r2.path), m: r1.m + r2.m, avg: (r1.avg * r1.path.length + r2.avg * r2.path.length) / n, peak: Math.max(r1.peak, r2.peak), highPct: (r1.highPct * r1.path.length + r2.highPct * r2.path.length) / n, passed: [...r1.passed, ...r2.passed], mode: (r1.mode || r2.mode) as 0 | 1, cutThrough: r1.cutThrough || r2.cutThrough };
+      const n = r1.path.length + r2.path.length, t = r1.sec + r2.sec || 1;
+      return { path: r1.path.concat(r2.path), m: r1.m + r2.m, sec: r1.sec + r2.sec, avg: (r1.avg * r1.sec + r2.avg * r2.sec) / t, avgByDistance: (r1.avgByDistance * r1.path.length + r2.avgByDistance * r2.path.length) / n, peak: Math.max(r1.peak, r2.peak), highPct: (r1.highPct * r1.sec + r2.highPct * r2.sec) / t, passed: [...r1.passed, ...r2.passed], mode: (r1.mode || r2.mode) as 0 | 1, cutThrough: r1.cutThrough || r2.cutThrough };
     }
     return this.calmRoute(a, b, K, opts);
   }

@@ -64,3 +64,20 @@ describe("your own spots change routes", () => {
     expect(sideOf(r.path, 60)).not.toBe(sideOf(short.path, 60));
   });
 });
+
+describe("time-weighted route scores", () => {
+  it("a crowded stretch counts for longer than an empty one; walking time is reported", () => {
+    const tm = new TwinModel(ringBuilding());
+    tm.compute(1, DEFAULT_WEIGHTS);
+    const R = new Router(tm);
+    const r = R.calmRoute(tm.byI[2], tm.byI[3], 12, { period: 1, spots: [], avoid: [] })!;
+    expect(r.sec).toBeGreaterThan(r.m / 1.35); // never faster than free walking speed
+    // make half the route very crowded: the time-weighted average moves toward that half's load
+    const half = r.path.slice(0, r.path.length >> 1);
+    for (const k of half) tm.cellDen[k] = 3;
+    const r2 = R.stats(r.path, tm.byI[2], tm.byI[3], 0);
+    expect(r2.sec).toBeGreaterThan(r.sec);
+    const firstHalfAvg = half.filter((k) => tm.cellSLI[k] >= 0).reduce((s, k) => s + tm.cellSLI[k], 0) / half.filter((k) => tm.cellSLI[k] >= 0).length;
+    expect(Math.abs(r2.avg - firstHalfAvg)).toBeLessThan(Math.abs(r2.avgByDistance - firstHalfAvg));
+  });
+});

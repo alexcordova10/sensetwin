@@ -5,3 +5,6 @@
 export const SCORE_NAME = "SenseTwin Score";
 export const toScore = (load: number) => 100 - load;
 export const scoreRange = (loadLow: number, loadHigh: number): [number, number] => [100 - loadHigh, 100 - loadLow];
+
+// Walking time for a route, e.g. 95 -> "1 min 35 s".
+export const fmtWalk = (sec: number) => (sec < 60 ? `${Math.round(sec)} s` : `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s`);

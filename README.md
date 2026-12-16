@@ -19,7 +19,7 @@ SenseTwin works at two scales:
 | Schools (home) | Search or click any school; see its score, range, drivers and sources |
 | School profile | Score, what drives it, inputs with sources, fix ideas, "Explain this school" (Claude) |
 | My building | Upload an evacuation map → private twin; edit labels and doors; explore, plan routes, add spots, take sound readings |
-| My day | Bell schedule (TJHSST Anchor/Blue/Red presets or your own) → calm route and route score for every class change |
+| My day | Bell schedule (TJHSST Anchor/Blue/Red presets or your own) → calm route, walking time and route score for every class change (route scores are averaged over walking time: crowded halls are slower, so they count for longer) |
 | Profile | Describe what's hard for you (Claude turns it into settings you confirm) or use sliders; every score re-weights for you |
 | Planning assistant | Ask questions like "We have $15,000 for TJHSST, what first?"; Claude calls SenseTwin's own tools, which run in your browser |
 | Fix planner | Free fixes first, then most benefit per dollar within a budget; costs are marked "ESTIMATE – verify" |

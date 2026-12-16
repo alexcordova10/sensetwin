@@ -161,11 +161,11 @@
 <section class="section">
   <h2>The full tech stack</h2>
   <div class="arch">
-    <div class="box browser"><h4>Your browser</h4><ul><li>School map</li><li>Building twin</li><li>Computer-vision worker (OpenCV.js)</li><li>Routing worker (A*)</li><li>Sound meter (Web Audio)</li><li>Floor plans stay here</li></ul></div>
+    <div class="box browser"><h4>Your browser</h4><ul><li>School map</li><li>Building twin</li><li>Computer-vision worker (OpenCV.js)</li><li>Routing worker (A*)</li><li>Sound meter (Web Audio)</li><li>Floor plan reading happens here</li></ul></div>
     <div class="arrow">⇄</div>
-    <div class="box server"><h4>Vercel Functions</h4><ul><li>Claude proxy (budget, caps)</li><li>Accounts (encrypted)</li><li>Admin settings</li><li>Team demo building</li></ul></div>
+    <div class="box server"><h4>Vercel Functions</h4><ul><li>Claude proxy (budget, caps)</li><li>Accounts</li><li>Your buildings + settings (owner-only)</li><li>Admin settings</li></ul></div>
     <div class="arrow">⇄</div>
-    <div class="box"><h4>Services</h4><ul><li>Claude API (Anthropic)</li><li>Upstash Redis (encrypted data, usage)</li></ul></div>
+    <div class="box"><h4>Services</h4><ul><li>Claude API (Anthropic)</li><li>Upstash Redis (post-quantum encrypted data, usage)</li></ul></div>
   </div>
   <div class="pipeline"><strong>Offline data pipeline (Python):</strong> public data (NCES, BTS noise map, Overture buildings) → per-school estimates with ranges → static map tiles and data files served with the site.</div>
 
@@ -175,11 +175,11 @@
     <tr><td>Maps</td><td>MapLibre GL 6, PMTiles (one file of map tiles), OpenFreeMap base map, tiles built with tippecanoe</td></tr>
     <tr><td>Computer vision</td><td>OpenCV.js 5 in a Web Worker: finds rooms, hallways and doorways on an evacuation map. Ported from a Python OpenCV tool, with golden "identical output" tests to prove both give the same result</td></tr>
     <tr><td>Physics</td><td>Sabine/Eyring reverberation (echo), A-weighting, Monte Carlo with 500 seeded draws for ranges, smooth logistic scoring curves</td></tr>
-    <tr><td>Routing</td><td>A* search with a typed binary heap, penalty arrays, hallway-only rules, calm routes capped at +35% / +15 m over the shortest, alternatives, blocking a hallway</td></tr>
+    <tr><td>Routing</td><td>A* search with a typed binary heap, penalty arrays, hallway-only rules, calm routes capped at +35% / +15 m over the shortest, alternatives, blocking a hallway; route scores integrated over walking time (Weidmann 1993 walking speed vs crowd density)</td></tr>
     <tr><td>Audio</td><td>Web Audio API, fft.js (FFT), IEC 61672 A-weighting, Schroeder backward integration for the clap-test echo time. On the device only; audio is never stored</td></tr>
     <tr><td>Generative AI</td><td>Claude API: Claude Sonnet 5.5 (floor plan labels, planning assistant with tool use) and Claude Haiku 5.5 (profile from your own words, school explanations). Structured JSON outputs, prompt caching; the assistant's tools run in the user's browser</td></tr>
     <tr><td>Server</td><td>Vercel Functions (TypeScript), Upstash Redis, post-quantum encryption (ML-KEM-768 + ChaCha20-Poly1305), bcrypt password hashing, JWT HttpOnly session cookies, double-submit CSRF protection, rate limits and lockouts, monthly AI budget and daily caps</td></tr>
-    <tr><td>Accounts</td><td>Email + password, 13+. Profile, schedule, spots, readings and calibration sync encrypted. Floor plans never sync, except the team's TJ demo building on the admin account (encrypted, admin-only)</td></tr>
+    <tr><td>Accounts</td><td>Email + password, 13+. Profile, schedule, spots, readings, calibration and buildings (floor plans) sync between devices, encrypted, readable only by the owner; up to 8 floors per account</td></tr>
     <tr><td>Data pipeline</td><td>Python 3.12, NumPy, OpenCV, rasterio/GDAL, DuckDB (spatial + httpfs) on Overture Maps, pyroomacoustics for validation. Data: NCES EDGE 2024–25, BTS National Transportation Noise Map 2022, Overture buildings, NoiseCapture</td></tr>
     <tr><td>Testing &amp; CI</td><td>Vitest (about 100 unit tests), Playwright browser tests (desktop + phone), pytest, private routing audits on our TJ twin, GitHub Actions with a secret scan, Lighthouse accessibility 96–100</td></tr>
     <tr><td>Hosting</td><td>Vercel (site and functions), GitHub (code)</td></tr>
@@ -191,6 +191,7 @@
   <table>
     <tr><th style="width:24%">Term</th><th>Meaning</th></tr>
     <tr><td>SenseTwin Score</td><td>0–100, <strong>higher = calmer</strong>. It's 100 minus a "sensory load" built from noise, echo and crowding. A fix <em>raises</em> the score.</td></tr>
+    <tr><td>Route score</td><td>The SenseTwin Score <strong>integrated over walking time</strong>: each part of the walk counts for the seconds you spend there (crowded halls are slower, using Weidmann's 1993 speed–density relation), divided by total time. Switching to this moved TJ route scores by under half a point typically, up to ~3 in crowded passing periods.</td></tr>
     <tr><td>Digital twin</td><td>A computer model of a real building: rooms, hallways and doors, with estimated noise, echo and crowding for class time, passing periods and lunch.</td></tr>
     <tr><td>Monte Carlo</td><td>Running the calculation 500 times with inputs drawn from their likely ranges, so we report a range instead of one fake-precise number.</td></tr>
     <tr><td>RT60 / echo</td><td>How long a sound takes to fade by 60 dB. Classrooms should be about 0.6 s or less; gyms can be several seconds.</td></tr>
@@ -200,7 +201,7 @@
 
   <h3>What SenseTwin does (current product)</h3>
   <ul>
-    <li><strong>School map:</strong> every U.S. public school (about 94,600) with a SenseTwin Score, a likely range and sources. Virginia (1,850 schools) is fully processed; other states are being processed.</li>
+    <li><strong>School map:</strong> all 94,594 U.S. public schools (50 states + DC), each with a SenseTwin Score, a likely range and sources. Nationally: median score 71/100 (most schools 54–89); crowding lowers the score most at 82,045 schools; 8,376 schools are consistently in their state's top fifth ("where fixes could help most"). Source: reports/summary_numbers.md.</li>
     <li><strong>School profiles:</strong> what drives the score, inputs with source tags, "Explain this school", and ideas for where fixes could help most.</li>
     <li><strong>My building:</strong> turn an evacuation map into a private twin; explore, plan calm routes, mark spots, take sound readings.</li>
     <li><strong>My day:</strong> bell schedules (TJ Anchor/Blue/Red days or your own) → a calm route for every class change.</li>
@@ -233,7 +234,7 @@
     <li><strong>Source label on every number</strong>: public data, simulated, literature, assumption, from floor plan, or your reading.</li>
     <li><strong>AI text is marked "AI-generated"</strong>, and every AI feature has a no-AI fallback.</li>
     <li><strong>User confirmation</strong> before AI changes anything personal.</li>
-    <li><strong>Privacy</strong>: floor plans stay on the device; sound is analyzed and thrown away; the API key stays on the server, encrypted.</li>
+    <li><strong>Privacy</strong>: floor plans and personal data are saved encrypted (post-quantum) to the owner's account and never shown to anyone else; sound is analyzed on the device and thrown away; the API key stays on the server, encrypted.</li>
     <li><strong>Cost and abuse controls</strong>: a monthly budget, daily caps per visitor, and an admin page to turn features off.</li>
     <li><strong>Respectful framing</strong>: "where fixes could help most", never "worst schools".</li>
   </ul>
@@ -285,7 +286,7 @@
     <tr><td>Fix planner overstated staggered passing periods (−11 points) by applying hallway crowding to the whole day</td><td>Counted it only during passing periods: about +3.7 SenseTwin Score points at TJ</td></tr>
     <tr><td>Route search too slow (215 ms)</td><td>Typed heap + reusable buffers: ~27 ms, identical routes</td></tr>
     <tr><td>Phone microphones aren't calibrated</td><td>Calibration step; readings labeled "uncalibrated"</td></tr>
-    <tr><td>Floor plans are a school-safety risk</td><td>Kept them on the user's device</td></tr>
+    <tr><td>Floor plans are a school-safety risk</td><td>Private to the uploader: encrypted (post-quantum) in their own account, never shown to anyone else, never in our code</td></tr>
     <tr><td>"Sensory Load" (higher = worse) confused people</td><td>Renamed to SenseTwin Score (higher = calmer) after a teammate's feedback</td></tr>
   </table>
   <div class="callout"><div class="label">Sample response</div>

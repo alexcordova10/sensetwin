@@ -9,11 +9,12 @@ import { BELL_PRESETS, DEFAULT_SCHEDULE, loadSchedule, loadUserData, modelReadin
 import { call, initTwin, type Computed, type RouteResult } from "../lib/twin/client";
 import type { Period, Spot, TwinRoom } from "../lib/twin/model";
 import { useProfile } from "../store/profile";
-import { toScore } from "../lib/score";
+import { fmtWalk, toScore } from "../lib/score";
 
 /*
   My day: your classes in order -> a calm route for every class change (lunch conditions when heading to the
-  cafeteria), with length, route score (average SenseTwin Score along the walk, higher = calmer), % of the walk in high-load spots,
+  cafeteria), with length, route score (SenseTwin Score averaged over the time spent on each part of the walk, higher = calmer), walking time,
+  % of the walking time in high-load spots,
   the "leave 2-3 minutes early" comparison (an accommodation to ask about), and the nearest quiet spot.
   Everything is computed on this device from your saved building; nothing is uploaded.
 */
@@ -181,7 +182,7 @@ function MyDay() {
                       <h3 className="font-semibold">{l.atLabel}: {l.from.name} → {l.to.name} <span className="text-sm font-normal text-muted">({l.period === 2 ? "lunch" : "passing period"})</span></h3>
                       {l.route ? (
                         <>
-                          <p className="text-sm">Route score <strong className="tabular-nums">{Math.round(toScore(l.route.avg))}/100</strong> · {Math.round(l.route.m)} m · {Math.round(l.route.highPct)}% of the walk in high-load spots <SourceTag kind="simulated" /></p>
+                          <p className="text-sm">Route score <strong className="tabular-nums">{Math.round(toScore(l.route.avg))}/100</strong> · {Math.round(l.route.m)} m · about {fmtWalk(l.route.sec)} · {Math.round(l.route.highPct)}% of the walking time in high-load spots <SourceTag kind="simulated" /></p>
                           {l.early && l.route.highPct > 15 && (
                             <p className="text-sm text-muted">Leaving 2–3 minutes before the bell (empty halls) would cut high-load time {Math.round(l.route.highPct)}% → {Math.round(l.early.highPct)}%. This is an accommodation you can ask your school about.</p>
                           )}
