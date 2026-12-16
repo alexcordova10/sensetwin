@@ -7,8 +7,8 @@ export default function AddYourSchoolData({ schoolName }: { schoolName?: string 
   const account = useAccount((a) => a.account);
   return (
     <Panel className="flex flex-col gap-2 !border-accent">
-      <h2 className="font-semibold">{schoolName ? `Go to ${schoolName}? Add your own data` : "Know a school from the inside? Add your own data"}</h2>
-      <p className="text-sm">The map estimates every school from public data. With a free account you can go room by room: add your building's evacuation map, your bell schedule and classes, and sound readings from your phone. You get calm routes between classes and a SenseTwin Score for every room and hallway.</p>
+      <h2 className="font-semibold">{schoolName ? "Go here? Go room by room" : "Go room by room in your school"}</h2>
+      <p className="text-sm">Upload the evacuation map to get a score for every room and hallway, plus calm routes between classes. Free account.</p>
       <div className="flex flex-wrap gap-2">
         {account ? (
           <Link to="/twin" className="inline-flex items-center min-h-11 px-5 bg-accent text-on-accent font-semibold no-underline">Add your building</Link>

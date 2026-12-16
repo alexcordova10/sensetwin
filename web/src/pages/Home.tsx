@@ -34,7 +34,7 @@ export default function Home() {
   }
 
   return (
-    <div className="flex flex-col md:grid md:grid-cols-[24rem_1fr] md:h-[calc(100dvh-6.25rem)]">
+    <div className="flex flex-col md:grid md:grid-cols-[24rem_1fr] md:h-[calc(100dvh-6.25rem-2px)]">
       {/* On phones the map comes first; on desktop it fills the right side. */}
       <Suspense fallback={<div className="order-1 md:order-2 h-[55dvh] md:h-full w-full bg-sunk" aria-hidden="true" />}>
         <SchoolMap
@@ -47,7 +47,7 @@ export default function Home() {
         <div>
           <h1 className="font-display text-[1.75rem] md:text-[2rem] leading-tight">How loud, echoey and crowded is a school?</h1>
           <p className="mt-3 text-muted">
-            Every U.S. public school gets a building-level SenseTwin Score (100 = calmest) from public records and published research. For room-by-room detail and calm routes, add <Link to="/twin">your own building</Link>.
+            A 0–100 score for every U.S. public school (100 = calmest), from public data.
           </p>
         </div>
 
@@ -115,7 +115,7 @@ export default function Home() {
           <h2 className="font-semibold mb-3">Reading the map</h2>
           <LoadLegend />
           <ul className="mt-3 text-sm text-muted flex flex-col gap-1">
-            <li>Each dot is a public school, estimated from public data. Brighter (toward yellow) = lower score (more noise, echo or crowding expected).</li>
+            <li>Each dot is a school. Yellower = more noise, crowding or echo expected.</li>
           </ul>
         </Panel>
 
@@ -123,7 +123,7 @@ export default function Home() {
           <Panel>
             <h2 className="font-semibold mb-2">{STATE_NAMES[state]}</h2>
             <p className="text-sm">
-              {st.schools.toLocaleString()} public schools. {st.processed ? <>Typical SenseTwin Score {Math.round(toScore(st.median))} (most between {Math.round(toScore(st.p90))} and {Math.round(toScore(st.p10))}). {st.fixes_help_most} schools are consistently in the state's top fifth: where fixes could help most.</> : "Processing pending."}
+              {st.schools.toLocaleString()} schools. {st.processed ? <>Typical score {Math.round(toScore(st.median))} (most {Math.round(toScore(st.p90))}–{Math.round(toScore(st.p10))}). {st.fixes_help_most} are where fixes could help most.</> : "Processing pending."}
             </p>
           </Panel>
         )}

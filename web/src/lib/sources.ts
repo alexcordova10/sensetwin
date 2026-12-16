@@ -15,7 +15,7 @@ export const SOURCES: Record<SourceKind, { label: string; glyph: string; explain
   simulated: { label: "simulated", glyph: "∿", explain: "Calculated by our physics model." },
   literature: { label: "literature", glyph: "¶", explain: "A typical value reported in published research or standards." },
   assumption: { label: "assumption", glyph: "?", explain: "Our working value where no published number fits; shown with a wider range." },
-  floorplan: { label: "from floor plan", glyph: "▦", explain: "Read from the floor plan you uploaded (stays on your device)." },
+  floorplan: { label: "from floor plan", glyph: "▦", explain: "Read from the floor plan you uploaded (private to your account)." },
   guessed: { label: "doorway guessed", glyph: "⋯", explain: "The map didn't show this door clearly, so the app inferred it." },
   reading: { label: "your reading", glyph: "●", explain: "Measured with your phone's microphone." },
 };

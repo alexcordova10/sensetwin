@@ -81,9 +81,11 @@ export default function AppShell() {
           <Outlet />
         </main>
 
-        <footer className="border-t border-line text-sm text-muted mb-20 md:mb-0">
-          <div className="mx-auto max-w-7xl px-4 md:px-6 py-6 flex flex-wrap gap-x-6 gap-y-2">
-            <span>SenseTwin · a Presidential AI Challenge project</span>
+        {/* One slim line (2.25rem on desktop) so the home map + footer fit exactly in the window. */}
+        <footer className="border-t border-line text-xs text-muted mb-20 md:mb-0">
+          <div className="mx-auto max-w-7xl px-4 md:px-6 py-2 md:h-9 md:py-0 flex flex-wrap md:flex-nowrap items-center gap-x-5 gap-y-1">
+            <span>SenseTwin · Presidential AI Challenge</span>
+            <span>Estimates, not measurements</span>
             <Link className="text-muted" to="/about">How it works</Link>
             <Link className="text-muted" to="/privacy">Privacy</Link>
             <Link className="text-muted" to="/admin">Admin</Link>

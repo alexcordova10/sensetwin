@@ -57,7 +57,7 @@ function paintBasemap(m: maplibregl.Map) {
     encoding: "terrarium",
     tileSize: 256,
     maxzoom: 13,
-    attribution: "Terrain: Tilezen/Mapzen elevation tiles (AWS Open Data; SRTM, USGS 3DEP, GMTED, ETOPO1 and others)",
+    attribution: "Terrain: Tilezen (AWS Open Data)",
   });
   // just above the land colors, below water, roads, borders and labels
   const before = has("park") ? "park" : m.getStyle().layers.find((l) => l.type !== "background" && l.type !== "raster")?.id;
@@ -113,14 +113,12 @@ export default function SchoolMap({
       fadeDuration: reduceMotion ? 0 : 300,
     });
     map.current = m;
-    // Phones: keep the map credits collapsed behind the (i) button so they don't cover the map.
-    if (matchMedia("(max-width: 767px)").matches) {
-      m.once("load", () => {
-        const a = el.current?.querySelector(".maplibregl-ctrl-attrib");
-        a?.classList.remove("maplibregl-compact-show");
-        a?.removeAttribute("open");
-      });
-    }
+    // Keep the map credits collapsed behind the (i) button so they don't cover the map (tap it to read them).
+    m.once("load", () => {
+      const a = el.current?.querySelector(".maplibregl-ctrl-attrib");
+      a?.classList.remove("maplibregl-compact-show");
+      a?.removeAttribute("open");
+    });
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     let triedFallback = false;
     m.on("error", (e: maplibregl.ErrorEvent) => {
@@ -137,7 +135,7 @@ export default function SchoolMap({
       m.addSource("schools", {
         type: "vector",
         url: `pmtiles://${location.origin}/data/schools.pmtiles`,
-        attribution: "Schools: NCES EDGE 2024-25 · Noise: BTS/USDOT · Buildings: © Overture Maps (ODbL)",
+        attribution: "Schools: NCES · Noise: BTS · Buildings: © Overture Maps (ODbL)",
       });
       const color = colorFor(weightsRef.current);
       const radius: maplibregl.ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 4, 2, 8, 4, 12, 8];

@@ -74,9 +74,6 @@ export default function School() {
               const at = (q: 0 | 1 | 2) => personalScore({ outside_noise: d.components.outside_noise[q], crowding: d.components.crowding[q], school_size: d.components.school_size[q] }, weights);
               return <ScoreBar label="For your profile" value={toScore(at(1))} low={toScore(Math.max(at(0), at(2)))} high={toScore(Math.min(at(0), at(2)))} source="simulated" />;
             })()}
-            <p className="text-sm text-muted">
-              Higher is calmer. Built from public data on outside noise, crowding and school size. For room-by-room detail, add your building.
-            </p>
             {d.fixes_help_most && (
               <p className="bg-accent-soft text-accent px-3 py-2 text-sm">
                 In {STATE_NAMES[d.state] ?? d.state}'s top fifth in {Math.round(d.top_share * 100)}% of draws: one of the schools where fixes could help most.
@@ -86,7 +83,7 @@ export default function School() {
 
           <Panel>
             <h2 className="font-display text-xl mb-1">What drives it</h2>
-            <p className="text-sm text-muted mb-4">Points each factor takes off a perfect 100 (median, default profile).</p>
+            <p className="text-sm text-muted mb-4">Points each part takes off 100.</p>
             <ul className="flex flex-col gap-4">
               {(Object.keys(DRIVER_LABEL) as (keyof typeof DRIVER_LABEL)[]).map((k) => (
                 <li key={k}>
@@ -134,7 +131,7 @@ export default function School() {
           <ExplainPanel detail={d} />
           <Panel>
             <h2 className="font-display text-xl mb-3">Where fixes could help</h2>
-            <p className="text-sm text-muted mb-3">Ideas matched to the biggest driver here. Free ones first. Costs and benefits get modeled in the Fix planner.</p>
+            <p className="text-sm text-muted mb-3">For the biggest driver here, free ideas first.</p>
             <ul className="flex flex-col gap-3">
               {FIX_IDEAS[mainDriver].map((f) => (
                 <li key={f.title} className="border-l-4 border-load-3 pl-3">
@@ -143,11 +140,6 @@ export default function School() {
                 </li>
               ))}
             </ul>
-          </Panel>
-          <Panel>
-            <h2 className="font-display text-xl mb-2">Room-by-room for this building?</h2>
-            <p className="text-sm mb-3">Upload a photo of the evacuation map to get a private digital twin with calm routes. It stays on your device.</p>
-            <Link to="/twin" className="text-accent font-semibold">Add your building →</Link>
           </Panel>
         </div>
       </div>
@@ -224,13 +216,16 @@ function ScoreMath({ components, score }: { components: Record<keyof typeof WEIG
   const n = part("outside_noise"), c = part("crowding"), z = part("school_size");
   const off = WEIGHTS.outside_noise * n + WEIGHTS.crowding * c + WEIGHTS.school_size * z;
   return (
-    <div className="border-l-4 border-line pl-3 flex flex-col gap-1 text-sm" data-testid="score-math">
-      <p className="font-semibold">How it's calculated (simplified)</p>
+    <div className="border-l-4 border-line pl-3 flex flex-col gap-2 text-sm" data-testid="score-math">
+      <p className="font-semibold">How the score is calculated</p>
       <p className="font-mono">Score = 100 − (0.35 × outside noise + 0.45 × crowding + 0.20 × school size)</p>
-      <p className="font-mono">
-        This school: 100 − (0.35 × {n} + 0.45 × {c} + 0.20 × {z}) = 100 − {off.toFixed(0)} ≈ {score.toFixed(0)}
-      </p>
-      <p className="text-muted">Each part is rated 0–100 from public data (100 = the worst case for that part): outside traffic and aircraft noise that gets through the walls, space per student, and number of students.</p>
+      <p className="font-mono">This school: 100 − (0.35 × {n} + 0.45 × {c} + 0.20 × {z}) = 100 − {off.toFixed(0)} ≈ {score.toFixed(0)}</p>
+      <ol className="list-decimal pl-5 flex flex-col gap-0.5">
+        <li><strong>Outside noise</strong>: traffic and aircraft noise at the school (BTS map), minus 20–35 dB blocked by the walls, compared with the 35 dBA classroom limit.</li>
+        <li><strong>Crowding</strong>: building floor area per student, compared with a typical new school.</li>
+        <li><strong>School size</strong>: enrollment; more students means bigger hallway crowds.</li>
+      </ol>
+      <p className="text-muted">Each part is 0–100 (100 = worst). Uncertain inputs are drawn 500 times: the score is the middle result, the white band holds 80% of them. Building level only, not individual rooms.</p>
     </div>
   );
 }
