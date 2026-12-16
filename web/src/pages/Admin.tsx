@@ -108,7 +108,7 @@ export default function Admin() {
       </div>
 
       {notice && (
-        <div role="status" className={`mb-6 rounded-[var(--radius)] px-4 py-3 ${notice.tone === "ok" ? "bg-load-0 text-ink" : "bg-accent-soft text-accent"}`}>
+        <div role="status" className={`mb-6 px-4 py-3 ${notice.tone === "ok" ? "bg-accent-soft text-ink" : "bg-accent-soft text-accent"}`}>
           {notice.text}
         </div>
       )}
@@ -131,7 +131,7 @@ export default function Admin() {
                     id={`model-${f}`}
                     value={s.models[f]}
                     onChange={(e) => update((d) => { d.models[f] = e.target.value; }, "Model updated.")}
-                    className="min-h-10 rounded-[var(--radius-sm)] border border-line bg-surface px-2 font-mono"
+                    className="min-h-10 border border-line bg-surface px-2 font-mono"
                   >
                     {snap.choices.models.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
@@ -222,7 +222,7 @@ function SignIn({ notice, onSignedIn }: { notice: { tone: string; text: string }
         {notice && <p role="status" className="text-muted">{notice.text}</p>}
         <label className="flex flex-col gap-1.5">
           <span className="font-semibold">Password</span>
-          <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-12 px-4 rounded-[var(--radius)] border border-line bg-surface" />
+          <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-12 px-4 border border-line bg-surface" />
         </label>
         {error && <p role="alert" className="text-accent">{error}</p>}
         <Button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
@@ -256,7 +256,7 @@ function ApiKeyPanel({ snap, act }: { snap: Snapshot; act: (b: unknown, msg: str
       >
         <label className="flex flex-col gap-1.5">
           <span className="font-semibold">{snap.key.set ? "Replace key" : "Paste key"}</span>
-          <input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" className="min-h-12 px-4 rounded-[var(--radius)] border border-line bg-surface font-mono" />
+          <input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" className="min-h-12 px-4 border border-line bg-surface font-mono" />
         </label>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={!key}>Save key</Button>
@@ -348,8 +348,8 @@ function UsagePanel({ usage, s }: { usage: Usage | null; s: Settings }) {
         This month: <strong className="tabular-nums">${usage.monthSpendUsd.toFixed(2)}</strong> of ${usage.monthlyBudgetUsd.toFixed(0)} budget
         <span className="block text-sm text-muted">Estimated from token counts × the price table. Your Anthropic invoice is the real number.</span>
       </p>
-      <div className="h-3 rounded-full bg-sunk mb-5" role="img" aria-label={`${pct.toFixed(0)}% of monthly budget used`}>
-        <div className="h-3 rounded-full bg-load-4" style={{ width: `${pct}%` }} />
+      <div className="h-3 bg-sunk mb-5" role="img" aria-label={`${pct.toFixed(0)}% of monthly budget used`}>
+        <div className="h-3 bg-load-4" style={{ width: `${pct}%` }} />
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm tabular-nums">
@@ -385,14 +385,14 @@ function UsagePanel({ usage, s }: { usage: Usage | null; s: Settings }) {
 
 function Toggle({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <Switch.Root id={id} checked={checked} onCheckedChange={onChange} className="relative h-7 w-12 shrink-0 rounded-full bg-sunk border border-line data-[state=checked]:bg-accent transition-colors">
-      <Switch.Thumb className="block h-5 w-5 translate-x-1 rounded-full bg-surface shadow transition-transform data-[state=checked]:translate-x-6" />
+    <Switch.Root id={id} checked={checked} onCheckedChange={onChange} className="relative h-7 w-12 shrink-0 bg-sunk border border-line data-[state=checked]:bg-accent transition-colors">
+      <Switch.Thumb className="block h-5 w-5 translate-x-1 bg-surface shadow transition-transform data-[state=checked]:translate-x-6" />
     </Switch.Root>
   );
 }
 
 function NumInput({ label, value, onChange, step = "1" }: { label: string; value: number; onChange: (v: string) => void; step?: string }) {
-  return <input aria-label={label} type="number" min={0} step={step} value={value} onChange={(e) => onChange(e.target.value)} className="w-28 min-h-10 rounded-[var(--radius-sm)] border border-line bg-surface px-2" />;
+  return <input aria-label={label} type="number" min={0} step={step} value={value} onChange={(e) => onChange(e.target.value)} className="w-28 min-h-10 border border-line bg-surface px-2" />;
 }
 
 function SaveField({ label, initial, onSave }: { label: string; initial: string; onSave: (v: string) => void }) {
@@ -402,7 +402,7 @@ function SaveField({ label, initial, onSave }: { label: string; initial: string;
     <form className="flex flex-col gap-1.5 mb-3" onSubmit={(e) => { e.preventDefault(); onSave(v); }}>
       <label className="text-sm font-semibold">{label}</label>
       <div className="flex gap-2">
-        <input value={v} onChange={(e) => setV(e.target.value)} className="flex-1 min-h-10 rounded-[var(--radius-sm)] border border-line bg-surface px-3" />
+        <input value={v} onChange={(e) => setV(e.target.value)} className="flex-1 min-h-10 border border-line bg-surface px-3" />
         <Button type="submit" variant="quiet" disabled={v === initial}>Save</Button>
       </div>
     </form>
@@ -411,7 +411,7 @@ function SaveField({ label, initial, onSave }: { label: string; initial: string;
 
 function StatusPill({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm ${ok ? "bg-load-0" : "bg-accent-soft text-accent"}`}>
+    <span className={`inline-flex items-center gap-2 px-3 py-1 text-sm ${ok ? "bg-accent-soft" : "bg-accent-soft text-accent"}`}>
       <span aria-hidden="true">{ok ? "●" : "○"}</span>
       {children}
     </span>

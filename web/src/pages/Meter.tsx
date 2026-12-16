@@ -86,7 +86,7 @@ function Meter() {
             </ol>
             <div><Button onClick={start}>Start the meter</Button></div>
             {err === "denied" && (
-              <div role="alert" className="text-sm rounded-[var(--radius-sm)] bg-sunk p-3">
+              <div role="alert" className="text-sm bg-sunk p-3">
                 <p className="font-semibold">The microphone is blocked for this site.</p>
                 <p>iPhone (Safari): Settings → Apps → Safari → Microphone → Ask or Allow, then reload this page. Android (Chrome): tap the icon left of the address → Permissions → Microphone → Allow, then reload.</p>
               </div>
@@ -104,7 +104,7 @@ function Meter() {
               <span className="text-2xl"> dBA</span>
               <span className="block text-sm font-sans text-muted mt-1">{step === "live" ? "right now (approximate)" : "average over the reading (Leq, approximate)"}</span>
             </p>
-            <div className="relative h-4 rounded-full bg-sunk overflow-hidden" aria-hidden="true">
+            <div className="relative h-4 bg-sunk overflow-hidden" aria-hidden="true">
               {stats && <div className="absolute inset-y-0 left-0 bg-load-5 transition-[width] duration-100" style={{ width: pct(stats.now) }} />}
             </div>
             {stats && (
@@ -132,7 +132,7 @@ function Meter() {
               {COMPARE.map((c) => (
                 <li key={c.label} className="text-sm">
                   <div className="flex justify-between"><span>{c.label}</span><span className="tabular-nums">{c.lvl.range[0]}–{c.lvl.range[1]} dBA <SourceTag kind={c.lvl.source} /></span></div>
-                  <div className="relative h-2 rounded-full bg-sunk"><div className="absolute inset-y-0 rounded-full bg-load-3" style={{ left: pct(c.lvl.range[0]), right: `calc(100% - ${pct(c.lvl.range[1])})` }} /></div>
+                  <div className="relative h-2 bg-sunk"><div className="absolute inset-y-0 bg-load-3" style={{ left: pct(c.lvl.range[0]), right: `calc(100% - ${pct(c.lvl.range[1])})` }} /></div>
                 </li>
               ))}
             </ul>
@@ -210,20 +210,20 @@ function SaveToRoomInner({ stats }: { stats: LiveStats }) {
       <h2 className="font-semibold">Where did you take this reading?</h2>
       <div className="flex flex-wrap gap-2 items-end text-sm">
         {buildings.length > 1 && (
-          <label className="flex flex-col">Building<select value={t?.name} onChange={(e) => setTwinId(twins.find((x) => x.name === e.target.value)!.id)} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">{buildings.map((b) => <option key={b}>{b}</option>)}</select></label>
+          <label className="flex flex-col">Building<select value={t?.name} onChange={(e) => setTwinId(twins.find((x) => x.name === e.target.value)!.id)} className="min-h-11 px-2 border border-line bg-surface">{buildings.map((b) => <option key={b}>{b}</option>)}</select></label>
         )}
         {floors.length > 1 && (
           <div role="tablist" aria-label="Floor" className="flex gap-1">
-            {floors.map((f) => <button key={f.id} role="tab" aria-selected={f.id === twinId} onClick={() => setTwinId(f.id)} className={`px-3 min-h-11 rounded-full border ${f.id === twinId ? "bg-accent text-white border-accent" : "border-line"}`}>Floor {f.floor}</button>)}
+            {floors.map((f) => <button key={f.id} role="tab" aria-selected={f.id === twinId} onClick={() => setTwinId(f.id)} className={`px-3 min-h-11 border ${f.id === twinId ? "bg-accent text-on-accent border-accent" : "border-line"}`}>Floor {f.floor}</button>)}
           </div>
         )}
-        <label className="flex flex-col">Or choose a room<select value={place?.kind === "room" ? place.room.i : ""} onChange={(e) => { const r = byI.get(Number(e.target.value)); setPlace(r ? { kind: "room", room: r } : null); setSaved(null); }} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface"><option value="">Choose…</option>{listRooms.map((r) => <option key={r.i} value={r.i}>{r.name}</option>)}</select></label>
-        <label className="flex flex-col">Time of day<select value={period} onChange={(e) => setPeriod(Number(e.target.value) as Period)} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">{([0, 1, 2] as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}</select></label>
+        <label className="flex flex-col">Or choose a room<select value={place?.kind === "room" ? place.room.i : ""} onChange={(e) => { const r = byI.get(Number(e.target.value)); setPlace(r ? { kind: "room", room: r } : null); setSaved(null); }} className="min-h-11 px-2 border border-line bg-surface"><option value="">Choose…</option>{listRooms.map((r) => <option key={r.i} value={r.i}>{r.name}</option>)}</select></label>
+        <label className="flex flex-col">Time of day<select value={period} onChange={(e) => setPeriod(Number(e.target.value) as Period)} className="min-h-11 px-2 border border-line bg-surface">{([0, 1, 2] as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABEL[p]}</option>)}</select></label>
       </div>
       {net && (
-        <div className="relative w-full overflow-hidden rounded-[var(--radius-sm)] border border-line cursor-crosshair" onClick={pick} data-testid="reading-plan" role="img" aria-label="Floor plan: tap where you took the reading">
+        <div className="relative w-full overflow-hidden border border-line cursor-crosshair" onClick={pick} data-testid="reading-plan" role="img" aria-label="Floor plan: tap where you took the reading">
           <img src={net.plan} alt="" className="block w-full h-auto select-none pointer-events-none" draggable={false} />
-          {marker && <span className="absolute w-5 h-5 -ml-2.5 -mt-2.5 rounded-full bg-accent border-2 border-white shadow" style={{ left: `${(100 * marker.x) / net.W}%`, top: `${(100 * marker.y) / net.H}%` }} aria-hidden="true" />}
+          {marker && <span className="absolute w-5 h-5 -ml-2.5 -mt-2.5 bg-accent border-2 border-surface shadow" style={{ left: `${(100 * marker.x) / net.W}%`, top: `${(100 * marker.y) / net.H}%` }} aria-hidden="true" />}
         </div>
       )}
       <p className="text-sm" aria-live="polite">{place ? <>Selected: <strong>{place.kind === "spot" ? `a spot in ${place.room.name}` : place.room.name}</strong></> : "Tap the plan where you were standing, or choose a room."}</p>
@@ -248,7 +248,7 @@ function Calibrate({ cal, setCal, lastDbfsLeq }: { cal: number; setCal: (v: numb
             <li>Type the real meter's average below and press Calibrate.</li>
           </ol>
           <div className="flex gap-2 items-end flex-wrap">
-            <label className="flex flex-col">Real meter's reading (dBA)<input type="number" value={ref} onChange={(e) => setRef(e.target.value)} className="w-32 min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+            <label className="flex flex-col">Real meter's reading (dBA)<input type="number" value={ref} onChange={(e) => setRef(e.target.value)} className="w-32 min-h-11 px-2 border border-line bg-surface" /></label>
             <Button variant="quiet" disabled={lastDbfsLeq == null || !ref} onClick={() => setCal(Math.round((Number(ref) - lastDbfsLeq!) * 10) / 10)}>Calibrate</Button>
             <Button variant="quiet" onClick={() => setCal(100)}>Reset</Button>
           </div>

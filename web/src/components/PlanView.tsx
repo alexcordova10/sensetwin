@@ -70,7 +70,7 @@ export default function PlanView({
       }
     }
     if (network) {
-      // walking network (half-resolution cells): mulberry dots, doorway cells darker
+      // walking network (half-resolution cells): plasma-purple dots, doorway cells darker
       const { grid, w, h, f } = network;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const v = grid[y * w + x];
@@ -86,7 +86,7 @@ export default function PlanView({
     for (const door of doors ?? []) {
       ctx.beginPath();
       ctx.arc(door.x, door.y, Math.max(3, W / 400), 0, 2 * Math.PI);
-      ctx.fillStyle = door.pass === 3 ? "#f2c879" : "#6e2b57";
+      ctx.fillStyle = door.pass === 3 ? "#febd2a" : "#8b0aa5";
       ctx.fill();
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = "#fff";
@@ -95,14 +95,14 @@ export default function PlanView({
     if (boxDraft) {
       ctx.setLineDash([8, 6]);
       ctx.lineWidth = 3;
-      ctx.strokeStyle = "#6e2b57";
+      ctx.strokeStyle = "#8b0aa5";
       ctx.strokeRect(boxDraft[0], boxDraft[1], boxDraft[2] - boxDraft[0], boxDraft[3] - boxDraft[1]);
       ctx.setLineDash([]);
     }
     if (pointDraft) {
       ctx.beginPath();
       ctx.arc(pointDraft[0], pointDraft[1], 6, 0, 2 * Math.PI);
-      ctx.fillStyle = "#6e2b57";
+      ctx.fillStyle = "#8b0aa5";
       ctx.fill();
     }
   }, [plan, W, H, lab, spaces, selected, network, doors, boxDraft, pointDraft]);
@@ -116,7 +116,7 @@ export default function PlanView({
   }
 
   return (
-    <div className={`overflow-auto rounded-[var(--radius)] border border-line bg-surface ${className}`}>
+    <div className={`overflow-auto border border-line bg-surface ${className}`}>
       <canvas
         ref={ref}
         onClick={click}

@@ -44,13 +44,13 @@ export default function SignIn() {
     <Page title={mode === "signup" ? "Create your account" : "Sign in"} lead="An account lets you add data for your school: your building, bell schedule, sound readings and sensory profile.">
       <Panel className="max-w-md flex flex-col gap-4">
         <div role="tablist" aria-label="Sign in or create account" className="flex gap-2">
-          <button role="tab" aria-selected={mode === "signin"} onClick={() => setMode("signin")} className={`px-4 min-h-10 rounded-full border ${mode === "signin" ? "bg-accent text-white border-accent" : "border-line"}`}>Sign in</button>
-          <button role="tab" aria-selected={mode === "signup"} onClick={() => setMode("signup")} className={`px-4 min-h-10 rounded-full border ${mode === "signup" ? "bg-accent text-white border-accent" : "border-line"}`}>Create account</button>
+          <button role="tab" aria-selected={mode === "signin"} onClick={() => setMode("signin")} className={`px-4 min-h-10 border ${mode === "signin" ? "bg-accent text-on-accent border-accent" : "border-line"}`}>Sign in</button>
+          <button role="tab" aria-selected={mode === "signup"} onClick={() => setMode("signup")} className={`px-4 min-h-10 border ${mode === "signup" ? "bg-accent text-on-accent border-accent" : "border-line"}`}>Create account</button>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1">Email<input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-11 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+          <label className="flex flex-col gap-1">Email<input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-11 px-3 border border-line bg-surface" /></label>
           <label className="flex flex-col gap-1">Password
-            <input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={mode === "signup" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-11 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" />
+            <input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={mode === "signup" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-11 px-3 border border-line bg-surface" />
             {mode === "signup" && <span className="text-xs text-muted">At least 10 characters. A short sentence works well.</span>}
           </label>
           {mode === "signup" && (

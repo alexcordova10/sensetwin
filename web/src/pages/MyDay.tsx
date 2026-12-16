@@ -135,29 +135,29 @@ function MyDay() {
         <div className="flex flex-col gap-4 print:hidden">
           <Panel className="flex flex-col gap-3">
             <label className="flex flex-col text-sm">Building
-              <select value={sched.twinId ?? twins?.[0]?.id ?? ""} onChange={(e) => update({ ...sched, twinId: e.target.value })} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">
+              <select value={sched.twinId ?? twins?.[0]?.id ?? ""} onChange={(e) => update({ ...sched, twinId: e.target.value })} className="min-h-11 px-2 border border-line bg-surface">
                 {twins?.map((t) => <option key={t.id} value={t.id}>{t.name}, floor {t.floor}</option>)}
               </select>
             </label>
             <label className="flex flex-col text-sm">Bell schedule
-              <select value={sched.preset} onChange={(e) => update({ ...sched, preset: e.target.value, custom: e.target.value === "custom" ? sched.custom ?? structuredClone(BELL_PRESETS.generic_high_school) : sched.custom })} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">
+              <select value={sched.preset} onChange={(e) => update({ ...sched, preset: e.target.value, custom: e.target.value === "custom" ? sched.custom ?? structuredClone(BELL_PRESETS.generic_high_school) : sched.custom })} className="min-h-11 px-2 border border-line bg-surface">
                 {Object.entries(BELL_PRESETS).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
                 <option value="custom">My own schedule</option>
               </select>
             </label>
             <p className="text-xs text-muted">Source: {preset.source}</p>
-            {now && <p className="text-sm rounded-[var(--radius-sm)] bg-accent-soft p-2">Right now ({preset.days[now.day]?.label}): {now.text}</p>}
+            {now && <p className="text-sm bg-accent-soft p-2">Right now ({preset.days[now.day]?.label}): {now.text}</p>}
           </Panel>
           <Panel className="flex flex-col gap-3">
             <div role="tablist" aria-label="Day type" className="flex flex-wrap gap-2">
-              {dayKeys.map((k) => <button key={k} role="tab" aria-selected={dayKey === k} onClick={() => { setDayKey(k); setLegs(null); }} className={`px-3 min-h-10 rounded-full border ${dayKey === k ? "bg-accent text-white border-accent" : "border-line"}`}>{preset.days[k].label}</button>)}
+              {dayKeys.map((k) => <button key={k} role="tab" aria-selected={dayKey === k} onClick={() => { setDayKey(k); setLegs(null); }} className={`px-3 min-h-10 border ${dayKey === k ? "bg-accent text-on-accent border-accent" : "border-line"}`}>{preset.days[k].label}</button>)}
             </div>
             <datalist id="myday-rooms">{routable.map((r) => <option key={r.i} value={r.name} />)}</datalist>
             <ol className="flex flex-col gap-2">
               {blocks.map((b, i) => (
                 <li key={`${b.name}-${i}`} className="grid grid-cols-[5.5rem_1fr] gap-2 items-center text-sm">
                   <span className="tabular-nums">{b.start}–{b.end}<span className="block text-xs text-muted">{b.name}</span></span>
-                  <input list="myday-rooms" aria-label={`Room for ${b.name}`} value={roomFor(b)} onChange={(e) => update({ ...sched, rooms: { ...sched.rooms, [dayKey]: { ...(sched.rooms[dayKey] ?? {}), [b.name]: e.target.value } } })} placeholder={b.lunch ? "Cafeteria (or where you eat)" : "Room"} className="min-h-10 px-2 rounded-[var(--radius-sm)] border border-line bg-surface" />
+                  <input list="myday-rooms" aria-label={`Room for ${b.name}`} value={roomFor(b)} onChange={(e) => update({ ...sched, rooms: { ...sched.rooms, [dayKey]: { ...(sched.rooms[dayKey] ?? {}), [b.name]: e.target.value } } })} placeholder={b.lunch ? "Cafeteria (or where you eat)" : "Room"} className="min-h-10 px-2 border border-line bg-surface" />
                 </li>
               ))}
             </ol>
@@ -213,9 +213,9 @@ function CustomEditor({ preset, dayKey, onChange }: { preset: BellPreset; dayKey
       <ul className="mt-2 flex flex-col gap-2">
         {day.blocks.map((b, i) => (
           <li key={i} className="flex flex-wrap gap-1 items-center">
-            <input aria-label="Block name" value={b.name} onChange={(e) => set(day.blocks.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className="w-24 min-h-9 px-2 rounded border border-line bg-surface" />
-            <input aria-label="Start" type="time" value={b.start} onChange={(e) => set(day.blocks.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)))} className="min-h-9 px-1 rounded border border-line bg-surface" />
-            <input aria-label="End" type="time" value={b.end} onChange={(e) => set(day.blocks.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)))} className="min-h-9 px-1 rounded border border-line bg-surface" />
+            <input aria-label="Block name" value={b.name} onChange={(e) => set(day.blocks.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className="w-24 min-h-9 px-2 border border-line bg-surface" />
+            <input aria-label="Start" type="time" value={b.start} onChange={(e) => set(day.blocks.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)))} className="min-h-9 px-1 border border-line bg-surface" />
+            <input aria-label="End" type="time" value={b.end} onChange={(e) => set(day.blocks.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)))} className="min-h-9 px-1 border border-line bg-surface" />
             <label className="flex items-center gap-1"><input type="checkbox" checked={Boolean(b.lunch)} onChange={(e) => set(day.blocks.map((x, j) => (j === i ? { ...x, lunch: e.target.checked } : x)))} />lunch</label>
             <button className="text-accent" aria-label="Remove block" onClick={() => set(day.blocks.filter((_, j) => j !== i))}>✕</button>
           </li>

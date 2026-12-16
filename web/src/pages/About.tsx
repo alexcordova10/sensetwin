@@ -75,6 +75,8 @@ export default function About() {
             <li>Buildings: Overture Maps Foundation buildings (release 2026-11-18.0), including OpenStreetMap data, © OpenStreetMap contributors, ODbL 1.0.</li>
             <li>Validation: NoiseCapture / Noise-Planet (Université Gustave Eiffel), ODbL 1.0. Room acoustics cross-check: pyroomacoustics (MIT).</li>
             <li>Base map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.</li>
+            <li>State outlines: U.S. Census Bureau, 2024 Cartographic Boundary Files (GeoPackage, 1:5,000,000), public domain.</li>
+            <li>Floor plan computer vision: OpenCV.js 5.1.0 (official build from opencv.org), Apache License 2.0.</li>
             <li>AI features use Claude by Anthropic. AI-written text is marked “AI-generated”.</li>
           </ul>
         </Panel>
@@ -117,7 +119,7 @@ function ValidationSection({ v }: { v: Validation }) {
       <p className="text-sm text-muted mb-2">How much the school's sensory load moves when one input goes from the low to the high end of its range, with everything else held at its middle value. (Load points; the SenseTwin Score moves the same amount the other way.)</p>
       {v.E_sensitivity.length > 1 && (
         <div role="tablist" aria-label="Example school" className="flex gap-2 mb-2">
-          {v.E_sensitivity.map((s, i) => <button key={s.school} role="tab" aria-selected={which === i} onClick={() => setWhich(i)} className={`px-3 min-h-10 rounded-full border text-sm ${which === i ? "bg-accent text-white border-accent" : "border-line"}`}>{s.school}</button>)}
+          {v.E_sensitivity.map((s, i) => <button key={s.school} role="tab" aria-selected={which === i} onClick={() => setWhich(i)} className={`px-3 min-h-10 border text-sm ${which === i ? "bg-accent text-on-accent border-accent" : "border-line"}`}>{s.school}</button>)}
         </div>
       )}
       <p className="text-sm mb-1">{tor.school}: score {tor.base} <SourceTag kind="simulated" /></p>
@@ -151,12 +153,12 @@ function EvidenceTable({ rows }: { rows: Evidence[] }) {
       <h2 className="font-display text-xl mb-1">Every cited number</h2>
       <p className="text-sm text-muted mb-3">{rows.length} values from standards, studies and product data that the model uses. Every row still <strong>needs a human check</strong> against the original source before anyone relies on it.</p>
       <div className="flex flex-wrap gap-2 mb-3">
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search (e.g. cafeteria, ceiling, ANSI)" aria-label="Search the evidence table" className="flex-1 min-w-48 min-h-11 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" />
-        <select value={space} onChange={(e) => setSpace(e.target.value)} aria-label="Type of space" className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search (e.g. cafeteria, ceiling, ANSI)" aria-label="Search the evidence table" className="flex-1 min-w-48 min-h-11 px-3 border border-line bg-surface" />
+        <select value={space} onChange={(e) => setSpace(e.target.value)} aria-label="Type of space" className="min-h-11 px-2 border border-line bg-surface">
           {spaces.map((s) => <option key={s} value={s}>{s === "all" ? "All spaces" : s.replaceAll("_", " ")}</option>)}
         </select>
       </div>
-      <div className="overflow-x-auto max-h-[32rem] overflow-y-auto border border-line rounded-[var(--radius-sm)]">
+      <div className="overflow-x-auto max-h-[32rem] overflow-y-auto border border-line ">
         <table className="text-sm w-full" data-testid="evidence-table">
           <thead className="sticky top-0 bg-surface"><tr className="text-left border-b border-line"><th className="p-2">What</th><th className="p-2">Value</th><th className="p-2">Source</th><th className="p-2">Confidence</th></tr></thead>
           <tbody>

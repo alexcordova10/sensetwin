@@ -21,7 +21,8 @@ const heightOf = (t: string) => {
   const h = (TYPES[t] ?? TYPES.other).height_m;
   return (h[0] + h[1]) / 2;
 };
-const BLANK: maplibregl.StyleSpecification = { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#eef0ec" } }] };
+// Plain background for a plan that isn't placed on the real map; uses the page background (light or dark mode).
+const blankStyle = (): maplibregl.StyleSpecification => ({ version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": getComputedStyle(document.documentElement).getPropertyValue("--fog").trim() || "#f3f2f5" } }] });
 
 // Local frame: plan pixels -> metres -> degrees around (0, 0), so MapLibre can draw an un-georeferenced plan.
 export function localAffine(m2PerPx: number): Affine {
@@ -71,7 +72,7 @@ export default function Twin3D({
     if (!el.current) return;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const center = applyAffine(affine, (Math.max(...rooms.map((r) => r.cx)) + Math.min(...rooms.map((r) => r.cx))) / 2, (Math.max(...rooms.map((r) => r.cy)) + Math.min(...rooms.map((r) => r.cy))) / 2);
-    const m = new maplibregl.Map({ container: el.current, style: live ? "https://tiles.openfreemap.org/styles/positron" : BLANK, center, zoom: 17.5, pitch: 55, bearing: -20, fadeDuration: reduce ? 0 : 300, attributionControl: live ? { compact: true } : false });
+    const m = new maplibregl.Map({ container: el.current, style: live ? "https://tiles.openfreemap.org/styles/positron" : blankStyle(), center, zoom: 17.5, pitch: 55, bearing: -20, fadeDuration: reduce ? 0 : 300, attributionControl: live ? { compact: true } : false });
     map.current = m;
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
     m.on("load", () => {
@@ -79,7 +80,7 @@ export default function Twin3D({
       m.addLayer({ id: "rooms", type: "fill-extrusion", source: "rooms", paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "base"], "fill-extrusion-opacity": 0.88 } });
       m.addSource("route", { type: "geojson", data: routeFc() });
       m.addLayer({ id: "route-casing", type: "line", source: "route", paint: { "line-color": "#fff", "line-width": 7 }, layout: { "line-join": "round", "line-cap": "round" } });
-      m.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": "#6e2b57", "line-width": 4 }, layout: { "line-join": "round", "line-cap": "round" } });
+      m.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": "#15131a", "line-width": 4 }, layout: { "line-join": "round", "line-cap": "round" } });
       const b = new maplibregl.LngLatBounds();
       for (const f of fc().features) for (const c of (f.geometry as GeoJSON.Polygon).coordinates[0]) b.extend(c as [number, number]);
       if (!b.isEmpty()) m.fitBounds(b, { padding: 30, pitch: 55, bearing: -20, duration: 0 });
@@ -105,5 +106,5 @@ export default function Twin3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomSLI, route, rooms]);
 
-  return <div ref={el} className="h-[70vh] w-full rounded-[var(--radius)] border border-line" role="region" aria-label="3D view of the building: rooms raised to ceiling height and colored by sensory load. Room details are also in the list." />;
+  return <div ref={el} className="h-[70vh] w-full border border-line" role="region" aria-label="3D view of the building: rooms raised to ceiling height and colored by sensory load. Room details are also in the list." />;
 }

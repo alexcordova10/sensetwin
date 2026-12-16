@@ -22,8 +22,8 @@ export default function RequireAccount({ title, children }: { title: string; chi
         </ul>
         <p className="text-sm text-muted">Your profile, schedule, spots and readings are saved encrypted to your account so they follow you between devices. Floor plans stay on the device where you add them. No ads, no tracking.</p>
         <div className="flex flex-wrap gap-3">
-          <Link to={`/signin?mode=signup&next=${next}`} className="inline-flex items-center min-h-11 px-5 rounded-[var(--radius)] bg-accent text-white font-semibold no-underline">Create a free account</Link>
-          <Link to={`/signin?next=${next}`} className="inline-flex items-center min-h-11 px-5 rounded-[var(--radius)] border border-line font-semibold no-underline text-ink">Sign in</Link>
+          <Link to={`/signin?mode=signup&next=${next}`} className="inline-flex items-center min-h-11 px-5 bg-accent text-on-accent font-semibold no-underline">Create a free account</Link>
+          <Link to={`/signin?next=${next}`} className="inline-flex items-center min-h-11 px-5 border border-line font-semibold no-underline text-ink">Sign in</Link>
         </div>
       </Panel>
     </Page>

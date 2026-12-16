@@ -120,20 +120,20 @@ export default function Assistant() {
             )}
             {shown.map((s, i) =>
               s.kind === "user" ? (
-                <li key={i} className="self-end max-w-[85%] rounded-[var(--radius)] bg-accent text-white px-3 py-2">{s.text}</li>
+                <li key={i} className="self-end max-w-[85%] bg-accent text-on-accent px-3 py-2">{s.text}</li>
               ) : s.kind === "assistant" ? (
                 <li key={i} className="max-w-[95%]"><Markdownish text={s.text} /><AiTag /></li>
               ) : s.kind === "tool" ? (
                 <li key={i} className="text-sm text-muted">⚙ {s.text}</li>
               ) : (
-                <li key={i} role="status" className="text-sm rounded-[var(--radius-sm)] bg-sunk p-2">{s.text}</li>
+                <li key={i} role="status" className="text-sm bg-sunk p-2">{s.text}</li>
               ),
             )}
             {busy && <li className="text-sm text-muted" role="status">Working…</li>}
           </ol>
           <div ref={endRef} />
           <form onSubmit={submit} className="flex gap-2">
-            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1500} placeholder={aiOn ? "Ask about a school or your building…" : "The assistant is turned off right now"} aria-label="Your question" disabled={!aiOn} className="flex-1 min-h-11 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" />
+            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1500} placeholder={aiOn ? "Ask about a school or your building…" : "The assistant is turned off right now"} aria-label="Your question" disabled={!aiOn} className="flex-1 min-h-11 px-3 border border-line bg-surface" />
             <Button type="submit" disabled={!aiOn || busy || !text.trim()}>Ask</Button>
           </form>
           <p className="text-xs text-muted">Your question and the tool results (public school data, or short summaries of your building, never the floor plan) go to Claude through our server. Answers are estimates, not measurements.</p>
@@ -147,7 +147,7 @@ export default function Assistant() {
               <Button className="mt-2" onClick={() => navigate("/twin", { state: { open: "__first__", route: { from: visual.from, to: visual.to, period: visual.period } } })}>Show on my map</Button>
             </Panel>
           ) : (
-            <div className="h-80 rounded-[var(--radius)] overflow-hidden border border-line">
+            <div className="h-80 overflow-hidden border border-line">
               <SchoolMap flyTo={visual?.kind === "school" ? { lon: visual.lon, lat: visual.lat, id: visual.id } : null} onSelect={(s) => navigate(`/school/${s.id}`)} />
             </div>
           )}

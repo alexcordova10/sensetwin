@@ -188,19 +188,19 @@ export default function TwinView(p: Props) {
   return (
     <div className="flex flex-col gap-4" data-testid="twin-view">
       <div className="flex flex-wrap items-center gap-3">
-        <div role="radiogroup" aria-label="Time of day" className="flex rounded-full border border-line overflow-hidden">
+        <div role="radiogroup" aria-label="Time of day" className="flex border border-line overflow-hidden">
           {([0, 1, 2] as Period[]).map((pp) => (
-            <button key={pp} role="radio" aria-checked={period === pp} onClick={() => setPeriod(pp)} className={`px-3 min-h-10 ${period === pp ? "bg-accent text-white" : "bg-surface"}`}>{PERIOD_LABEL[pp]}</button>
+            <button key={pp} role="radio" aria-checked={period === pp} onClick={() => setPeriod(pp)} className={`px-3 min-h-10 ${period === pp ? "bg-accent text-on-accent" : "bg-surface"}`}>{PERIOD_LABEL[pp]}</button>
           ))}
         </div>
-        <div role="radiogroup" aria-label="Mode" className="flex rounded-full border border-line overflow-hidden">
-          <button role="radio" aria-checked={mode === "explore"} onClick={() => setMode("explore")} className={`px-3 min-h-10 ${mode === "explore" ? "bg-ink text-white" : "bg-surface"}`}>Explore</button>
-          <button role="radio" aria-checked={mode === "route"} onClick={() => setMode("route")} className={`px-3 min-h-10 ${mode === "route" ? "bg-ink text-white" : "bg-surface"}`}>Plan a route</button>
-          <button role="radio" aria-checked={mode === "spots"} onClick={() => setMode("spots")} className={`px-3 min-h-10 ${mode === "spots" ? "bg-ink text-white" : "bg-surface"}`}>My spots</button>
+        <div role="radiogroup" aria-label="Mode" className="flex border border-line overflow-hidden">
+          <button role="radio" aria-checked={mode === "explore"} onClick={() => setMode("explore")} className={`px-3 min-h-10 ${mode === "explore" ? "bg-ink text-surface" : "bg-surface"}`}>Explore</button>
+          <button role="radio" aria-checked={mode === "route"} onClick={() => setMode("route")} className={`px-3 min-h-10 ${mode === "route" ? "bg-ink text-surface" : "bg-surface"}`}>Plan a route</button>
+          <button role="radio" aria-checked={mode === "spots"} onClick={() => setMode("spots")} className={`px-3 min-h-10 ${mode === "spots" ? "bg-ink text-surface" : "bg-surface"}`}>My spots</button>
         </div>
-        <div role="radiogroup" aria-label="View" className="flex rounded-full border border-line overflow-hidden">
-          <button role="radio" aria-checked={view === "2d"} onClick={() => setView("2d")} className={`px-3 min-h-10 ${view === "2d" ? "bg-ink text-white" : "bg-surface"}`}>2D</button>
-          <button role="radio" aria-checked={view === "3d"} onClick={() => setView("3d")} className={`px-3 min-h-10 ${view === "3d" ? "bg-ink text-white" : "bg-surface"}`}>3D</button>
+        <div role="radiogroup" aria-label="View" className="flex border border-line overflow-hidden">
+          <button role="radio" aria-checked={view === "2d"} onClick={() => setView("2d")} className={`px-3 min-h-10 ${view === "2d" ? "bg-ink text-surface" : "bg-surface"}`}>2D</button>
+          <button role="radio" aria-checked={view === "3d"} onClick={() => setView("3d")} className={`px-3 min-h-10 ${view === "3d" ? "bg-ink text-surface" : "bg-surface"}`}>3D</button>
         </div>
         <Button variant="quiet" onClick={runWatch}>Watch it change</Button>
         <Button variant="quiet" onClick={p.onEditPlan}>Edit plan</Button>
@@ -283,8 +283,8 @@ export default function TwinView(p: Props) {
 function LoadKey() {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-      <span className="flex items-center gap-2">calmer <span className="flex h-2.5 w-28 rounded-full overflow-hidden" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <span key={i} className="flex-1" style={{ background: `var(--load-${i})` }} />)}</span> more overwhelming</span>
-      <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-5 h-1.5 rounded" style={{ background: ROUTE_COLORS.calm }} />calm route</span>
+      <span className="flex items-center gap-2">calmer <span className="flex h-2.5 w-28 overflow-hidden" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <span key={i} className="flex-1" style={{ background: `var(--load-${i})` }} />)}</span> more overwhelming</span>
+      <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-5 h-1.5 " style={{ background: ROUTE_COLORS.calm }} />calm route</span>
       <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-5 border-t-2 border-dashed" style={{ borderColor: ROUTE_COLORS.short }} />shortest</span>
     </div>
   );
@@ -345,7 +345,7 @@ function RoutePanel(props: {
       {fields.map(([label, val, setter]) => (
         <label key={label} className="flex flex-col gap-1 text-sm">
           {label}
-          <input list="room-list" defaultValue={nameOf(val)} key={`${label}-${val}`} onChange={(e) => pick(setter)(e.target.value)} placeholder="Type a room or click the map" className="min-h-11 px-3 rounded-[var(--radius-sm)] border border-line bg-surface text-base" />
+          <input list="room-list" defaultValue={nameOf(val)} key={`${label}-${val}`} onChange={(e) => pick(setter)(e.target.value)} placeholder="Type a room or click the map" className="min-h-11 px-3 border border-line bg-surface text-base" />
         </label>
       ))}
       <div className="flex gap-2">
@@ -355,19 +355,19 @@ function RoutePanel(props: {
       <div>
         <div className="flex justify-between text-sm mb-1"><span>Shortest</span><span>Calmest</span></div>
         <Slider.Root className="relative flex items-center h-8" min={0} max={24} step={1} value={[props.K]} onValueChange={([v]) => props.setK(v)} aria-label="Priority: shortest to calmest">
-          <Slider.Track className="relative h-2 flex-1 rounded-full bg-sunk"><Slider.Range className="absolute h-2 rounded-full bg-load-3" /></Slider.Track>
-          <Slider.Thumb aria-label="Priority: shortest to calmest" className="block h-6 w-6 rounded-full bg-accent border-2 border-surface shadow" />
+          <Slider.Track className="relative h-2 flex-1 bg-sunk"><Slider.Range className="absolute h-2 bg-load-3" /></Slider.Track>
+          <Slider.Thumb aria-label="Priority: shortest to calmest" className="block h-6 w-6 bg-accent border-2 border-surface shadow" />
         </Slider.Root>
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Avoid going near">
         <span className="text-sm w-full">Avoid going near:</span>
         {AVOID.map((a) => {
           const on = props.avoid.includes(a.key);
-          return <button key={a.key} aria-pressed={on} onClick={() => props.setAvoid(on ? props.avoid.filter((x) => x !== a.key) : [...props.avoid, a.key])} className={`px-3 min-h-9 rounded-full border text-sm ${on ? "bg-accent text-white border-accent" : "border-line"}`}>{a.label}</button>;
+          return <button key={a.key} aria-pressed={on} onClick={() => props.setAvoid(on ? props.avoid.filter((x) => x !== a.key) : [...props.avoid, a.key])} className={`px-3 min-h-9 border text-sm ${on ? "bg-accent text-on-accent border-accent" : "border-line"}`}>{a.label}</button>;
         })}
       </div>
       {props.watch && (
-        <div className="rounded-[var(--radius-sm)] bg-accent-soft p-3 text-sm">
+        <div className="bg-accent-soft p-3 text-sm">
           <strong>Watch it change:</strong> this trip changes {props.watch.diffPct}% {props.watch.byPeriod ? "between passing period and class time" : "with your profile"}.
           <div className="flex gap-2 mt-2 flex-wrap">
             <Button variant="quiet" onClick={() => props.setPeriod(1)}>Passing period</Button>
@@ -381,9 +381,9 @@ function RoutePanel(props: {
           <RouteRow label={props.K === 0 && !props.avoid.length ? "Your route" : "Calm route"} r={c} color={ROUTE_COLORS.calm} />
           <RouteRow label="Shortest route" r={s} color={ROUTE_COLORS.short} dashed />
           <p className="text-sm text-muted">Calm route is {Math.round(c.m - s.m)} m longer and {Math.max(0, s.avg - c.avg).toFixed(0)} points calmer on average. Route score = average SenseTwin Score along the walk (higher is calmer).</p>
-          {route.onlyWay && <p className="text-sm rounded-[var(--radius-sm)] bg-accent-soft p-2">There's no way around a hallway you blocked: it's the only hallway connecting these rooms, so the route still uses it.</p>}
-          {c.passed.length > 0 && <p className="text-sm rounded-[var(--radius-sm)] bg-accent-soft p-2">Last resort: this trip passes through {c.passed.join(", ")}: the map shows no hallway door for one of these rooms. If that's wrong, fix the doorway in “Edit plan”.</p>}
-          {route.change && <p className={`text-sm rounded-[var(--radius-sm)] p-2 ${route.change.changed ? "bg-load-0" : "text-muted"}`} role="status">{route.change.text}</p>}
+          {route.onlyWay && <p className="text-sm bg-accent-soft p-2">There's no way around a hallway you blocked: it's the only hallway connecting these rooms, so the route still uses it.</p>}
+          {c.passed.length > 0 && <p className="text-sm bg-accent-soft p-2">Last resort: this trip passes through {c.passed.join(", ")}: the map shows no hallway door for one of these rooms. If that's wrong, fix the doorway in “Edit plan”.</p>}
+          {route.change && <p className={`text-sm p-2 ${route.change.changed ? "bg-accent-soft" : "text-muted"}`} role="status">{route.change.text}</p>}
           {route.alts.length ? (
             <div>
               <div className="flex justify-between items-center"><strong className="text-sm">Other ways to go</strong><label className="text-sm flex items-center gap-1"><input type="checkbox" checked={props.showAlts} onChange={(e) => props.setShowAlts(e.target.checked)} /> show</label></div>
@@ -408,7 +408,7 @@ function RoutePanel(props: {
 function RouteRow({ label, r, color, dashed }: { label: string; r: { m: number; avg: number; peak: number; highPct: number }; color: string; dashed?: boolean }) {
   return (
     <div className="grid grid-cols-[1fr_auto] gap-x-3 text-sm items-baseline">
-      <span className="flex items-center gap-2"><span aria-hidden="true" className={`inline-block w-6 ${dashed ? "border-t-2 border-dashed" : "h-1.5 rounded"}`} style={dashed ? { borderColor: color } : { background: color }} />{label}</span>
+      <span className="flex items-center gap-2"><span aria-hidden="true" className={`inline-block w-6 ${dashed ? "border-t-2 border-dashed" : "h-1.5 "}`} style={dashed ? { borderColor: color } : { background: color }} />{label}</span>
       <span className="tabular-nums font-semibold">{Math.round(toScore(r.avg))}/100</span>
       <span className="text-muted col-span-2 tabular-nums">{Math.round(r.m)} m · lowest spot {Math.round(toScore(r.peak))} · {Math.round(r.highPct)}% of the walk in high-load spots <SourceTag kind="simulated" /></span>
     </div>
@@ -439,13 +439,13 @@ function SpotsPanel({ spots, pending, onAdd, onCancel, onRemove }: { spots: Spot
               <label key={k.key} className="flex items-start gap-2 text-sm"><input type="radio" name="kind" checked={kind === k.key} onChange={() => setKind(k.key)} className="mt-1" /><span>{k.label}{k.help && <span className="block text-xs text-muted">{k.help}</span>}</span></label>
             ))}
           </fieldset>
-          <label className="flex flex-col text-sm">Label<input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. bench by the art room" className="min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+          <label className="flex flex-col text-sm">Label<input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. bench by the art room" className="min-h-10 px-3 border border-line bg-surface" /></label>
           <label className="flex flex-col text-sm">When
-            <select value={period} onChange={(e) => setPeriodV(Number(e.target.value) as -1 | Period)} className="min-h-10 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">
+            <select value={period} onChange={(e) => setPeriodV(Number(e.target.value) as -1 | Period)} className="min-h-10 px-2 border border-line bg-surface">
               <option value={-1}>Any time</option><option value={0}>Class time</option><option value={1}>Passing period</option><option value={2}>Lunch</option>
             </select>
           </label>
-          <label className="flex flex-col text-sm">Clock time (optional)<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+          <label className="flex flex-col text-sm">Clock time (optional)<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="min-h-10 px-3 border border-line bg-surface" /></label>
           <div className="flex gap-2"><Button type="submit">Add spot</Button><Button type="button" variant="quiet" onClick={onCancel}>Cancel</Button></div>
         </form>
       ) : (

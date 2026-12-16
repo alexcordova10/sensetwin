@@ -61,7 +61,7 @@ export default function Home() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Name, city or district"
-                className="min-h-12 px-4 rounded-[var(--radius)] border border-line bg-surface placeholder:text-muted"
+                className="min-h-12 px-4 border border-line bg-surface placeholder:text-muted"
                 aria-controls={query ? "school-results" : undefined}
                 aria-expanded={Boolean(query)}
                 aria-autocomplete="list"
@@ -70,13 +70,13 @@ export default function Home() {
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="sr-only">State</span>
-              <select value={state} onChange={(e) => setState(e.target.value)} className="min-h-12 rounded-[var(--radius)] border border-line bg-surface px-2" aria-label="State">
+              <select value={state} onChange={(e) => setState(e.target.value)} className="min-h-12 border border-line bg-surface px-2" aria-label="State">
                 {Object.keys(STATE_NAMES).map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
           </div>
           {query && (
-            <ul id="school-results" role="listbox" aria-label="Matching schools" className="absolute z-20 mt-1 w-full bg-surface border border-line rounded-[var(--radius)] shadow-lg max-h-80 overflow-auto">
+            <ul id="school-results" role="listbox" aria-label="Matching schools" className="absolute z-20 mt-1 w-full bg-surface border border-line shadow-lg max-h-80 overflow-auto">
               {hits.length === 0 && <li className="px-4 py-3 text-muted">No {state} schools match “{query}”.</li>}
               {hits.map((r) => (
                 <li key={r.id} role="option" aria-selected="false">
@@ -104,7 +104,7 @@ export default function Home() {
               Likely {Math.round(toScore(selected.hi))}–{Math.round(toScore(selected.lo))}. Higher is calmer. {selected.pending ? "Processing pending for this state, so the range is wide." : "Estimated from public data, not measured."}
             </p>
             <div className="flex gap-2 flex-wrap"><SourceTag kind="simulated" /><SourceTag kind="public" /></div>
-            <Link to={`/school/${selected.id}`} className="inline-flex items-center justify-center min-h-11 px-4 rounded-[var(--radius)] bg-accent text-white font-semibold no-underline hover:bg-accent-hover">
+            <Link to={`/school/${selected.id}`} className="inline-flex items-center justify-center min-h-11 px-4 bg-accent text-on-accent font-semibold no-underline hover:bg-accent-hover">
               Open school profile
             </Link>
           </Panel>
@@ -116,7 +116,7 @@ export default function Home() {
           <h2 className="font-semibold mb-3">Reading the map</h2>
           <LoadLegend />
           <ul className="mt-3 text-sm text-muted flex flex-col gap-1">
-            <li>Filled dot: estimated from public data. Darker = lower score (more noise, echo or crowding expected).</li>
+            <li>Filled dot: estimated from public data. Brighter (toward yellow) = lower score (more noise, echo or crowding expected).</li>
             <li>Hollow ring: processing pending, wide range.</li>
           </ul>
         </Panel>

@@ -45,7 +45,7 @@ export default function Optimizer() {
           <h2 className="font-semibold">What are you planning for?</h2>
           {twins.length > 0 && (
             <label className="flex flex-col text-sm">My building (room by room)
-              <select value={target?.kind === "twin" ? target.id : ""} onChange={(e) => e.target.value && setTarget({ kind: "twin", id: e.target.value })} className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">
+              <select value={target?.kind === "twin" ? target.id : ""} onChange={(e) => e.target.value && setTarget({ kind: "twin", id: e.target.value })} className="min-h-11 px-2 border border-line bg-surface">
                 <option value="">Choose…</option>
                 {twins.map((t) => <option key={t.id} value={t.id}>{t.name}, floor {t.floor}</option>)}
               </select>
@@ -80,13 +80,13 @@ function SchoolPicker({ onPick }: { onPick: (id: string) => void }) {
     <div className="flex flex-col gap-1 text-sm">
       <div className="flex gap-2 items-end">
         <label className="flex flex-col flex-1">Or a school (building level)
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="School name or city" className="min-h-11 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="School name or city" className="min-h-11 px-3 border border-line bg-surface" />
         </label>
-        <select value={st} onChange={(e) => setSt(e.target.value)} aria-label="State" className="min-h-11 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">
+        <select value={st} onChange={(e) => setSt(e.target.value)} aria-label="State" className="min-h-11 px-2 border border-line bg-surface">
           {Object.keys(STATE_NAMES).map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
       </div>
-      {q && <ul className="border border-line rounded-[var(--radius-sm)] divide-y divide-line">{hits.map((r) => <li key={r.id}><button className="w-full text-left px-3 py-2 hover:bg-sunk" onClick={() => { onPick(r.id); setQ(""); }}>{r.name} <span className="text-muted">· {r.city}</span></button></li>)}</ul>}
+      {q && <ul className="border border-line divide-y divide-line">{hits.map((r) => <li key={r.id}><button className="w-full text-left px-3 py-2 hover:bg-sunk" onClick={() => { onPick(r.id); setQ(""); }}>{r.name} <span className="text-muted">· {r.city}</span></button></li>)}</ul>}
     </div>
   );
 }
@@ -134,7 +134,7 @@ function TwinPlanner({ id, weights }: { id: string; weights: { noise: number; ec
       </Panel>
       <Panel>
         <div className="flex flex-wrap items-end gap-3 mb-3">
-          <label className="flex flex-col text-sm">Budget (USD)<input type="number" min={0} step={1000} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="w-36 min-h-11 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+          <label className="flex flex-col text-sm">Budget (USD)<input type="number" min={0} step={1000} value={budget} onChange={(e) => setBudget(Number(e.target.value))} className="w-36 min-h-11 px-3 border border-line bg-surface" /></label>
           <Button onClick={() => setChosen(optimize(cands, budget).chosen.map((c) => c.id))}>Pick the best plan for this budget</Button>
           {busy && <span className="text-sm text-muted">Recalculating…</span>}
         </div>

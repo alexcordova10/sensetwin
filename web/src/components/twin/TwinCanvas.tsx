@@ -3,13 +3,13 @@ import { DOOR, type Spot } from "../../lib/twin/model";
 import { LOAD_COLORS } from "../../lib/schools";
 
 /*
-  2D twin map: the floor plan with every room and hallway spot colored by Sensory Load (light = calm,
-  dark = overwhelming), routes on top. Clicks are reported as a grid cell index (half-resolution).
+  2D twin map: the floor plan with every room and hallway spot colored by Sensory Load (plasma: deep purple = calm,
+  bright yellow = overwhelming), routes on top. Clicks are reported as a grid cell index (half-resolution).
 */
 
 const RGB = LOAD_COLORS.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
 const loadRGB = (v: number) => RGB[Math.max(0, Math.min(7, Math.floor(v / 12.5)))];
-export const ROUTE_COLORS = { calm: "#6e2b57", short: "#4f5a5f", alts: ["#b5651d", "#2f7f6f"], ghost: "rgba(110,43,87,0.28)" };
+export const ROUTE_COLORS = { calm: "#15131a", short: "#4f5a5f", alts: ["#b5651d", "#2f7f6f"], ghost: "rgba(21,19,26,0.28)" };
 
 export type Paths = { calm?: number[]; short?: number[]; alts?: number[][]; ghost?: number[] | null };
 
@@ -118,7 +118,7 @@ export default function TwinCanvas({
         ctx.lineTo(s.x - r, s.y + r);
         ctx.stroke();
       } else {
-        ctx.fillStyle = s.kind === "quiet" ? "#2f7f6f" : s.kind === "loud" ? "#b5651d" : "#6e2b57";
+        ctx.fillStyle = s.kind === "quiet" ? "#2f7f6f" : s.kind === "loud" ? "#b5651d" : "#8b0aa5";
         ctx.beginPath();
         ctx.arc(s.x, s.y, r, 0, 2 * Math.PI);
         ctx.fill();
@@ -156,7 +156,7 @@ export default function TwinCanvas({
   }
 
   return (
-    <div className="overflow-auto rounded-[var(--radius)] border border-line bg-surface max-h-[75vh]">
+    <div className="overflow-auto border border-line bg-surface max-h-[75vh]">
       <canvas ref={ref} onClick={click} role="img" aria-label={label} style={{ width: `${zoom * 100}%`, maxWidth: "none", display: "block", cursor: "pointer" }} />
     </div>
   );

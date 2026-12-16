@@ -105,7 +105,8 @@ export async function loadStates(): Promise<StatesSummary | null> {
 }
 
 // Load-scale color for a 0-100 score (same 8 steps as the CSS tokens --load-0..7).
-export const LOAD_COLORS = ["#e6f4ea", "#b8e1c8", "#80c9b2", "#4fa9a9", "#3b87a1", "#3d6597", "#3e4683", "#2c2350"];
+// matplotlib "plasma": deep blue-purple = calm -> bright yellow = overwhelming.
+export const LOAD_COLORS = ["#0d0887", "#5302a3", "#8b0aa5", "#b83289", "#db5c68", "#f48849", "#febd2a", "#f0f921"];
 export function loadColor(score: number) {
   return LOAD_COLORS[Math.max(0, Math.min(7, Math.floor(score / 12.5)))];
 }

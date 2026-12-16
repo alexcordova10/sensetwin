@@ -51,9 +51,9 @@ export default function SoundReading({ placeName, period, onSave, existing }: {
       {existing && <p className="text-sm">Your saved reading: {existing.L != null && <strong className="tabular-nums">{Math.round(existing.L)} dBA</strong>}{existing.RT != null && <> · echo <strong className="tabular-nums">{existing.RT.toFixed(2)} s</strong></>} <SourceTag kind="reading" /></p>}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={clap} onChange={(e) => setClap(e.target.checked)} /> Clap test (one sharp clap in a quiet room, to measure echo)</label>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="text-sm flex items-center gap-1">Length <select value={secs} onChange={(e) => setSecs(Number(e.target.value))} className="min-h-9 rounded-[var(--radius-sm)] border border-line bg-surface px-1"><option value={10}>10 s</option><option value={15}>15 s</option><option value={30}>30 s</option></select></label>
+        <label className="text-sm flex items-center gap-1">Length <select value={secs} onChange={(e) => setSecs(Number(e.target.value))} className="min-h-9 border border-line bg-surface px-1"><option value={10}>10 s</option><option value={15}>15 s</option><option value={30}>30 s</option></select></label>
         <Button variant="quiet" onClick={rec} disabled={state.kind === "recording" || state.kind === "analyzing"}>{state.kind === "recording" ? `Recording… ${secs - state.s} s` : "Record"}</Button>
-        <label className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-[var(--radius)] border border-line cursor-pointer hover:bg-sunk font-semibold">
+        <label className="inline-flex items-center justify-center gap-2 min-h-11 px-4 border border-line cursor-pointer hover:bg-sunk font-semibold">
           Upload audio
           <input type="file" accept="audio/*" className="sr-only" onChange={(e: ChangeEvent<HTMLInputElement>) => e.target.files?.[0] && analyze(e.target.files[0])} />
         </label>
@@ -61,7 +61,7 @@ export default function SoundReading({ placeName, period, onSave, existing }: {
       {state.kind === "analyzing" && <p className="text-sm text-muted" role="status">Analyzing on this device…</p>}
       {state.kind === "error" && <p className="text-sm text-accent" role="alert">{state.msg}</p>}
       {state.kind === "done" && (
-        <div className="rounded-[var(--radius-sm)] bg-sunk p-3 text-sm flex flex-col gap-1" role="status">
+        <div className="bg-sunk p-3 text-sm flex flex-col gap-1" role="status">
           <span>Level <strong className="tabular-nums">{Math.round(state.a.dbA)} dBA</strong> ({state.a.dbfsA.toFixed(1)} dBFS A-weighted + {cal} dB phone offset) <SourceTag kind="reading" /></span>
           <span>Loud moments (L10) <strong className="tabular-nums">{Math.round(state.a.l10)} dBA</strong></span>
           {clap && (state.a.rt60 != null ? <span>Echo time <strong className="tabular-nums">{state.a.rt60.toFixed(2)} s</strong> (clap, T20 × 3)</span> : <span className="text-accent">Echo not measured: {state.a.rtNote}</span>)}
@@ -71,7 +71,7 @@ export default function SoundReading({ placeName, period, onSave, existing }: {
       )}
       <details className="text-sm">
         <summary className="cursor-pointer">Phone calibration offset</summary>
-        <label className="flex items-center gap-2 mt-1">Offset (dB) <input type="number" value={cal} onChange={(e) => { const v = Number(e.target.value); setCal(v); saveCalibration(v); }} className="w-20 min-h-9 px-2 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+        <label className="flex items-center gap-2 mt-1">Offset (dB) <input type="number" value={cal} onChange={(e) => { const v = Number(e.target.value); setCal(v); saveCalibration(v); }} className="w-20 min-h-9 px-2 border border-line bg-surface" /></label>
         <span className="text-xs text-muted">Default 100 dB is a rough typical value: phones differ, so readings are labeled uncalibrated. If you can compare with a real sound meter, adjust it here, or use the step-by-step calibration on the <a href="/meter" className="text-accent underline">Sound meter</a> page.</span>
       </details>
     </div>

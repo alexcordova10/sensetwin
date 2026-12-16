@@ -22,12 +22,47 @@ const colorFor = (w: Weights): maplibregl.ExpressionSpecification => ["step", sc
 
 /*
   The national school map: one dot per public school, colored by its median Sensory Load
-  (light = calmer, dark = more overwhelming). Schools whose state isn't processed yet are hollow rings.
+  (plasma: deep purple = calmer, bright yellow = more overwhelming). Schools whose state isn't processed yet are hollow rings.
   Data: /data/schools.pmtiles (one file; the browser downloads only the small pieces it needs).
 */
 
+/*
+  Map colors (the same in light and dark mode, since the map is data): U.S. states green with dark-green borders,
+  ocean and lakes light blue, land outside the U.S. a pale sage so the states stand out.
+  State outlines: U.S. Census Bureau 2024 cartographic boundaries (GeoPackage, 1:5,000,000), converted by
+  pipeline/08_basemap.py to /data/basemap/states.geojson. Streets and labels from OpenFreeMap stay on top, so
+  zooming into a school still shows the neighborhood.
+*/
+const MAP_COLORS = { ocean: "#a8d4f0", waterway: "#8cc3e8", otherLand: "#e3ead9", state: "#b7dba0", park: "#a3cf8a", border: "#3f6b35" };
+
+function paintBasemap(m: maplibregl.Map) {
+  const set = (layer: string, prop: Parameters<maplibregl.Map["setPaintProperty"]>[1], value: string | number) => {
+    if (m.getLayer(layer)) m.setPaintProperty(layer, prop, value);
+  };
+  set("background", "background-color", MAP_COLORS.otherLand);
+  set("water", "fill-color", MAP_COLORS.ocean);
+  set("waterway", "line-color", MAP_COLORS.waterway);
+  set("park", "fill-color", MAP_COLORS.park);
+  set("landcover_wood", "fill-color", MAP_COLORS.park);
+  set("landcover_wood", "fill-opacity", 0.35);
+  set("landuse_residential", "fill-opacity", 0.35);
+  if (m.getLayer("boundary_3")) m.setLayoutProperty("boundary_3", "visibility", "none"); // replaced by the Census borders
+  if (m.getSource("states")) return;
+  m.addSource("states", { type: "geojson", data: "/data/basemap/states.geojson", attribution: "States: U.S. Census Bureau" });
+  // green fill BELOW parks, water, roads and labels; borders above roads, below labels
+  const fillBefore = m.getLayer("park") ? "park" : m.getLayer("water") ? "water" : undefined;
+  m.addLayer({ id: "states-fill", type: "fill", source: "states", paint: { "fill-color": MAP_COLORS.state } }, fillBefore);
+  const lineBefore = m.getLayer("boundary_2") ? "boundary_2" : m.getStyle().layers.find((l) => l.type === "symbol")?.id;
+  m.addLayer({
+    id: "states-border",
+    type: "line",
+    source: "states",
+    paint: { "line-color": MAP_COLORS.border, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.6, 7, 1.4, 12, 2.2] },
+  }, lineBefore);
+}
+
 let protocolAdded = false;
-// OpenFreeMap: free, no key. "positron" is their quiet grayscale style, so the school colors stand out.
+// OpenFreeMap: free, no key. "positron" is their quiet style; paintBasemap() recolors it (green states, blue water).
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 const FALLBACK_STYLE = "https://demotiles.maplibre.org/style.json";
 
@@ -89,6 +124,7 @@ export default function SchoolMap({
     });
 
     m.on("style.load", () => {
+      paintBasemap(m);
       if (m.getSource("schools")) return;
       m.addSource("schools", {
         type: "vector",
@@ -121,7 +157,7 @@ export default function SchoolMap({
         source: "schools",
         "source-layer": "schools",
         filter: ["==", ["get", "id"], ""],
-        paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["+", radius, 5], "circle-stroke-color": "#6e2b57", "circle-stroke-width": 3 },
+        paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["+", radius, 5], "circle-stroke-color": "#15131a", "circle-stroke-width": 3 },
       });
       for (const layer of ["schools-done", "schools-pending"]) {
         m.on("click", layer, (e: maplibregl.MapLayerMouseEvent) => {

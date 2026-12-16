@@ -7,33 +7,54 @@
 /*
   SenseTwin design tokens.
   Every color and font in the app comes from these variables, so the whole look can be tuned in one place.
-  - Fog background + mulberry accent: calm, warm, not the usual cream/terracotta template.
-  - Load scale: light = calm, dark = overwhelming. Lightness changes steadily, so it still reads for
-    colorblind users and in grayscale (never red/green).
+  - Plain, square look: no rounded corners anywhere (--radius = 0), neutral grays, flat panels.
+  - Accent follows the device's light/dark setting: near-black in light mode, white in dark mode.
+    Text on the accent (--on-accent) is the opposite, so buttons always have strong contrast.
+  - Load scale = matplotlib's "plasma" colormap (8 even steps): deep blue-purple = calm, bright yellow =
+    overwhelming. Plasma changes brightness steadily, so it reads for colorblind users and in grayscale.
 */
 :root {
-  --fog: #eef0ec;
-  --surface: #f8f9f6;
-  --surface-sunk: #e4e8e2;
-  --line: #d3d9d1;
-  --ink: #1c2327;
-  --ink-muted: #4f5a5f;
-  --accent: #6e2b57;
-  --accent-hover: #57204a;
-  --accent-soft: #f0e4ec;
-  --focus: #1f5fa8;
+  color-scheme: light dark;
+  --fog: #f3f2f5;
+  --surface: #fcfcfd;
+  --surface-sunk: #e8e6ec;
+  --line: #d2cfd8;
+  --ink: #15131a;
+  --ink-muted: #514d5c;
+  --accent: #15131a;
+  --accent-hover: #3a3545;
+  --accent-soft: #ebe7f0;
+  --on-accent: #ffffff;
+  --focus: #8b0aa5;
 
-  --load-0: #e6f4ea;
-  --load-1: #b8e1c8;
-  --load-2: #80c9b2;
-  --load-3: #4fa9a9;
-  --load-4: #3b87a1;
-  --load-5: #3d6597;
-  --load-6: #3e4683;
-  --load-7: #2c2350;
+  /* plasma, sampled at 0, 1/7, ..., 1 */
+  --load-0: #0d0887;
+  --load-1: #5302a3;
+  --load-2: #8b0aa5;
+  --load-3: #b83289;
+  --load-4: #db5c68;
+  --load-5: #f48849;
+  --load-6: #febd2a;
+  --load-7: #f0f921;
 
-  --radius: 10px;
-  --radius-sm: 6px;
+  --radius: 0px;
+  --radius-sm: 0px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fog: #0e0d12;
+    --surface: #17151d;
+    --surface-sunk: #0a090d;
+    --line: #2e2a37;
+    --ink: #eeecf2;
+    --ink-muted: #aaa5b6;
+    --accent: #ffffff;
+    --accent-hover: #dcd9e3;
+    --accent-soft: #262230;
+    --on-accent: #15131a;
+    --focus: #febd2a;
+  }
 }
 
 @theme inline {
@@ -46,6 +67,7 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
   --color-load-0: var(--load-0);
   --color-load-1: var(--load-1);
   --color-load-2: var(--load-2);
@@ -77,7 +99,6 @@ body {
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 /* No motion for people who ask the operating system for less of it. */
@@ -100,7 +121,6 @@ body {
   background: var(--ink);
   color: var(--surface);
   padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-sm);
 }
 .skip-link:focus {
   top: 0.5rem;
@@ -108,3 +128,12 @@ body {
 
 /* Map credits: links must be recognizable without color (accessibility). */
 .maplibregl-ctrl.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-inner a { text-decoration: underline; }
+
+/* Square map controls and popups too (MapLibre's own CSS rounds them). */
+.maplibregl-ctrl-group,
+.maplibregl-ctrl-group button,
+.maplibregl-ctrl.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-attrib.maplibregl-compact,
+.maplibregl-popup-content {
+  border-radius: 0 !important;
+}

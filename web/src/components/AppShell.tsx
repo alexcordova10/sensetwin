@@ -8,11 +8,11 @@ function AccountButton() {
   const { account, loaded } = useAccount();
   if (!loaded) return null;
   return account ? (
-    <Link to="/account" className="ml-2 inline-flex items-center min-h-10 px-3 rounded-full border border-line no-underline text-ink text-sm" title={account.email}>
+    <Link to="/account" className="ml-2 inline-flex items-center min-h-10 px-3 border border-line no-underline text-ink text-sm" title={account.email}>
       {account.role === "admin" ? "Team admin" : "Account"}
     </Link>
   ) : (
-    <Link to="/signin" className="ml-2 inline-flex items-center min-h-10 px-4 rounded-full bg-accent text-white no-underline text-sm font-semibold">Sign in</Link>
+    <Link to="/signin" className="ml-2 inline-flex items-center min-h-10 px-4 bg-accent text-on-accent no-underline text-sm font-semibold">Sign in</Link>
   );
 }
 
@@ -59,7 +59,7 @@ export default function AppShell() {
               <Wordmark />
             </Link>
             {config?.demo && (
-              <span className="font-mono text-[0.75rem] px-2 py-1 rounded-[var(--radius-sm)] bg-accent-soft text-accent" title="AI features show saved example answers right now.">
+              <span className="font-mono text-[0.75rem] px-2 py-1 bg-accent-soft text-accent" title="AI features show saved example answers right now.">
                 demo mode
               </span>
             )}
@@ -70,7 +70,7 @@ export default function AppShell() {
                   to={n.to}
                   end={n.to === "/"}
                   className={({ isActive }) =>
-                    `px-3 py-2 rounded-[var(--radius-sm)] no-underline ${isActive ? "text-accent bg-accent-soft font-semibold" : "text-ink hover:bg-sunk"}`
+                    `px-3 py-2 no-underline ${isActive ? "text-accent bg-accent-soft font-semibold" : "text-ink hover:bg-sunk"}`
                   }
                 >
                   {n.label}
@@ -138,7 +138,7 @@ function Wordmark() {
         <span className="font-display">Sense</span>
         <span className="font-mono font-bold tracking-tight">Twin</span>
       </span>
-      <span className="mt-1 flex h-1 w-full rounded-full overflow-hidden" aria-hidden="true">
+      <span className="mt-1 flex h-1 w-full overflow-hidden" aria-hidden="true">
         {[1, 3, 5, 7].map((i) => (
           <span key={i} className="flex-1" style={{ background: `var(--load-${i})` }} />
         ))}

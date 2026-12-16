@@ -70,7 +70,7 @@ function Profile() {
           <h2 className="font-display text-xl">Describe it in your own words</h2>
           <label className="flex flex-col gap-1.5">
             <span className="text-sm text-muted">For example: “Sudden loud sounds like bells are the worst for me. Crowds are okay if they're quiet.”</span>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={1500} className="px-3 py-2 rounded-[var(--radius)] border border-line bg-surface text-base" aria-label="What is hard for you at school?" />
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={1500} className="px-3 py-2 border border-line bg-surface text-base" aria-label="What is hard for you at school?" />
           </label>
           <div className="flex flex-wrap gap-3 items-center">
             <Button onClick={ask} disabled={!aiOn || text.trim().length < 3 || state.kind === "loading"}>{state.kind === "loading" ? "Reading…" : "Suggest my settings"}</Button>
@@ -78,7 +78,7 @@ function Profile() {
           </div>
           {state.kind === "error" && <p className="text-accent text-sm" role="alert">{state.msg}</p>}
           {state.kind === "demo" && (
-            <div className="rounded-[var(--radius-sm)] bg-sunk p-3 text-sm flex flex-col gap-2" role="status">
+            <div className="bg-sunk p-3 text-sm flex flex-col gap-2" role="status">
               <p>AI is unavailable right now ({state.reason.replaceAll("_", " ")}). You can use the sliders below, or start from an example (these are examples, not generated for your words):</p>
               <ul className="flex flex-col gap-2">
                 {examples.map((ex) => (
@@ -90,7 +90,7 @@ function Profile() {
             </div>
           )}
           {pending && (
-            <div className="rounded-[var(--radius)] border border-accent p-4 flex flex-col gap-2" data-testid="profile-confirm">
+            <div className="border border-accent p-4 flex flex-col gap-2" data-testid="profile-confirm">
               <p className="text-lg">{pending.confirm_sentence}</p>
               <p className="text-sm text-muted">Noise {pct(pending.weights.noise)} · Echo {pct(pending.weights.echo)} · Crowding {pct(pending.weights.crowding)}{pending.flags.filter((f) => f !== "none_stated").length ? ` · also noted: ${pending.flags.filter((f) => f !== "none_stated").map((f) => FLAG_LABEL[f] ?? f).join(", ")}` : ""}</p>
               {pending.flags.includes("bright_or_flickering_light") && <p className="text-xs text-muted">Lighting isn't measured in SenseTwin yet, so it's noted but doesn't change scores.</p>}
@@ -110,8 +110,8 @@ function Profile() {
               <div className="flex justify-between"><span className="font-semibold">{k === "noise" ? "Loud noise" : k === "echo" ? "Echo (sound that lingers)" : "Crowding"}</span><span className="tabular-nums text-muted">{pct(draft[k])}</span></div>
               <div className="flex justify-between text-xs text-muted"><span>doesn't bother me</span><span>very hard for me</span></div>
               <Slider.Root className="relative flex items-center h-8" min={0} max={1} step={0.05} value={[draft[k]]} onValueChange={([v]) => setDraft({ ...draft, [k]: v })} aria-label={`How much ${k} bothers you`}>
-                <Slider.Track className="relative h-2 flex-1 rounded-full bg-sunk"><Slider.Range className="absolute h-2 rounded-full bg-load-3" /></Slider.Track>
-                <Slider.Thumb aria-label={`How much ${k} bothers you`} className="block h-6 w-6 rounded-full bg-accent border-2 border-surface shadow" />
+                <Slider.Track className="relative h-2 flex-1 bg-sunk"><Slider.Range className="absolute h-2 bg-load-3" /></Slider.Track>
+                <Slider.Thumb aria-label={`How much ${k} bothers you`} className="block h-6 w-6 bg-accent border-2 border-surface shadow" />
               </Slider.Root>
             </div>
           ))}

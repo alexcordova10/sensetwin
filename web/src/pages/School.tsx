@@ -78,7 +78,7 @@ export default function School() {
               500 random draws over everything uncertain. It is not a measurement, and it doesn't know about individual rooms.
             </p>
             {d.fixes_help_most && (
-              <p className="rounded-[var(--radius-sm)] bg-accent-soft text-accent px-3 py-2 text-sm">
+              <p className="bg-accent-soft text-accent px-3 py-2 text-sm">
                 In {STATE_NAMES[d.state] ?? d.state}'s top fifth in {Math.round(d.top_share * 100)}% of draws: one of the schools where fixes could help most.
               </p>
             )}
@@ -94,8 +94,8 @@ export default function School() {
                     <span>{DRIVER_LABEL[k]}</span>
                     <span className="flex items-center gap-2"><span className="tabular-nums font-semibold">{d.drivers[k].toFixed(0)}</span><SourceTag kind={SRC[d.sources[k]] ?? "assumption"} /></span>
                   </div>
-                  <div className="h-2.5 rounded-full bg-sunk" aria-hidden="true">
-                    <div className="h-2.5 rounded-full bg-load-4" style={{ width: `${(d.drivers[k] / driverMax) * 100}%` }} />
+                  <div className="h-2.5 bg-sunk" aria-hidden="true">
+                    <div className="h-2.5 bg-load-4" style={{ width: `${(d.drivers[k] / driverMax) * 100}%` }} />
                   </div>
                 </li>
               ))}
@@ -192,7 +192,7 @@ function ExplainPanel({ detail }: { detail: SchoolDetail }) {
       <h2 className="font-display text-xl mb-3">Explain this school</h2>
       <div role="radiogroup" aria-label="Explain for" className="flex gap-2 mb-3">
         {(["student", "principal"] as const).map((v) => (
-          <button key={v} role="radio" aria-checked={variant === v} onClick={() => setVariant(v)} className={`px-3 min-h-10 rounded-full border ${variant === v ? "bg-accent text-white border-accent" : "border-line"}`}>
+          <button key={v} role="radio" aria-checked={variant === v} onClick={() => setVariant(v)} className={`px-3 min-h-10 border ${variant === v ? "bg-accent text-on-accent border-accent" : "border-line"}`}>
             For a {v}
           </button>
         ))}

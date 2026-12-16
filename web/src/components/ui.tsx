@@ -9,16 +9,16 @@ export function Button({
   className = "",
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "quiet" }) {
-  const base = "inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-[var(--radius)] font-semibold transition-colors disabled:opacity-50";
+  const base = "inline-flex items-center justify-center gap-2 min-h-11 px-4 font-semibold transition-colors disabled:opacity-50";
   const look =
     variant === "primary"
-      ? "bg-accent text-white hover:bg-accent-hover"
+      ? "bg-accent text-on-accent hover:bg-accent-hover"
       : "bg-transparent text-ink border border-line hover:bg-sunk";
   return <button className={`${base} ${look} ${className}`} {...rest} />;
 }
 
 export function Panel({ children, className = "", ...rest }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLElement>) {
-  return <section {...rest} className={`bg-surface border border-line rounded-[var(--radius)] p-5 ${className}`}>{children}</section>;
+  return <section {...rest} className={`bg-surface border border-line p-5 ${className}`}>{children}</section>;
 }
 
 // A source tag: glyph + label in the mono face. Hover/focus explains what the source means.
@@ -29,14 +29,14 @@ export function SourceTag({ kind }: { kind: SourceKind }) {
       <Tooltip.Trigger asChild>
         <span
           tabIndex={0}
-          className="inline-flex items-center gap-1 font-mono text-[0.75rem] leading-none px-1.5 py-1 rounded-[var(--radius-sm)] bg-sunk text-muted whitespace-nowrap"
+          className="inline-flex items-center gap-1 font-mono text-[0.75rem] leading-none px-1.5 py-1 bg-sunk text-muted whitespace-nowrap"
         >
           <span aria-hidden="true">{s.glyph}</span>
           {s.label}
         </span>
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Content sideOffset={6} className="max-w-64 bg-ink text-surface text-sm px-3 py-2 rounded-[var(--radius-sm)]">
+        <Tooltip.Content sideOffset={6} className="max-w-64 bg-ink text-surface text-sm px-3 py-2 ">
           {s.explain}
           <Tooltip.Arrow className="fill-ink" />
         </Tooltip.Content>
@@ -47,7 +47,7 @@ export function SourceTag({ kind }: { kind: SourceKind }) {
 
 export function AiTag() {
   return (
-    <span className="inline-flex items-center font-mono text-[0.75rem] leading-none px-1.5 py-1 rounded-[var(--radius-sm)] bg-accent-soft text-accent">
+    <span className="inline-flex items-center font-mono text-[0.75rem] leading-none px-1.5 py-1 bg-accent-soft text-accent">
       AI-generated
     </span>
   );
@@ -93,12 +93,12 @@ export function Estimate({
         <span className="text-muted">{unit}</span>
       </div>
       <div
-        className="relative h-3 rounded-full bg-sunk"
+        className="relative h-3 bg-sunk"
         role="img"
         aria-label={`${label}: about ${f(value)} ${unit}, likely between ${f(low)} and ${f(high)}${target ? `; target ${f(target.value)}` : ""}`}
       >
-        <div className="absolute inset-y-0 rounded-full bg-load-3/45" style={{ left: pct(low), width: `calc(${pct(high)} - ${pct(low)})` }} />
-        <div className="absolute -inset-y-1 w-[3px] rounded bg-ink" style={{ left: `calc(${pct(value)} - 1.5px)` }} />
+        <div className="absolute inset-y-0 bg-load-3/45" style={{ left: pct(low), width: `calc(${pct(high)} - ${pct(low)})` }} />
+        <div className="absolute -inset-y-1 w-[3px] bg-ink" style={{ left: `calc(${pct(value)} - 1.5px)` }} />
         {target && <div className="absolute -inset-y-1.5 w-0 border-l-2 border-dashed border-accent" style={{ left: pct(target.value) }} />}
       </div>
       <div className="flex justify-between font-mono text-[0.75rem] text-muted">
@@ -109,11 +109,11 @@ export function Estimate({
   );
 }
 
-// The map legend: light = calm (high SenseTwin Score), dark = more sensory load (low score).
+// The map legend (plasma): deep purple = calm (high SenseTwin Score), bright yellow = more sensory load (low score).
 export function LoadLegend({ className = "" }: { className?: string }) {
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <div className="flex h-3 rounded-full overflow-hidden" aria-hidden="true">
+      <div className="flex h-3 overflow-hidden" aria-hidden="true">
         {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
           <div key={i} className="flex-1" style={{ background: `var(--load-${i})` }} />
         ))}

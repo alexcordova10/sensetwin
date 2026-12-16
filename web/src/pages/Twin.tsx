@@ -378,16 +378,16 @@ function Twin() {
           <Panel>
             <h2 className="font-display text-xl mb-2">Add your building's floor plans</h2>
             <p className="text-muted mb-4">A clear, straight-on photo of the evacuation map for each floor. Pick one, or select several at once (one per floor). They're saved encrypted to your account: only you can see them. Only the room labels are read by AI, if AI is available.</p>
-            <label className="inline-flex items-center justify-center min-h-11 px-4 rounded-[var(--radius)] bg-accent text-white font-semibold cursor-pointer hover:bg-accent-hover">
+            <label className="inline-flex items-center justify-center min-h-11 px-4 bg-accent text-on-accent font-semibold cursor-pointer hover:bg-accent-hover">
               Choose a photo or saved file
               <input type="file" accept="image/*,.json" multiple onChange={onFile} className="sr-only" />
             </label>
             {message && <p role="status" className="mt-3 text-accent">{message}</p>}
             {batch && (
-              <div className="mt-4 rounded-[var(--radius)] border border-line p-4 flex flex-col gap-3" data-testid="batch">
+              <div className="mt-4 border border-line p-4 flex flex-col gap-3" data-testid="batch">
                 <p className="font-semibold">{batch.length} floor plans selected</p>
                 <ol className="text-sm list-decimal pl-5">{batch.map((f, i) => <li key={f.name + i}>{f.name} → floor {floorFromName(f.name) ?? (Number(meta.floor) || 1) + i}</li>)}</ol>
-                <label className="flex flex-col text-sm">Building name<input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} className="min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+                <label className="flex flex-col text-sm">Building name<input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} className="min-h-10 px-3 border border-line bg-surface" /></label>
                 <p className="text-xs text-muted">Floor numbers come from the file names (e.g. “floor2.png”), otherwise the order shown. Tilted photos? Add those one at a time to straighten them first.</p>
                 <div className="flex gap-2"><Button onClick={() => readAllFloors(batch)}>Read all floors</Button><Button variant="quiet" onClick={() => setBatch(null)}>Cancel</Button></div>
               </div>
@@ -417,8 +417,8 @@ function Twin() {
   return (
     <Page title="My building" wide>
       <div className="flex flex-wrap items-end gap-3 -mt-4 mb-4">
-        <label className="flex flex-col text-sm">Building name<input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} className="min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
-        <label className="flex flex-col text-sm">Floor<input value={meta.floor} onChange={(e) => setMeta({ ...meta, floor: e.target.value })} className="w-20 min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+        <label className="flex flex-col text-sm">Building name<input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} className="min-h-10 px-3 border border-line bg-surface" /></label>
+        <label className="flex flex-col text-sm">Floor<input value={meta.floor} onChange={(e) => setMeta({ ...meta, floor: e.target.value })} className="w-20 min-h-10 px-3 border border-line bg-surface" /></label>
         {twin && <Button onClick={save}>Save to my account</Button>}
         {twin && <Button variant="quiet" onClick={async () => { const t = await save(); if (t) downloadJson(t); }}>Download file</Button>}
         <Button variant="quiet" onClick={() => { reset(); setImage(null); }}>Start over</Button>
@@ -430,7 +430,7 @@ function Twin() {
         return floors.length > 1 ? (
           <div role="tablist" aria-label="Floors" className="flex flex-wrap gap-2 mb-4">
             {floors.map((s) => (
-              <button key={s.id} role="tab" aria-selected={s.id === meta.id} onClick={() => s.id !== meta.id && openSaved(s.id)} className={`px-4 min-h-10 rounded-full border ${s.id === meta.id ? "bg-accent text-white border-accent" : "border-line"}`}>Floor {s.floor}</button>
+              <button key={s.id} role="tab" aria-selected={s.id === meta.id} onClick={() => s.id !== meta.id && openSaved(s.id)} className={`px-4 min-h-10 border ${s.id === meta.id ? "bg-accent text-on-accent border-accent" : "border-line"}`}>Floor {s.floor}</button>
             ))}
           </div>
         ) : null;
@@ -508,9 +508,9 @@ function Twin() {
                   {typeof sel.flag === "string" && <span className="text-accent">{sel.flag}{typeof sel.claude_said === "string" ? ` (Claude read "${sel.claude_said}")` : ""}</span>}
                   {net?.rooms.find((r) => r.id === selected)?.guessed_door && <SourceTag kind="guessed" />}
                 </div>
-                <label className="flex flex-col gap-1 mb-2 text-sm">Name<input defaultValue={sel.name} key={`n${selected}`} onBlur={(e) => e.target.value !== sel.name && setLabel("name", e.target.value)} className="min-h-10 px-3 rounded-[var(--radius-sm)] border border-line bg-surface" /></label>
+                <label className="flex flex-col gap-1 mb-2 text-sm">Name<input defaultValue={sel.name} key={`n${selected}`} onBlur={(e) => e.target.value !== sel.name && setLabel("name", e.target.value)} className="min-h-10 px-3 border border-line bg-surface" /></label>
                 <label className="flex flex-col gap-1 mb-3 text-sm">Type
-                  <select aria-label="Room type" value={sel.type} onChange={(e) => setLabel("type", e.target.value)} className="min-h-10 px-2 rounded-[var(--radius-sm)] border border-line bg-surface">
+                  <select aria-label="Room type" value={sel.type} onChange={(e) => setLabel("type", e.target.value)} className="min-h-10 px-2 border border-line bg-surface">
                     {ROOM_TYPES.map((t) => <option key={t} value={t}>{t.replace("_", " ")}</option>)}
                   </select>
                 </label>
@@ -560,7 +560,7 @@ function Steps({ steps }: { steps: Record<StepKey, StepState> }) {
         const s = steps[k];
         return (
           <li key={k} className="flex items-center gap-2" aria-current={s.status === "active" ? "step" : undefined}>
-            <span aria-hidden="true" className={`grid place-items-center w-7 h-7 rounded-full text-sm font-semibold ${s.status === "done" ? "bg-load-3 text-white" : s.status === "active" ? "bg-accent text-white" : "bg-sunk text-muted"}`}>
+            <span aria-hidden="true" className={`grid place-items-center w-7 h-7 text-sm font-semibold ${s.status === "done" ? "bg-load-2 text-white" : s.status === "active" ? "bg-accent text-on-accent" : "bg-sunk text-muted"}`}>
               {s.status === "done" ? "✓" : i + 1}
             </span>
             <span>
@@ -581,10 +581,10 @@ function Legend() {
   return (
     <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Room type colors">
       {shown.map((t) => (
-        <li key={t} className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-3.5 h-3.5 rounded-sm border border-line" style={{ background: `rgb(${TYPE_COLORS[t].join(",")})` }} />{t}</li>
+        <li key={t} className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-3.5 h-3.5 border border-line" style={{ background: `rgb(${TYPE_COLORS[t].join(",")})` }} />{t}</li>
       ))}
-      <li className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-3 h-3 rounded-full" style={{ background: "#6e2b57" }} />doorway</li>
-      <li className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-3 h-3 rounded-full" style={{ background: "#f2c879" }} />doorway guessed</li>
+      <li className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-3 h-3 " style={{ background: "#8b0aa5" }} />doorway</li>
+      <li className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-3 h-3 " style={{ background: "#febd2a" }} />doorway guessed</li>
     </ul>
   );
 }
@@ -602,7 +602,7 @@ function BuiltPanel({ plan, spaces, timings, labelInfo, aiLabels }: { plan: Imag
           <li>Repairs: narrow hallways recovered, text holes filled, slivers merged, faint walls split.</li>
           <li>Doorways inferred (maps draw door swings, not gaps); routes may never cut through rooms.</li>
         </ol>
-        {src && <img src={src} alt="The numbered spaces Claude was shown" className="mt-3 rounded-[var(--radius-sm)] border border-line" />}
+        {src && <img src={src} alt="The numbered spaces Claude was shown" className="mt-3 border border-line" />}
         <table className="mt-3 text-sm w-full tabular-nums">
           <tbody>
             {Object.entries(timings).map(([k, v]) => <tr key={k} className="border-t border-line"><td className="py-1 pr-2">{k}</td><td className="text-right">{v} ms</td></tr>)}

@@ -53,3 +53,9 @@ Never cut: honesty labels/ranges, privacy, hallway-only routing, admin key secur
 ## Waiting on the team
 - TJHSST floor plan photos → data/private/ (never committed).
 - TJHSST bell schedule (passing periods, lunches).
+
+## Added by the team (2026-12-16)
+- Official OpenCV.js 5.1.0 vendored in web/vendor/opencv (no third-party npm repackage).
+- Post-quantum encryption for stored data (ML-KEM-768 + ChaCha20-Poly1305); old AES records migrate via /admin.
+- Look: square corners, plasma load scale, light/dark mode (accent near-black in light, white in dark).
+- National map: green states with Census borders (pipeline/08_basemap.py, GeoPackage 1:5m), light-blue water.
