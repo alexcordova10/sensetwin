@@ -6,8 +6,9 @@ import Page from "./Page";
 import { Button, EmptyState, Panel, SourceTag } from "../components/ui";
 import { listTwins, loadTwin, unpackNetwork } from "../lib/twinstore";
 import { BELL_PRESETS, DEFAULT_SCHEDULE, loadSchedule, loadUserData, modelReadings, saveSchedule, type BellPreset, type Block, type MySchedule } from "../lib/userdata";
-import { call, initTwin, type Computed, type RouteResult } from "../lib/twin/client";
-import type { Period, Spot, TwinRoom } from "../lib/twin/model";
+import { call } from "../lib/twin/client";
+import type { Period, RoomValues, Spot, TwinRoom } from "../lib/twin/model";
+import { level, type FloorTrip } from "../lib/twin/floors";
 import { useProfile } from "../store/profile";
 import { fmtWalk, toScore } from "../lib/score";
 
@@ -16,13 +17,17 @@ import { fmtWalk, toScore } from "../lib/score";
   cafeteria), with length, route score (SenseTwin Score averaged over the time spent on each part of the walk, higher = calmer), walking time,
   % of the walking time in high-load spots,
   the "leave 2-3 minutes early" comparison (an accommodation to ask about), and the nearest quiet spot.
-  Everything is computed on this device from your saved building; nothing is uploaded.
+  Works across floors: classes on different floors get a route via the calmest shared staircase.
+  Everything is computed on this device from your saved building.
 */
 
+// a room on one floor of the building
+type Place = TwinRoom & { floorId: string; floor: string; label: string };
 type Leg = {
-  from: TwinRoom; to: TwinRoom; atLabel: string; period: Period;
-  route: RouteResult["calm"] | null; early: RouteResult["calm"] | null; quiet: string | null;
+  from: Place; to: Place; atLabel: string; period: Period;
+  route: FloorTrip | null; early: FloorTrip | null; quiet: string | null;
 };
+type FloorsComputed = { floors: { id: string; rooms: [number, RoomValues | null][] }[] };
 
 const toMin = (t: string) => {
   const [h, m] = t.split(":").map(Number);
@@ -42,8 +47,8 @@ function MyDay() {
   const navigate = useNavigate();
   const [twins, setTwins] = useState<{ id: string; name: string; floor: string }[] | null>(null);
   const [sched, setSched] = useState<MySchedule>(DEFAULT_SCHEDULE);
-  const [rooms, setRooms] = useState<TwinRoom[]>([]);
-  const [spots, setSpots] = useState<Spot[]>([]);
+  const [rooms, setRooms] = useState<Place[]>([]);
+  const [spots, setSpots] = useState<Record<string, Spot[]>>({});
   const [dayKey, setDayKey] = useState<string>("");
   const [legs, setLegs] = useState<Leg[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,53 +73,65 @@ function MyDay() {
   }, [preset]);
   const blocks = preset.days[dayKey]?.blocks ?? [];
 
-  // Load the chosen building into the routing worker.
+  // The chosen building = every saved floor with the same name. Load all floors into the routing worker.
+  const buildingName = twins?.find((t) => t.id === sched.twinId)?.name ?? twins?.[0]?.name;
+  const floorIds = useMemo(() => (twins ?? []).filter((t) => t.name === buildingName).map((t) => t.id), [twins, buildingName]);
   useEffect(() => {
-    const id = sched.twinId ?? twins?.[0]?.id;
-    if (!id) return;
+    if (!floorIds.length) return;
     (async () => {
-      const t = await loadTwin(id);
-      if (!t) return;
-      const net = await unpackNetwork(t);
-      await initTwin({ grid: net.grid, disp: net.disp, width: net.width, w: net.w, h: net.h, f: net.f, scale: net.scale, rooms: net.rooms });
-      setRooms(net.rooms);
-      setSpots((await loadUserData(id)).spots);
+      const floors = [], all: Place[] = [], sp: Record<string, Spot[]> = {};
+      for (const id of floorIds) {
+        const t = await loadTwin(id);
+        if (!t) continue;
+        const net = await unpackNetwork(t);
+        floors.push({ id, floor: t.floor, data: { grid: net.grid, disp: net.disp, width: net.width, w: net.w, h: net.h, f: net.f, scale: net.scale, rooms: net.rooms }, connectors: t.connectors ?? [] });
+        for (const r of net.rooms) all.push({ ...r, floorId: id, floor: t.floor, label: r.name });
+        sp[id] = (await loadUserData(id)).spots;
+      }
+      await call({ type: "floorsInit", floors });
+      // a name used on two floors gets the floor added, e.g. "Storage (floor 2)"
+      const count = new Map<string, number>();
+      for (const r of all) count.set(r.name, (count.get(r.name) ?? 0) + 1);
+      for (const r of all) if ((count.get(r.name) ?? 0) > 1) r.label = `${r.name} (floor ${r.floor})`;
+      setRooms(all);
+      setSpots(sp);
     })();
-  }, [sched.twinId, twins]);
+  }, [floorIds.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = (s: MySchedule) => {
     setSched(s);
     saveSchedule(s).catch(() => undefined);
     setLegs(null);
   };
-  const routable = useMemo(() => rooms.filter((r) => r.reachable && r.type !== "hallway" && r.type !== "lobby").sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [rooms]);
-  const roomFor = (b: Block) => sched.rooms[dayKey]?.[b.name] ?? (b.lunch ? routable.find((r) => r.type === "cafeteria")?.name ?? "" : "");
+  const routable = useMemo(() => rooms.filter((r) => r.reachable && r.type !== "hallway" && r.type !== "lobby" && r.type !== "outdoor").sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })), [rooms]);
+  const roomFor = (b: Block) => sched.rooms[dayKey]?.[b.name] ?? (b.lunch ? routable.find((r) => r.type === "cafeteria")?.label ?? "" : "");
+  const multiFloor = new Set(rooms.map((r) => r.floorId)).size > 1;
   const now = currentBlock(preset);
 
   async function plan() {
     setBusy(true);
-    const seq = blocks.map((b) => ({ b, room: routable.find((r) => r.name === roomFor(b)) })).filter((x) => x.room);
+    const seq = blocks.map((b) => ({ b, room: routable.find((r) => r.label === roomFor(b)) })).filter((x) => x.room);
     const out: Leg[] = [];
-    const byPeriod = new Map<Period, Computed>();
-    const mr = await modelReadings(sched.twinId ?? twins?.[0]?.id ?? ""); // your own readings replace estimates
-    const ensure = async (p: Period) => {
-      if (!byPeriod.has(p)) byPeriod.set(p, await call<Computed>({ type: "compute", period: p, weights, fixes: { panels: [], stagger: false, lunchSplit: false }, ...mr }));
-      else await call<Computed>({ type: "compute", period: p, weights, fixes: { panels: [], stagger: false, lunchSplit: false }, ...mr });
-      return byPeriod.get(p)!;
-    };
+    const readings: Record<string, Awaited<ReturnType<typeof modelReadings>>> = {};
+    for (const id of floorIds) readings[id] = await modelReadings(id); // your own readings replace estimates
+    const computeAt = (p: Period) => call<FloorsComputed>({ type: "floorsCompute", period: p, weights, readings });
+    const routeAt = (a: Place, b: Place, p: Period) =>
+      call<{ calm: FloorTrip | null }>({ type: "floorsRoute", from: { id: a.floorId, i: a.i }, to: { id: b.floorId, i: b.i }, K: 12, period: p, spots }).then((r) => r.calm);
     for (let i = 0; i + 1 < seq.length; i++) {
       const a = seq[i].room!, b = seq[i + 1].room!;
-      if (a.i === b.i) continue;
+      if (a.i === b.i && a.floorId === b.floorId) continue;
       const p: Period = seq[i + 1].b.lunch || b.type === "cafeteria" ? 2 : 1;
-      await ensure(p);
-      const r = await call<RouteResult>({ type: "route", from: a.i, to: b.i, via: null, K: 12, spots, avoid: [], period: p });
+      await computeAt(p);
+      const r = await routeAt(a, b, p);
       // leaving 2-3 minutes early = walking while halls are still at "class time" conditions
-      const c0 = await ensure(0);
-      const e = await call<RouteResult>({ type: "route", from: a.i, to: b.i, via: null, K: 12, spots, avoid: [], period: 0 });
-      const mine = spots.filter((s) => s.kind === "quiet").map((s) => ({ name: `${s.label} (yours)`, x: s.x, y: s.y }));
-      const q = [...mine, ...c0.quiet.filter((qi) => qi !== b.i && qi !== a.i).map((qi) => rooms.find((x) => x.i === qi)!).filter(Boolean).map((qr) => ({ name: qr.name, x: qr.cx, y: qr.cy }))]
-        .sort((m, n) => Math.hypot(m.x - b.cx, m.y - b.cy) - Math.hypot(n.x - b.cx, n.y - b.cy))[0];
-      out.push({ from: a, to: b, atLabel: `${seq[i + 1].b.start} ${seq[i + 1].b.name}`, period: p, route: r.none ? null : r.calm, early: e.none ? null : e.calm, quiet: q?.name ?? null });
+      const c0 = await computeAt(0);
+      const e = await routeAt(a, b, 0);
+      // nearest quiet place on the destination's floor: your own quiet spots, then the calmest rooms there
+      const vals = new Map(c0.floors.find((f) => f.id === b.floorId)?.rooms ?? []);
+      const calmest = rooms.filter((x) => x.floorId === b.floorId && x.reachable && !["hallway", "lobby", "outdoor"].includes(x.type) && x.i !== b.i && vals.get(x.i)).sort((x, y) => vals.get(x.i)!.SLI - vals.get(y.i)!.SLI).slice(0, 5);
+      const mine = (spots[b.floorId] ?? []).filter((s) => s.kind === "quiet").map((s) => ({ name: `${s.label} (yours)`, x: s.x, y: s.y }));
+      const q = [...mine, ...calmest.map((qr) => ({ name: qr.label, x: qr.cx, y: qr.cy }))].sort((m, n) => Math.hypot(m.x - b.cx, m.y - b.cy) - Math.hypot(n.x - b.cx, n.y - b.cy))[0];
+      out.push({ from: a, to: b, atLabel: `${seq[i + 1].b.start} ${seq[i + 1].b.name}`, period: p, route: r, early: e, quiet: q?.name ?? null });
     }
     setLegs(out);
     setBusy(false);
@@ -136,8 +153,11 @@ function MyDay() {
         <div className="flex flex-col gap-4 print:hidden">
           <Panel className="flex flex-col gap-3">
             <label className="flex flex-col text-sm">Building
-              <select value={sched.twinId ?? twins?.[0]?.id ?? ""} onChange={(e) => update({ ...sched, twinId: e.target.value })} className="min-h-11 px-2 border border-line bg-surface">
-                {twins?.map((t) => <option key={t.id} value={t.id}>{t.name}, floor {t.floor}</option>)}
+              <select value={buildingName ?? ""} onChange={(e) => update({ ...sched, twinId: twins?.find((t) => t.name === e.target.value)?.id })} className="min-h-11 px-2 border border-line bg-surface">
+                {[...new Set((twins ?? []).map((t) => t.name))].map((n) => {
+                  const nf = (twins ?? []).filter((t) => t.name === n).length;
+                  return <option key={n} value={n}>{n}{nf > 1 ? ` (${nf} floors)` : ""}</option>;
+                })}
               </select>
             </label>
             <label className="flex flex-col text-sm">Bell schedule
@@ -153,7 +173,7 @@ function MyDay() {
             <div role="tablist" aria-label="Day type" className="flex flex-wrap gap-2">
               {dayKeys.map((k) => <button key={k} role="tab" aria-selected={dayKey === k} onClick={() => { setDayKey(k); setLegs(null); }} className={`px-3 min-h-10 border ${dayKey === k ? "bg-accent text-on-accent border-accent" : "border-line"}`}>{preset.days[k].label}</button>)}
             </div>
-            <datalist id="myday-rooms">{routable.map((r) => <option key={r.i} value={r.name} />)}</datalist>
+            <datalist id="myday-rooms">{routable.map((r) => <option key={`${r.floorId}-${r.i}`} value={r.label}>{multiFloor ? `floor ${r.floor}` : undefined}</option>)}</datalist>
             <ol className="flex flex-col gap-2">
               {blocks.map((b, i) => (
                 <li key={`${b.name}-${i}`} className="grid grid-cols-[5.5rem_1fr] gap-2 items-center text-sm">
@@ -179,15 +199,18 @@ function MyDay() {
                 {legs.map((l, i) => (
                   <li key={i}>
                     <Panel className="flex flex-col gap-1">
-                      <h3 className="font-semibold">{l.atLabel}: {l.from.name} → {l.to.name} <span className="text-sm font-normal text-muted">({l.period === 2 ? "lunch" : "passing period"})</span></h3>
+                      <h3 className="font-semibold">{l.atLabel}: {l.from.label} → {l.to.label} <span className="text-sm font-normal text-muted">({l.period === 2 ? "lunch" : "passing period"})</span></h3>
                       {l.route ? (
                         <>
                           <p className="text-sm">Route score <strong className="tabular-nums">{Math.round(toScore(l.route.avg))}/100</strong> · {Math.round(l.route.m)} m · about {fmtWalk(l.route.sec)} · {Math.round(l.route.highPct)}% of the walking time in high-load spots <SourceTag kind="simulated" /></p>
+                          {l.route.legs.length > 1 && <p className="text-sm">Take the <strong>{l.route.via.name.split(" (")[0]}</strong> {l.route.via.kind === "elevator" ? "elevator" : level(l.to.floor) > level(l.from.floor) ? "up" : "down"} from floor {l.from.floor} to floor {l.to.floor}.</p>}
                           {l.early && l.route.highPct > 15 && (
                             <p className="text-sm text-muted">Leaving 2–3 minutes before the bell (empty halls) would cut high-load time {Math.round(l.route.highPct)}% → {Math.round(l.early.highPct)}%. This is an accommodation you can ask your school about.</p>
                           )}
-                          {l.quiet && <p className="text-sm text-muted">Nearest quiet spot to {l.to.name}: {l.quiet}</p>}
-                          <button className="self-start text-accent underline text-sm print:hidden" onClick={() => navigate("/twin", { state: { open: sched.twinId ?? twins?.[0]?.id, route: { from: l.from.i, to: l.to.i, period: l.period } } })}>Show on map</button>
+                          {l.quiet && <p className="text-sm text-muted">Nearest quiet spot to {l.to.label}: {l.quiet}</p>}
+                          <button className="self-start text-accent underline text-sm print:hidden" onClick={() => navigate("/twin", l.from.floorId === l.to.floorId && !multiFloor
+                            ? { state: { open: l.from.floorId, route: { from: l.from.i, to: l.to.i, period: l.period } } }
+                            : { state: { open: l.from.floorId, floorsRoute: { from: { id: l.from.floorId, i: l.from.i }, to: { id: l.to.floorId, i: l.to.i }, period: l.period } } })}>Show on map</button>
                         </>
                       ) : (
                         <p className="text-sm text-accent">No hallway route connects these rooms on your map. A doorway may be missing: fix it in My building → Edit plan.</p>

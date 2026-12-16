@@ -22,9 +22,12 @@ export const MAX_EXTRA_M = 15;
 export type AvoidGroup = "cafeteria" | "gym" | "mechanical" | "lobby";
 
 export type RouteOpts = { period: Period; spots: Spot[]; avoid: AvoidGroup[]; mark?: Uint8Array | null; useAvoid?: boolean };
+// A route end: a room, or one walkable cell (a stairwell / elevator spot when routing between floors).
+export type Place = TwinRoom | { cell: number; name: string };
+const isCell = (p: Place): p is { cell: number; name: string } => "cell" in p;
 // avg / highPct are TIME-weighted: each step counts by how long you spend there (crowded halls are slower).
 // sec = estimated walking time. avgByDistance = the old distance-weighted average, kept for comparison.
-export type Route = { path: number[]; m: number; sec: number; avg: number; avgByDistance: number; peak: number; highPct: number; passed: string[]; mode: 0 | 1; cutThrough: boolean };
+export type Route = { path: number[]; cost?: number; m: number; sec: number; avg: number; avgByDistance: number; peak: number; highPct: number; passed: string[]; mode: 0 | 1; cutThrough: boolean };
 
 /*
   Walking speed vs crowding: Weidmann (1993), the most-cited pedestrian speed-density relation (free speed 1.34 m/s,
@@ -129,7 +132,7 @@ export class Router {
     };
   }
 
-  route(from: TwinRoom, to: TwinRoom, K: number, opts: RouteOpts): Route | null {
+  route(from: Place, to: Place, K: number, opts: RouteOpts): Route | null {
     for (const mode of [0, 1] as const) {
       const r = this.routeMode(from, to, K, opts, mode);
       if (r) return r;
@@ -137,14 +140,23 @@ export class Router {
     return null;
   }
 
-  private routeMode(from: TwinRoom, to: TwinRoom, K: number, opts: RouteOpts, mode: 0 | 1): Route | null {
+  // Start / end cells and bounding box of a route end (a room's cells, or a single cell).
+  private ends(p: Place) {
+    if (!isCell(p)) return this.roomCells.get(p.i) ?? null;
+    const w = this.tm.d.w, x = p.cell % w, y = (p.cell / w) | 0;
+    return { cells: [p.cell], bx0: x, by0: y, bx1: x, by1: y };
+  }
+
+  private routeMode(from: Place, to: Place, K: number, opts: RouteOpts, mode: 0 | 1): Route | null {
     const { grid, w, h } = this.tm.d;
     const N = this.tm.N, tm = this.tm;
-    const walk = tm.walkCell, v2 = tm.cellV2, fi = from.i, ti = to.i;
+    // a cell end has no room index (-1): only walkable cells lead to it, and the search stops on that exact cell
+    const fi = isCell(from) ? -1 : from.i, ti = isCell(to) ? -1 : to.i, endCell = isCell(to) ? to.cell : -1;
+    const walk = tm.walkCell, v2 = tm.cellV2;
     const lastResort = mode === 1;
     const pen = this.penalties(opts), mark = opts.mark;
     // A* heuristic: straight-line cells to the destination room's bounding box (every step costs >= 1 per cell).
-    const startRc = this.roomCells.get(from.i), endRc = this.roomCells.get(to.i);
+    const startRc = this.ends(from), endRc = this.ends(to);
     if (!startRc || !endRc) return null;
     const { bx0, by0, bx1, by1 } = endRc;
     // reusable buffers: a cell's dist/prev are valid only if its stamp equals this search's generation
@@ -168,7 +180,7 @@ export class Router {
       const k = heap.pop();
       if (closed[k] === g0) continue;
       closed[k] = g0;
-      if (grid[k] === ti) {
+      if (endCell >= 0 ? k === endCell : grid[k] === ti) {
         end = k;
         break;
       }
@@ -202,10 +214,10 @@ export class Router {
     for (let k = end; k !== -1; k = prev[k]) path.push(k);
     path.reverse();
     void N;
-    return this.stats(path, from, to, mode);
+    return { ...this.stats(path, { i: fi }, { i: ti }, mode), cost: dist[end] };
   }
 
-  stats(path: number[], from: TwinRoom, to: TwinRoom, mode: 0 | 1): Route {
+  stats(path: number[], from: { i: number }, to: { i: number }, mode: 0 | 1): Route {
     const { grid, w } = this.tm.d, tm = this.tm;
     // Integrate over TIME: each step's load counts for the seconds spent on it (step length / walking speed there).
     let len = 0, sum = 0, n = 0, peak = 0, sec = 0, tSum = 0, tAll = 0, tHigh = 0;
@@ -236,7 +248,7 @@ export class Router {
   }
 
   // Calm route within the cap: relax the calm priority until the route is at most +35% (+15 m) longer.
-  calmRoute(a: TwinRoom, b: TwinRoom, K: number, opts: RouteOpts, shortest?: Route | null): Route | null {
+  calmRoute(a: Place, b: Place, K: number, opts: RouteOpts, shortest?: Route | null): Route | null {
     if (K <= 0) return this.route(a, b, 0, { ...opts, useAvoid: opts.useAvoid ?? true });
     const s = shortest !== undefined ? shortest : this.route(a, b, 0, { ...opts, useAvoid: false, avoid: [] });
     let k = K;

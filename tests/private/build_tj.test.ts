@@ -79,6 +79,7 @@ describe.skipIf(!process.env.BUILD_TJ)("build TJHSST demo twins", () => {
         twin: { lab: await packI32(tw.lab), labels: tw.labels, provisional: false, repairs: tw.repairs,
           network: { ...n, grid: await packU16(n.grid), disp: await packU16(n.disp), width: await packU8(n.width) } },
         georef: null, timings: T,
+        connectors: existsSync(path.join(PRIV, `tj${f}_connectors.json`)) ? JSON.parse(readFileSync(path.join(PRIV, `tj${f}_connectors.json`), "utf8")) : [],
       };
       writeFileSync(path.join(PRIV, `tjhsst-floor-${f}.sensetwin.json`), JSON.stringify(saved));
       console.log(`wrote tjhsst-floor-${f}.sensetwin.json`, Math.round(JSON.stringify(saved).length / 1024), "KB");

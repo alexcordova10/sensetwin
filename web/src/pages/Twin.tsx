@@ -1,6 +1,8 @@
 import RequireAccount from "../components/RequireAccount";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useLocation } from "react-router";
+import BuildingView, { type FloorsRouteRequest } from "../components/twin/BuildingView";
+import type { Connector } from "../lib/twin/floors";
 import { deleteAccountTwin, pushAccountTwin, useAccount } from "../store/account";
 import Page from "./Page";
 import PlanView, { TYPE_COLORS, type ViewSpace } from "../components/PlanView";
@@ -12,7 +14,7 @@ import { ROOM_TYPES } from "../lib/floorplan/labels";
 import { NONWALK } from "../lib/floorplan/network";
 import type { Corrections } from "../lib/floorplan/corrections";
 import type { LabelMap } from "../lib/floorplan/segment";
-import { deleteTwin, downloadJson, importJson, listTwins, loadTwin, packI32, packU16, packU8, saveTwin, unpackI32, unpackNetwork, type SavedTwin } from "../lib/twinstore";
+import { dataUrlToImageData, deleteTwin, downloadJson, importJson, listTwins, loadTwin, packI32, packU16, packU8, saveTwin, unpackI32, unpackNetwork, type SavedTwin } from "../lib/twinstore";
 import { useConfig } from "../store/config";
 import TwinView from "../components/twin/TwinView";
 import type { Period, Spot, TwinData } from "../lib/twin/model";
@@ -61,6 +63,20 @@ function Twin() {
   const [showNet, setShowNet] = useState(true);
   const [meta, setMeta] = useState({ id: "", name: "My school", floor: "1" });
   const [batch, setBatch] = useState<File[] | null>(null);
+  // a building with 2+ floors opens on "All floors" (every floor on screen, routes between floors)
+  const [allFloors, setAllFloors] = useState(true);
+  const [floorsRoute, setFloorsRoute] = useState<FloorsRouteRequest | null>(null); // from My day's "Show on map"
+  const [connectors, setConnectors] = useState<Connector[]>([]); // stairs / elevators on this floor
+  const [otherStairs, setOtherStairs] = useState<{ name: string; kind: Connector["kind"]; floors: string[] }[]>([]);
+  // Stairs / elevators changed: save them with this floor (on this device and to your account).
+  async function updateConnectors(next: Connector[]) {
+    setConnectors(next);
+    if (!meta.id) return;
+    const t = await loadTwin(meta.id);
+    if (!t) return setMessage("Save this floor first, then mark its stairs.");
+    await saveTwin({ ...t, connectors: next });
+    syncAdmin([t.id]);
+  }
   const [message, setMessage] = useState<string | null>(null);
   const [tab, setTab] = useState<"twin" | "edit">("twin");
   const [user, setUser] = useState<TwinUserData>({ spots: [], readings: {}, cellReadings: [] });
@@ -81,6 +97,19 @@ function Twin() {
   const t0 = useRef(0);
 
   const location = useLocation();
+  // stairs / elevators already marked on this building's other floors (suggested names, so floors connect)
+  useEffect(() => {
+    (async () => {
+      const others = saved.filter((x) => x.name === meta.name && x.id !== meta.id);
+      const byName = new Map<string, { name: string; kind: Connector["kind"]; floors: string[] }>();
+      for (const o of others) for (const c of (await loadTwin(o.id))?.connectors ?? []) {
+        const k = c.kind + c.name, e = byName.get(k) ?? { name: c.name, kind: c.kind, floors: [] };
+        e.floors.push(o.floor);
+        byName.set(k, e);
+      }
+      setOtherStairs([...byName.values()]);
+    })().catch(() => undefined);
+  }, [saved, meta.name, meta.id]);
   const buildingsVersion = useAccount((a) => a.buildingsVersion);
   const pullingBuildings = useAccount((a) => a.pullingBuildings);
   useEffect(() => {
@@ -95,9 +124,11 @@ function Twin() {
   useEffect(() => {
     listTwins().then(setSaved).catch(() => setSaved([]));
     // "Show on map" from My day: open that building with the route
-    const st = location.state as { open?: string; route?: { from: number; to: number; period: Period } } | null;
+    const st = location.state as { open?: string; route?: { from: number; to: number; period: Period }; floorsRoute?: FloorsRouteRequest } | null;
     if (st?.open) {
       setInitialRoute(st.route ?? null);
+      if (st.route) setAllFloors(false);
+      if (st.floorsRoute) setFloorsRoute(st.floorsRoute);
       if (st.open === "__first__") listTwins().then((t) => t[0] && openSaved(t[0].id));
       else openSaved(st.open);
     }
@@ -231,7 +262,7 @@ function Twin() {
 
   async function save() {
     if (!twin || !spaces || !plan || !labels) return;
-    const t = await packTwin({ id: meta.id || crypto.randomUUID(), name: meta.name, floor: meta.floor, plan, spaces, labels, corr, aiLabels, twin, timings });
+    const t = { ...(await packTwin({ id: meta.id || crypto.randomUUID(), name: meta.name, floor: meta.floor, plan, spaces, labels, corr, aiLabels, twin, timings })), connectors };
     await saveTwin(t);
     setMeta((m) => ({ ...m, id: t.id }));
     setSaved(await listTwins());
@@ -289,6 +320,7 @@ function Twin() {
     const t = await loadTwin(id);
     if (!t) return;
     const img = await dataUrlToImageData(t.planJpeg, t.W, t.H);
+    setConnectors(t.connectors ?? []);
     const lab = await unpackI32(t.spacesLab);
     const net = await unpackNetwork(t);
     reset();
@@ -414,8 +446,13 @@ function Twin() {
   }
 
   const net = twin?.network;
+  const buildingFloors = saved.filter((s) => s.name === meta.name).sort((a, b) => a.floor.localeCompare(b.floor, undefined, { numeric: true }));
+  const showAll = allFloors && buildingFloors.length > 1 && Boolean(twin) && !image;
   return (
     <Page title="My building" wide>
+      {showAll ? (
+        <p className="-mt-4 mb-4 text-lg"><strong>{meta.name}</strong> · {buildingFloors.length} floors <Button variant="quiet" className="ml-3" onClick={() => { reset(); setImage(null); }}>Add another building</Button></p>
+      ) : (
       <div className="flex flex-wrap items-end gap-3 -mt-4 mb-4">
         <label className="flex flex-col text-sm">Building name<input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} className="min-h-10 px-3 border border-line bg-surface" /></label>
         <label className="flex flex-col text-sm">Floor<input value={meta.floor} onChange={(e) => setMeta({ ...meta, floor: e.target.value })} className="w-20 min-h-10 px-3 border border-line bg-surface" /></label>
@@ -423,18 +460,21 @@ function Twin() {
         {twin && <Button variant="quiet" onClick={async () => { const t = await save(); if (t) downloadJson(t); }}>Download file</Button>}
         <Button variant="quiet" onClick={() => { reset(); setImage(null); }}>Start over</Button>
       </div>
+      )}
       {/* fixed-height status line: progress messages never push the map down while you're tapping it */}
       <p role="status" className="mb-3 text-accent min-h-6 truncate" title={message ?? undefined}>{message}</p>
       {(() => {
         const floors = saved.filter((s) => s.name === meta.name).sort((a, b) => a.floor.localeCompare(b.floor, undefined, { numeric: true }));
         return floors.length > 1 ? (
           <div role="tablist" aria-label="Floors" className="flex flex-wrap gap-2 mb-4">
+            <button role="tab" aria-selected={showAll} onClick={() => setAllFloors(true)} className={`px-4 min-h-10 border ${showAll ? "bg-accent text-on-accent border-accent" : "border-line"}`}>All floors</button>
             {floors.map((s) => (
-              <button key={s.id} role="tab" aria-selected={s.id === meta.id} onClick={() => s.id !== meta.id && openSaved(s.id)} className={`px-4 min-h-10 border ${s.id === meta.id ? "bg-accent text-on-accent border-accent" : "border-line"}`}>Floor {s.floor}</button>
+              <button key={s.id} role="tab" aria-selected={!showAll && s.id === meta.id} onClick={() => { setAllFloors(false); if (s.id !== meta.id) openSaved(s.id); }} className={`px-4 min-h-10 border ${!showAll && s.id === meta.id ? "bg-accent text-on-accent border-accent" : "border-line"}`}>Floor {s.floor}</button>
             ))}
           </div>
         ) : null;
       })()}
+      {showAll && <BuildingView ids={buildingFloors.map((s) => s.id)} name={meta.name} initial={floorsRoute} onOpenFloor={(id) => { setAllFloors(false); if (id !== meta.id) openSaved(id); }} />}
 
       {!spaces && image && (
         <Panel className="mb-4">
@@ -451,7 +491,7 @@ function Twin() {
 
       {steps && <Steps steps={steps} />}
 
-      {plan && twin && tab === "twin" && (
+      {!showAll && plan && twin && tab === "twin" && (
         <div className="mt-4">
           {twin.provisional && <p className="text-sm text-muted mb-2">Provisional twin: room types guessed from size until labels arrive. You can already explore it.</p>}
           <TwinView
@@ -467,11 +507,14 @@ function Twin() {
             onReading={onReading}
             onEditPlan={() => setTab("edit")}
             initialRoute={initialRoute}
+            connectors={connectors}
+            onConnectors={updateConnectors}
+            otherFloorNames={otherStairs}
           />
         </div>
       )}
 
-      {plan && spaces && (tab === "edit" || !twin) && (
+      {!showAll && plan && spaces && (tab === "edit" || !twin) && (
         <div className="grid gap-6 lg:grid-cols-[1fr_22rem] mt-4">
           {twin && <div className="lg:col-span-2"><Button variant="quiet" onClick={() => setTab("twin")}>← Back to the twin</Button></div>}
           <div>
@@ -623,18 +666,6 @@ function twinDataOf(t: TwinT): TwinData {
 }
 
 const prefix = (t: Record<string, number>, p: string) => Object.fromEntries(Object.entries(t).map(([k, v]) => [p + k, v]));
-
-async function dataUrlToImageData(url: string, W: number, H: number): Promise<ImageData> {
-  const img = new Image();
-  img.src = url;
-  await img.decode();
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext("2d")!;
-  ctx.drawImage(img, 0, 0, W, H);
-  return ctx.getImageData(0, 0, W, H);
-}
 
 // "TJ floor2.png" -> 2, "level-3.jpg" -> 3; null if the name has no floor number.
 function floorFromName(name: string): number | null {

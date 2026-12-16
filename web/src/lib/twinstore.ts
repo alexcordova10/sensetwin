@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { Corrections } from "./floorplan/corrections";
 import type { LabelMap, Region } from "./floorplan/segment";
 import type { Network } from "./floorplan/network";
+import type { Connector } from "./twin/floors";
 
 export type Georef = { pairs: { px: [number, number]; lnglat: [number, number] }[]; affine?: number[] } | null;
 
@@ -32,6 +33,7 @@ export type SavedTwin = {
   twin: { lab: string; labels: LabelMap; network: Omit<Network, "grid" | "disp" | "width"> & { grid: string; disp: string; width: string }; provisional: boolean; repairs: { grown: number; slivers: number; splits: number } };
   georef: Georef;
   timings: Record<string, number>;
+  connectors?: Connector[]; // stairs / elevators; the same name on two floors connects them
 };
 
 const SavedTwinSchema = z.object({ version: z.literal(1), id: z.string(), name: z.string(), W: z.number(), H: z.number(), planJpeg: z.string(), spacesLab: z.string(), twin: z.object({ lab: z.string() }).passthrough() }).passthrough();
@@ -117,4 +119,17 @@ export async function importJson(file: File): Promise<SavedTwin> {
 export async function unpackNetwork(t: SavedTwin): Promise<Network & { lab: Int32Array }> {
   const n = t.twin.network;
   return { ...n, grid: await unpackU16(n.grid), disp: await unpackU16(n.disp), width: await unpackU8(n.width), lab: await unpackI32(t.twin.lab) } as Network & { lab: Int32Array };
+}
+
+// The saved plan image (a PNG data URL) back into pixels.
+export async function dataUrlToImageData(url: string, W: number, H: number): Promise<ImageData> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(img, 0, 0, W, H);
+  return ctx.getImageData(0, 0, W, H);
 }

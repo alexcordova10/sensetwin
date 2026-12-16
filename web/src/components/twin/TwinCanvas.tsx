@@ -12,10 +12,15 @@ const loadRGB = (v: number) => RGB[Math.max(0, Math.min(7, Math.floor(v / 12.5))
 export const ROUTE_COLORS = { calm: "#15131a", short: "#4f5a5f", alts: ["#b5651d", "#2f7f6f"], ghost: "rgba(21,19,26,0.28)" };
 
 export type Paths = { calm?: number[]; short?: number[]; alts?: number[][]; ghost?: number[] | null };
+// Labeled pins drawn on top (start, destination, the staircase a route takes, other stairs).
+export type Marker = { x: number; y: number; glyph: string; label?: string; color: string; big?: boolean };
 
 export default function TwinCanvas({
-  plan, W, H, lab, roomI, roomSLI, grid, cells, gw, f, paths, spots, selected, zoom = 1, onCell, label,
+  plan, W, H, lab, roomI, roomSLI, grid, cells, gw, f, paths, spots, selected, zoom = 1, onCell, label, markers = [], lineScale = 1, bare = false,
 }: {
+  bare?: boolean; // just the canvas, no scroll box (the parent sizes and crops it)
+  markers?: Marker[];
+  lineScale?: number; // thicker route lines (the all-floors view shows each floor smaller)
   plan: ImageData;
   W: number;
   H: number;
@@ -78,7 +83,7 @@ export default function TwinCanvas({
       }
     }
     ctx.putImageData(img, 0, 0);
-    const lw = Math.max(3, W / 300);
+    const lw = Math.max(3, W / 300) * lineScale;
     const draw = (p: number[] | undefined | null, color: string, width: number, dash: number[] = []) => {
       if (!p || p.length < 2) return;
       ctx.save();
@@ -131,7 +136,35 @@ export default function TwinCanvas({
       }
       ctx.restore();
     }
-  }, [plan, W, H, lab, roomI, roomSLI, cells, gw, f, paths, spots, selected]);
+    for (const m of markers) {
+      const r = (m.big ? 1.6 : 1) * Math.max(8, W / 140) * Math.max(1, lineScale * 0.6);
+      ctx.save();
+      ctx.fillStyle = m.color;
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = Math.max(2, r / 4);
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, r, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.font = `bold ${r * 1.1}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(m.glyph, m.x, m.y + 1);
+      if (m.label) {
+        const fs = Math.max(14, W / 75) * Math.max(1, lineScale * 0.75);
+        ctx.font = `bold ${fs}px sans-serif`;
+        const tw = ctx.measureText(m.label).width, pad = fs * 0.35;
+        const lx = Math.min(Math.max(m.x + r + 4, 0), W - tw - 2 * pad), ly = m.y - fs / 2 - pad;
+        ctx.fillStyle = "rgba(20,20,30,0.88)";
+        ctx.fillRect(lx, ly, tw + 2 * pad, fs + 2 * pad);
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "left";
+        ctx.fillText(m.label, lx + pad, m.y + 1);
+      }
+      ctx.restore();
+    }
+  }, [plan, W, H, lab, roomI, roomSLI, cells, gw, f, paths, spots, selected, markers, lineScale]);
 
   function click(e: MouseEvent<HTMLCanvasElement>) {
     const r = ref.current!.getBoundingClientRect();
@@ -155,11 +188,8 @@ export default function TwinCanvas({
     onCell(k, x, y);
   }
 
-  return (
-    <div className="overflow-auto border border-line bg-surface max-h-[75vh]">
-      <canvas ref={ref} onClick={click} role="img" aria-label={label} style={{ width: `${zoom * 100}%`, maxWidth: "none", display: "block", cursor: "pointer" }} />
-    </div>
-  );
+  const canvas = <canvas ref={ref} onClick={click} role="img" aria-label={label} style={{ width: `${zoom * 100}%`, maxWidth: "none", display: "block", cursor: "pointer" }} />;
+  return bare ? canvas : <div className="overflow-auto border border-line bg-surface max-h-[75vh]">{canvas}</div>;
 }
 
 export { DOOR };

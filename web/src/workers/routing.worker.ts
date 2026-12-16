@@ -8,10 +8,19 @@
     route    { from, to, via, K, spots, avoid, period, prevKey? } -> calm + shortest + alternatives + change note
     quiet    {}                                                    -> quietest reachable rooms
     watch    { weights }                                           -> the trip that changes most across period/profile
+  Whole building (all floors, for the combined view and routes between floors):
+    floorsInit    { floors: [{ id, floor, data, connectors }] }
+    floorsCompute { period, weights, readings: { [floorId]: { readings, cellReadings } } } -> per floor values + cells
+    floorsRoute   { from: { id, i }, to: { id, i }, K, period, elevator, spots: { [floorId]: Spot[] } }
 */
 import { DEFAULT_WEIGHTS, PERIOD_LABEL, TwinModel, type Fixes, type Period, type Spot, type TwinData, type Weights, type RoomReading, type CellReading } from "../lib/twin/model";
 import { explainChange, Router, type AvoidGroup, type ChangeContext, type Route } from "../lib/twin/routing";
 import { twinFixes } from "../lib/fixes";
+import { connectorCell, planBetweenFloors, type Connector, type Floor, type FloorTrip } from "../lib/twin/floors";
+
+let floors = new Map<string, Floor>();
+// a route on one floor, shaped like a between-floors trip so the screen treats both the same way
+const sameFloorTrip = (F: Floor, r: Route): FloorTrip => ({ legs: [{ floorId: F.id, floor: F.floor, route: r }], via: { name: "", kind: "stairs", floors: 0, sec: 0, load: 0 }, m: r.m, sec: r.sec, avg: r.avg, highPct: r.highPct, peak: r.peak });
 
 let tm: TwinModel | null = null;
 let router: Router | null = null;
@@ -38,6 +47,41 @@ self.onmessage = (e: MessageEvent) => {
         if (c) router.alternatives(rs[i], rs[rs.length - 1 - i], c, 12, o);
       }
       post({ id: m.id, type: "ready", ms: Math.round(performance.now() - t0), cellM: tm.cellM });
+    } else if (m.type === "floorsInit") {
+      floors = new Map();
+      for (const f of m.floors as { id: string; floor: string; data: TwinData; connectors: Connector[] }[]) {
+        const ftm = new TwinModel(f.data);
+        floors.set(f.id, { id: f.id, floor: f.floor, tm: ftm, router: new Router(ftm), connectors: f.connectors ?? [] });
+      }
+      // where each staircase / elevator meets a hallway (the screen draws them there)
+      const stairs = [...floors.values()].map((F) => ({ id: F.id, cells: F.connectors.map((c) => ({ ...c, cell: connectorCell(F, c) })) }));
+      post({ id: m.id, type: "floorsReady", stairs });
+    } else if (m.type === "floorsCompute") {
+      const out = [];
+      const transfer: Transferable[] = [];
+      for (const F of floors.values()) {
+        const rd = (m.readings ?? {})[F.id] ?? {};
+        F.tm.compute(m.period, m.weights, undefined, rd.readings ?? {}, rd.cellReadings ?? []);
+        const cells = F.tm.cellSLI.slice();
+        transfer.push(cells.buffer);
+        out.push({ id: F.id, rooms: F.tm.d.rooms.map((r) => [r.i, F.tm.roomVals[r.i]] as const), cells });
+      }
+      post({ id: m.id, type: "floorsComputed", floors: out }, transfer);
+    } else if (m.type === "floorsRoute") {
+      const A = floors.get(m.from.id), B = floors.get(m.to.id);
+      if (!A || !B) throw new Error("That floor isn't loaded.");
+      const a = A.tm.byI[m.from.i], b = B.tm.byI[m.to.i];
+      const opts = (F: Floor) => ({ period: m.period as Period, spots: ((m.spots ?? {})[F.id] ?? []) as Spot[], avoid: [] as AvoidGroup[] });
+      let calm: FloorTrip | null = null, short: FloorTrip | null = null;
+      if (A === B) {
+        const s = A.router.route(a, b, 0, { ...opts(A), useAvoid: false });
+        const c = A.router.calmRoute(a, b, m.K, opts(A), s);
+        if (s && c) (calm = sameFloorTrip(A, c)), (short = sameFloorTrip(A, s));
+      } else {
+        const r = planBetweenFloors(A, a, B, b, m.K, opts, Boolean(m.elevator));
+        if (r) ({ calm, short } = r);
+      }
+      post({ id: m.id, type: "floorsRoute", calm, short, none: !calm });
     } else if (!tm || !router) {
       throw new Error("Twin not loaded");
     } else if (m.type === "compute") {

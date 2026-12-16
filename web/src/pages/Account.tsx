@@ -11,10 +11,11 @@ import { saveSchedule } from "../lib/userdata";
 const TJ_DEMO_SCHEDULE = {
   preset: "tjhsst",
   twinId: "tjhsst-floor-1",
+  // classes on both floors, so My day shows routes up and down the stairs
   rooms: {
-    anchor: { Advisory: "Room 111", "Period 1": "7 Optics", "Period 2": "Room 74", "Period 3": "15 CS Lab", "Lunch/JLC": "Cafeteria", "Period 4": "22 BIO", "Period 5": "Room 135", "Period 6": "34 D&T", "Period 7": "Room 87" },
-    blue: { "Period 1": "7 Optics", "Period 2": "Room 74", Lunch: "Cafeteria", "Period 3": "15 CS Lab", "Period 4": "22 BIO" },
-    red: { "Period 5": "Room 135", "Period 6": "34 D&T", Lunch: "Cafeteria", "Period 7": "Room 87", "8A": "9 Energy", "8B": "Room 58" },
+    anchor: { Advisory: "Room 111", "Period 1": "7 Optics", "Period 2": "207 Robot", "Period 3": "15 CS Lab", "Lunch/JLC": "Cafeteria", "Period 4": "Room 211", "Period 5": "Room 135", "Period 6": "203 DNA", "Period 7": "Room 87" },
+    blue: { "Period 1": "7 Optics", "Period 2": "207 Robot", Lunch: "Cafeteria", "Period 3": "Room 211", "Period 4": "22 BIO" },
+    red: { "Period 5": "Room 135", "Period 6": "203 DNA", Lunch: "Cafeteria", "Period 7": "241 Lecture Hall", "8A": "Library", "8B": "Room 58" },
   },
 };
 

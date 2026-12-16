@@ -48,6 +48,7 @@ export default function About() {
             <li>Computer vision (OpenCV) finds rooms and hallways on your evacuation map and infers the doors; AI can read the room labels.</li>
             <li>Each space gets noise, echo (Sabine/Eyring) and crowding for class time, passing periods and lunch, from published levels and a foot-traffic simulation.</li>
             <li>Routes use only hallways, lobbies and doors, and are at most 35% (and 15 m) longer than the shortest. Route score = the score along the walk averaged over walking time (people walk slower in crowds; Weidmann 1993).</li>
+            <li>Between floors: stairs marked with the same name on each floor connect them, and the calmest shared staircase is used. The climb counts too: about 0.57 m/s going up, slower when crowded (Pouw et al. 2023), over ~8 m of stairs per floor (IBC step sizes, assumed 4 m floor height). Elevators only with “I have elevator access”.</li>
           </ul>
         </Panel>
 

@@ -10,6 +10,8 @@ import type { Affine } from "../../lib/georef";
 import { useProfile } from "../../store/profile";
 import type { SourceKind } from "../../lib/sources";
 import SoundReading from "./SoundReading";
+import type { Connector } from "../../lib/twin/floors";
+import type { Marker } from "./TwinCanvas";
 import { fmtWalk, toScore } from "../../lib/score";
 
 /*
@@ -26,6 +28,10 @@ type Props = {
   lab: Int32Array;
   spots: Spot[];
   onSpots: (s: Spot[]) => void;
+  // stairs / elevators on this floor (the same name on another floor connects them)
+  connectors?: Connector[];
+  onConnectors?: (c: Connector[]) => void;
+  otherFloorNames?: { name: string; kind: Connector["kind"]; floors: string[] }[];
   readings?: Record<string, { L?: number; RT?: number }>;
   cellReadings?: { x: number; y: number; period: Period; L: number }[];
   georef?: Affine | null;
@@ -47,7 +53,7 @@ export default function TwinView(p: Props) {
   const [period, setPeriod] = useState<Period>(p.initialRoute?.period ?? 1);
   const [fixes, setFixes] = useState<Fixes>({ panels: [], stagger: false, lunchSplit: false });
   const [comp, setComp] = useState<Computed | null>(null);
-  const [mode, setMode] = useState<"explore" | "route" | "spots">(p.initialRoute ? "route" : "explore");
+  const [mode, setMode] = useState<"explore" | "route" | "spots" | "stairs">(p.initialRoute ? "route" : "explore");
   const [pendingSpot, setPendingSpot] = useState<{ x: number; y: number } | null>(null);
   const [view, setView] = useState<"2d" | "3d">("2d");
   const [selected, setSelected] = useState<number | null>(null);
@@ -110,7 +116,7 @@ export default function TwinView(p: Props) {
   const roomSLI = useMemo(() => new Map([...roomVals].map(([i, v]) => [i, v.SLI])), [roomVals]);
 
   function onCell(k: number, x: number, y: number) {
-    if (mode === "spots") {
+    if (mode === "spots" || mode === "stairs") {
       setPendingSpot({ x, y });
       return;
     }
@@ -178,6 +184,9 @@ export default function TwinView(p: Props) {
     return [...p.spots, ...marks];
   }, [p.spots, p.readings, p.cellReadings, rooms, period]);
 
+  // stairs / elevators on this floor, as small pins (labeled while editing them)
+  const stairMarkers = useMemo<Marker[]>(() => (p.connectors ?? []).map((c) => ({ x: c.x, y: c.y, glyph: c.kind === "elevator" ? "E" : "S", color: "#6b6f80", label: mode === "stairs" ? c.name : undefined })), [p.connectors, mode]);
+
   const sel = selected != null ? byI.get(selected) ?? null : null;
   const selVals = selected != null ? roomVals.get(selected) : undefined;
   const blocked = p.spots.filter((s) => s.kind === "avoid");
@@ -197,6 +206,7 @@ export default function TwinView(p: Props) {
           <button role="radio" aria-checked={mode === "explore"} onClick={() => setMode("explore")} className={`px-3 min-h-10 ${mode === "explore" ? "bg-ink text-surface" : "bg-surface"}`}>Explore</button>
           <button role="radio" aria-checked={mode === "route"} onClick={() => setMode("route")} className={`px-3 min-h-10 ${mode === "route" ? "bg-ink text-surface" : "bg-surface"}`}>Plan a route</button>
           <button role="radio" aria-checked={mode === "spots"} onClick={() => setMode("spots")} className={`px-3 min-h-10 ${mode === "spots" ? "bg-ink text-surface" : "bg-surface"}`}>My spots</button>
+          {p.onConnectors && <button role="radio" aria-checked={mode === "stairs"} onClick={() => setMode("stairs")} className={`px-3 min-h-10 ${mode === "stairs" ? "bg-ink text-surface" : "bg-surface"}`}>Stairs & elevators</button>}
         </div>
         <div role="radiogroup" aria-label="View" className="flex border border-line overflow-hidden">
           <button role="radio" aria-checked={view === "2d"} onClick={() => setView("2d")} className={`px-3 min-h-10 ${view === "2d" ? "bg-ink text-surface" : "bg-surface"}`}>2D</button>
@@ -219,7 +229,7 @@ export default function TwinView(p: Props) {
             <TwinCanvas
               plan={p.plan} W={p.W} H={p.H} lab={p.lab} roomI={roomI} roomSLI={roomSLI} grid={p.data.grid} cells={comp.cells} gw={p.data.w} f={p.data.f}
               paths={paths}
-              spots={canvasSpots} selected={selected} zoom={zoom} onCell={onCell}
+              spots={canvasSpots} selected={selected} zoom={zoom} onCell={onCell} markers={stairMarkers}
               label={`Floor plan colored by sensory load at ${PERIOD_LABEL[period].toLowerCase()}. ${mode === "route" ? "Click rooms to plan a route." : "Click a room or hallway for details."}`}
             />
           ) : (
@@ -230,7 +240,11 @@ export default function TwinView(p: Props) {
         </div>
 
         <div className="flex flex-col gap-4">
-          {mode === "spots" ? (
+          {mode === "stairs" && p.onConnectors ? (
+            <StairsPanel connectors={p.connectors ?? []} others={p.otherFloorNames ?? []} pending={pendingSpot}
+              onAdd={(c) => { p.onConnectors!([...(p.connectors ?? []), c]); setPendingSpot(null); }} onCancel={() => setPendingSpot(null)}
+              onRemove={(id) => p.onConnectors!((p.connectors ?? []).filter((x) => x.id !== id))} />
+          ) : mode === "spots" ? (
             <SpotsPanel spots={p.spots} pending={pendingSpot} onAdd={(sp) => { p.onSpots([...p.spots, sp]); setPendingSpot(null); }} onCancel={() => setPendingSpot(null)} onRemove={(id) => p.onSpots(p.spots.filter((x) => x.id !== id))} />
           ) : mode === "route" ? (
             <RoutePanel
@@ -457,6 +471,46 @@ function SpotsPanel({ spots, pending, onAdd, onCancel, onRemove }: { spots: Spot
             <li key={s.id} className="flex justify-between gap-2 py-1.5">
               <span>{SPOT_KINDS.find((k) => k.key === s.kind)?.label}: {s.label}<span className="text-muted"> · {s.period === -1 ? "any time" : PERIOD_LABEL[s.period].toLowerCase()}{s.time ? ` · ${s.time}` : ""}</span></span>
               <button className="text-accent underline" onClick={() => onRemove(s.id)} aria-label={`Remove ${s.label}`}>Remove</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+// Mark where stairs and elevators are on this floor. Use the SAME name on every floor a staircase serves.
+function StairsPanel({ connectors, others, pending, onAdd, onCancel, onRemove }: { connectors: Connector[]; others: { name: string; kind: Connector["kind"]; floors: string[] }[]; pending: { x: number; y: number } | null; onAdd: (c: Connector) => void; onCancel: () => void; onRemove: (id: string) => void }) {
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<Connector["kind"]>("stairs");
+  const missing = others.filter((o) => !connectors.some((c) => c.name === o.name && c.kind === o.kind));
+  return (
+    <Panel className="flex flex-col gap-3" data-testid="stairs-panel">
+      <h2 className="font-display text-xl">Stairs & elevators</h2>
+      <p className="text-sm text-muted">Routes between floors go through these. Click the map where a staircase or elevator meets the hallway, and give it the same name on every floor it serves.</p>
+      {pending ? (
+        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onAdd({ id: crypto.randomUUID(), name: name.trim(), kind, x: pending.x, y: pending.y }); setName(""); }}>
+          <label className="flex flex-col text-sm">Name
+            <input list="stair-names" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. West stair" className="min-h-10 px-3 border border-line bg-surface" autoFocus />
+            <datalist id="stair-names">{others.map((o) => <option key={o.kind + o.name} value={o.name}>{`on floor ${o.floors.join(", ")}`}</option>)}</datalist>
+          </label>
+          <fieldset className="flex gap-4 text-sm">
+            <legend className="sr-only">Kind</legend>
+            <label className="flex items-center gap-1"><input type="radio" checked={kind === "stairs"} onChange={() => setKind("stairs")} />Stairs</label>
+            <label className="flex items-center gap-1"><input type="radio" checked={kind === "elevator"} onChange={() => setKind("elevator")} />Elevator</label>
+          </fieldset>
+          <div className="flex gap-2"><Button type="submit" disabled={!name.trim()}>Add</Button><Button type="button" variant="quiet" onClick={onCancel}>Cancel</Button></div>
+        </form>
+      ) : (
+        <p className="text-sm">Click the map to add one.</p>
+      )}
+      {missing.length > 0 && <p className="text-sm">Marked on other floors but not this one: {missing.map((o) => o.name).join(", ")}</p>}
+      {connectors.length > 0 && (
+        <ul className="text-sm divide-y divide-line border-t border-line">
+          {connectors.map((c) => (
+            <li key={c.id} className="flex justify-between gap-2 py-1.5">
+              <span>{c.kind === "elevator" ? "Elevator" : "Stairs"}: {c.name}</span>
+              <button className="text-accent underline" onClick={() => onRemove(c.id)} aria-label={`Remove ${c.name}`}>Remove</button>
             </li>
           ))}
         </ul>
