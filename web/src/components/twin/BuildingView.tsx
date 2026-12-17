@@ -243,21 +243,24 @@ export default function BuildingView({ ids, name, onOpenFloor, initial, onPlace 
 
   return (
     <div className="flex flex-col gap-4" data-testid="building-view">
-      <div className="flex flex-wrap items-center gap-3">
+      {/* switches: time of day, then mode + 3D/2D kept together on one row (phones get short labels so it fits) */}
+      <div className="flex flex-wrap items-center gap-2 text-sm sm:gap-3 sm:text-base [&_button]:whitespace-nowrap [&_button]:px-2 sm:[&_button]:px-3">
         <div role="radiogroup" aria-label="Time of day" className="flex border border-line overflow-hidden">
           {([0, 1, 2] as Period[]).map((p) => (
             <button key={p} role="radio" aria-checked={period === p} onClick={() => setPeriod(p)} className={`px-3 min-h-10 ${period === p ? "bg-accent text-on-accent" : "bg-surface"}`}>{PERIOD_LABEL[p]}</button>
           ))}
         </div>
+        <div className="flex flex-nowrap items-center gap-2 sm:gap-3">
         <div role="radiogroup" aria-label="Mode" className="flex border border-line overflow-hidden">
           <button role="radio" aria-checked={mode === "explore"} onClick={() => setMode("explore")} className={`px-3 min-h-10 ${mode === "explore" ? "bg-ink text-surface" : "bg-surface"}`}>Explore</button>
-          <button role="radio" aria-checked={mode === "route"} onClick={() => setMode("route")} className={`px-3 min-h-10 ${mode === "route" ? "bg-ink text-surface" : "bg-surface"}`}>Plan a route</button>
-          <button role="radio" aria-checked={mode === "try"} onClick={() => setMode("try")} className={`px-3 min-h-10 ${mode === "try" ? "bg-ink text-surface" : "bg-surface"}`}>Try changes</button>
+          <button role="radio" aria-checked={mode === "route"} aria-label="Plan a route" onClick={() => setMode("route")} className={`px-3 min-h-10 ${mode === "route" ? "bg-ink text-surface" : "bg-surface"}`}><span className="sm:hidden">Route</span><span className="hidden sm:inline">Plan a route</span></button>
+          <button role="radio" aria-checked={mode === "try"} aria-label="Try changes" onClick={() => setMode("try")} className={`px-3 min-h-10 ${mode === "try" ? "bg-ink text-surface" : "bg-surface"}`}><span className="sm:hidden">Try it</span><span className="hidden sm:inline">Try changes</span></button>
         </div>
         <div role="radiogroup" aria-label="View" className="flex border border-line overflow-hidden">
           {(["3d", "2d"] as const).map((v) => (
             <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)} className={`px-3 min-h-10 ${view === v ? "bg-ink text-surface" : "bg-surface"}`}>{v.toUpperCase()}</button>
           ))}
+        </div>
         </div>
       </div>
 

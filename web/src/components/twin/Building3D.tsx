@@ -400,22 +400,30 @@ export default function Building3D({ floors, links = [], onPick, onPlace, label 
   if (failed) return <p className="text-sm text-accent" role="status">This browser can't draw 3D (WebGL is off). Use the 2D view.</p>;
 
   return (
-    <div>
-      <div ref={host} className="relative h-[70vh] min-h-[420px] w-full overflow-hidden border border-line" data-testid="building-3d" role="img" aria-label={label}>
-        {/* one small panel, top left: floors, sound flow, colors; alignment details fold away */}
-        <div className="absolute left-2 top-2 flex flex-col gap-1 text-xs text-white bg-black/60 p-1.5 max-w-[16rem]">
+    // Phones: the controls sit above and below the model so nothing covers it or each other.
+    // Wider screens (sm+): the same controls float over the model's corners.
+    <div className="relative flex flex-col gap-1">
+        {/* camera views (CAD-style), one row */}
+        <div className="z-10 flex flex-wrap gap-1 text-xs sm:absolute sm:right-2 sm:top-2 sm:justify-end sm:max-w-[60%] sm:text-white" role="group" aria-label="Camera view">
+          {([["Top", [0, 1, 0.0001]], ["Front", [0, 0.02, 1]], ["Back", [0, 0.02, -1]], ["Left", [-1, 0.02, 0]], ["Right", [1, 0.02, 0]], ["3D", "home"]] as const).map(([name, d]) => (
+            <button key={name} onClick={() => viewFrom(d as [number, number, number] | "home")} title={`View from ${name === "3D" ? "the starting angle" : name.toLowerCase()}`}
+              className="px-2.5 min-h-8 border border-line bg-surface sm:bg-black/60 sm:border-white/40 hover:bg-white hover:text-black">{name}</button>
+          ))}
+        </div>
+        {/* floors, sound flow, colors; alignment details fold away */}
+        <div className="z-10 flex flex-col gap-1 text-xs text-white bg-black/80 p-1.5 sm:absolute sm:left-2 sm:top-2 sm:bg-black/60 sm:max-w-[16rem]">
           {ordered.length > 1 && [...ordered].reverse().map((d) => (
             <div key={d.id} role="radiogroup" aria-label={`Floor ${d.floor}`} className="flex items-center gap-1">
               <span className="w-9 shrink-0">Fl. {d.floor}</span>
               {(["show", "ghost", "hide"] as Vis[]).map((v) => (
                 <button key={v} role="radio" aria-checked={(vis[d.id] ?? "show") === v} onClick={() => setVis((x) => ({ ...x, [d.id]: v }))}
-                  className={`px-1.5 min-h-6 border ${(vis[d.id] ?? "show") === v ? "bg-white text-black border-white" : "border-white/40"}`}>
+                  className={`px-1.5 min-h-7 sm:min-h-6 border ${(vis[d.id] ?? "show") === v ? "bg-white text-black border-white" : "border-white/40"}`}>
                   {v === "show" ? "Show" : v === "ghost" ? "See-through" : "Hide"}
                 </button>
               ))}
             </div>
           ))}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <label className="flex items-center gap-1"><input type="checkbox" checked={flowOn} onChange={(e) => setFlowOn(e.target.checked)} /> Sound flow</label>
             <label className="flex items-center gap-1" title="Stretch the colors from this building's calmest to its loudest spots"><input type="checkbox" checked={!fullScale} onChange={(e) => setFullScale(!e.target.checked)} /> Stretch colors</label>
           </div>
@@ -441,6 +449,15 @@ export default function Building3D({ floors, links = [], onPick, onPlace, label 
             </details>
           )}
         </div>
+      {/* model + move pad share a box so the pad's corner is the model's corner on wider screens */}
+      <div className="relative flex flex-col gap-1">
+      <div ref={host} className="relative h-[60vh] min-h-[360px] sm:h-[70vh] sm:min-h-[420px] w-full overflow-hidden border border-line" data-testid="building-3d" role="img" aria-label={label}>
+        {tip && <div className="pointer-events-none absolute z-10 bg-black/80 text-white text-xs px-2 py-1 whitespace-pre" style={{ left: tip.x + 12, top: tip.y + 12 }}>{tip.text}</div>}
+        {!adjust && <div className="pointer-events-none absolute bottom-2 left-2 text-[11px] text-white/80 bg-black/50 px-2 py-1">
+          <span className="sm:hidden">Drag to turn · two fingers to move or zoom</span>
+          <span className="hidden sm:inline">Drag to turn · right-drag to move · scroll to zoom</span>
+        </div>}
+      </div>
           {adjust && (() => {
             const d = ordered.find((x) => x.id === adjust.id);
             const st = bigSteps ? 5 : 1, turn = bigSteps ? 90 : 1;
@@ -453,9 +470,10 @@ export default function Building3D({ floors, links = [], onPick, onPlace, label 
             });
             const btn = (label: string, aria: string, fn: () => void) => <button aria-label={aria} title={aria} className="h-10 w-10 border border-white/50 hover:bg-white hover:text-black" onClick={fn}>{label}</button>;
             return (
-              <div className="absolute right-2 bottom-2 flex flex-col gap-1 bg-black/80 px-2 py-2 text-xs text-white" role="group" aria-label={`Move floor ${d?.floor}`} data-testid="move-floor">
-                <strong>Move floor {d?.floor}</strong>
-                <span className="text-white/70 max-w-[13rem]">Line its stairs up with the floor below (set others to See-through).</span>
+              // phones: a compact strip under the model (arrow pad left, buttons right); sm+: over the bottom-right corner
+              <div className="z-10 flex flex-row flex-wrap items-start gap-x-3 gap-y-1 bg-black/90 px-2 py-2 text-xs text-white sm:absolute sm:right-2 sm:bottom-2 sm:flex-col sm:flex-nowrap sm:bg-black/80" role="group" aria-label={`Move floor ${d?.floor}`} data-testid="move-floor">
+                <div className="basis-full sm:basis-auto"><strong>Move floor {d?.floor}</strong>
+                  <span className="hidden sm:block text-white/70 max-w-[13rem]">Line its stairs up with the floor below (set others to See-through).</span></div>
                 {/* arrow pad: up / down / left / right, rotate in the top corners */}
                 <div className="grid grid-cols-3 gap-1 w-fit text-lg">
                   {btn("⟲", "Rotate left", () => nudge(0, 0, -turn))}
@@ -468,25 +486,20 @@ export default function Building3D({ floors, links = [], onPick, onPlace, label 
                   {btn("↓", "Move down", () => nudge(0, st, 0))}
                   <span aria-hidden="true" />
                 </div>
+                <div className="flex flex-col gap-1">
                 <label className="flex items-center gap-1"><input type="checkbox" checked={bigSteps} onChange={(e) => setBigSteps(e.target.checked)} /> big steps ({bigSteps ? "5 m, 90°" : "1 m, 1°"})</label>
                 <span className="text-white/70 tabular-nums">turned {Math.round(adjust.place.rot)}°</span>
-                <div className="flex gap-1">
+                <div className="flex flex-wrap gap-1">
                   <button className="px-2 min-h-8 bg-white text-black" onClick={() => { onPlace!(adjust.id, adjust.place); setAdjust(null); }}>Save placement</button>
                   <button className="px-2 min-h-8 border border-white/40" onClick={() => setAdjust(null)}>Cancel</button>
                   {d?.place && <button className="px-2 min-h-8 border border-white/40" onClick={() => { onPlace!(adjust.id, null); setAdjust(null); }}>Back to automatic</button>}
                 </div>
+                </div>
               </div>
             );
           })()}
-        {tip && <div className="pointer-events-none absolute bg-black/80 text-white text-xs px-2 py-1 whitespace-pre" style={{ left: tip.x + 12, top: tip.y + 12 }}>{tip.text}</div>}
-        <div className="absolute right-2 top-2 flex flex-wrap justify-end gap-1 text-xs text-white max-w-[60%]" role="group" aria-label="Camera view">
-          {([["Top", [0, 1, 0.0001]], ["Front", [0, 0.02, 1]], ["Back", [0, 0.02, -1]], ["Left", [-1, 0.02, 0]], ["Right", [1, 0.02, 0]], ["3D", "home"]] as const).map(([name, d]) => (
-            <button key={name} onClick={() => viewFrom(d as [number, number, number] | "home")} title={`View from ${name === "3D" ? "the starting angle" : name.toLowerCase()}`}
-              className="px-2.5 min-h-8 bg-black/60 border border-white/40 hover:bg-white hover:text-black">{name}</button>
-          ))}
-        </div>
-        <div className="pointer-events-none absolute bottom-2 left-2 text-[11px] text-white/80 bg-black/50 px-2 py-1">Drag to turn · right-drag to move · scroll to zoom</div>
       </div>
+
       <p className="mt-1 text-xs text-muted" data-testid="color-scale">
         Colors: yellow = score {Math.round(toScore(shownScale.hi))} → deep blue = {Math.round(toScore(shownScale.lo))}{fullScale ? " (full 0–100 scale)" : " (stretched to this building's range; hover for exact numbers)"}.
         Dots: sound drifting from louder to quieter spots, colored {Math.round(shownScale.Llo)}–{Math.round(shownScale.Lhi)} dBA; rings: room loudness (faster, brighter = louder). Shows where sound goes, not its speed. <SourceTag kind="simulated" />
