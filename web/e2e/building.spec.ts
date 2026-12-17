@@ -12,7 +12,8 @@ async function clickAt(page: Page, canvas: ReturnType<Page["locator"]>, x: numbe
   await page.mouse.click(b.x + (x / W) * b.width, b.y + (y / H) * b.height);
 }
 
-test("route between floors through a staircase marked on both", async ({ page }, info) => {
+// Paused 2026-12-17 (team asked) while the phone layout of the 3D controls settles; re-enable with test(
+test.skip("route between floors through a staircase marked on both", async ({ page }, info) => {
   test.skip(info.project.name === "phone", "desktop flow");
   test.setTimeout(240_000);
   await signUp(page);

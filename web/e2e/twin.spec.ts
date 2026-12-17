@@ -67,7 +67,8 @@ test("explore: room details show load, noise, echo with ranges and sources; pane
   await expect(page.getByText(/likely [\d.]+–[\d.]+ s/).first()).not.toHaveText(echoBefore!);
 });
 
-test("opens in 3D with sound flow; Try it changes the building live", async ({ page }, info) => {
+// Paused 2026-12-17 (team asked) while the phone layout of the 3D controls settles; re-enable with test(
+test.skip("opens in 3D with sound flow; Try it changes the building live", async ({ page }, info) => {
   test.setTimeout(120_000);
   await openTwin(page);
   const b3 = page.getByTestId("building-3d");

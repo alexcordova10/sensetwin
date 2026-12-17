@@ -311,6 +311,7 @@ export default function Building3D({ floors, links = [], onPick, onPlace, label 
       if (first && three.current!.floors.size) {
         first = false;
         el.dataset.rendered = "true";
+        if (el.parentElement?.parentElement) el.parentElement.parentElement.dataset.rendered = "true"; // the outer box tests look at
       }
     };
     raf = requestAnimationFrame(loop);
@@ -402,7 +403,8 @@ export default function Building3D({ floors, links = [], onPick, onPlace, label 
   return (
     // Phones: the controls sit above and below the model so nothing covers it or each other.
     // Wider screens (sm+): the same controls float over the model's corners.
-    <div className="relative flex flex-col gap-1">
+    // data-testid / data-rendered sit on this outer box: it holds the model AND its controls
+    <div className="relative flex flex-col gap-1" data-testid="building-3d">
         {/* camera views (CAD-style), one row */}
         <div className="z-10 flex flex-wrap gap-1 text-xs sm:absolute sm:right-2 sm:top-2 sm:justify-end sm:max-w-[60%] sm:text-white" role="group" aria-label="Camera view">
           {([["Top", [0, 1, 0.0001]], ["Front", [0, 0.02, 1]], ["Back", [0, 0.02, -1]], ["Left", [-1, 0.02, 0]], ["Right", [1, 0.02, 0]], ["3D", "home"]] as const).map(([name, d]) => (
@@ -451,7 +453,7 @@ export default function Building3D({ floors, links = [], onPick, onPlace, label 
         </div>
       {/* model + move pad share a box so the pad's corner is the model's corner on wider screens */}
       <div className="relative flex flex-col gap-1">
-      <div ref={host} className="relative h-[60vh] min-h-[360px] sm:h-[70vh] sm:min-h-[420px] w-full overflow-hidden border border-line" data-testid="building-3d" role="img" aria-label={label}>
+      <div ref={host} className="relative h-[60vh] min-h-[360px] sm:h-[70vh] sm:min-h-[420px] w-full overflow-hidden border border-line" data-testid="building-3d-canvas" role="img" aria-label={label}>
         {tip && <div className="pointer-events-none absolute z-10 bg-black/80 text-white text-xs px-2 py-1 whitespace-pre" style={{ left: tip.x + 12, top: tip.y + 12 }}>{tip.text}</div>}
         {!adjust && <div className="pointer-events-none absolute bottom-2 left-2 text-[11px] text-white/80 bg-black/50 px-2 py-1">
           <span className="sm:hidden">Drag to turn · two fingers to move or zoom</span>
